@@ -159,6 +159,7 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   const usage = read('android-native/com/sudhanshu/mathsbj/AppUsageAnalyticsPlugin.java');
   const repository = read('android-native/com/sudhanshu/mathsbj/WidgetScreenTimeRepository.java');
   const dataSource = read('android-native/com/sudhanshu/mathsbj/UsageDataSource.java');
+  const dayBucket = read('android-native/com/sudhanshu/mathsbj/UsageStatsDayBucket.java');
   const provider = read(PROVIDER);
   const renderer = read(RENDERER);
   const config = read(CONFIG);
@@ -173,9 +174,9 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dataSource, /UsageStatsManager\.INTERVAL_DAILY/);
   assert.match(dataSource, /manager\.queryUsageStats\(/);
   assert.match(dataSource, /stat\.getTotalTimeInForeground\(\)/);
-  assert.match(dataSource, /long lastUsed = stat\.getLastTimeUsed\(\)/);
-  assert.match(dataSource, /lastUsed < dayStart \|\| lastUsed >= dayEnd/,
-    'daily UsageStats rows must be rejected when their last activity belongs to a neighbouring day');
+  assert.match(dataSource, /manager\.queryUsageStats\(\s*UsageStatsManager\.INTERVAL_DAILY, startMillis, endMillis\)/);
+  assert.match(dataSource, /UsageStatsDayBucket\.belongsToRequestedRange\(\s*bucketStart, startMillis, endMillis, queryTimeZone\s*\)/);
+  assert.match(dayBucket, /bucketDayStart >= firstRequestedDay && bucketDayStart < requestedEndMillis/);
   assert.match(repository, /Executors\.newSingleThreadExecutor/);
   assert.match(repository, /CACHE_TTL_MS = 2L \* 60L \* 1000L/);
   assert.match(repository, /MAX_SNAPSHOTS = 9/);
@@ -249,6 +250,7 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(studyMode, /MathMasterHomeWidgetProvider\.refreshScreenTimeWidgets\(context\)/);
   assert.match(packageReceiver, /MathMasterHomeWidgetProvider\.refreshScreenTimeWidgets\(context\)/);
   assert.ok(setup.includes("'WidgetScreenTimeRepository.java'"));
+  assert.ok(setup.includes("'UsageStatsDayBucket.java'"));
 });
 
 test('screen-time dashboards use Emerald glass and derive ring and app bars from live usage', () => {
