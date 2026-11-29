@@ -42,51 +42,53 @@ final class UsageDataSource {
     static Result query(Context context, UsageStatsManager manager, long startMillis, long endMillis) {
         if (context == null || manager == null || startMillis >= endMillis) return null;
         Result result = new Result();
-        Calendar day = Calendar.getInstance();
-        day.setTimeInMillis(startMillis);
-        day.set(Calendar.HOUR_OF_DAY, 0);
-        day.set(Calendar.MINUTE, 0);
-        day.set(Calendar.SECOND, 0);
-        day.set(Calendar.MILLISECOND, 0);
+        TimeZone queryTimeZone = (TimeZone) TimeZone.getDefault().clone();
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-        dateFormat.setTimeZone(TimeZone.getDefault());
+        dateFormat.setTimeZone(queryTimeZone);
 
-        while (day.getTimeInMillis() < endMillis) {
-            long dayStart = day.getTimeInMillis();
-            Calendar nextDay = (Calendar) day.clone();
-            nextDay.add(Calendar.DAY_OF_YEAR, 1);
-            long dayEnd = Math.min(endMillis, nextDay.getTimeInMillis());
-            List<UsageStats> stats = manager.queryUsageStats(
-                UsageStatsManager.INTERVAL_DAILY, Math.max(startMillis, dayStart), dayEnd);
-            if (stats == null) return null;
+        // Android may expand queryUsageStats() to whole daily interval boundaries.
+        // Classify each returned row by the local calendar day represented by its interval.
+        List<UsageStats> stats = manager.queryUsageStats(
+            UsageStatsManager.INTERVAL_DAILY, startMillis, endMillis);
+        if (stats == null) return null;
 
-            Map<String, AppUsage> dayUsage = new HashMap<>();
-            for (UsageStats stat : stats) {
-                if (stat == null || stat.getPackageName() == null) continue;
-                // Android can return a neighbouring daily bucket for a narrow query window.
-                // Accept a row only when its last activity belongs to this local calendar day;
-                // otherwise yesterday's aggregate can leak into the Today widget after midnight.
-                long lastUsed = stat.getLastTimeUsed();
-                if (lastUsed < dayStart || lastUsed >= dayEnd) continue;
-                long duration = Math.max(0L, stat.getTotalTimeInForeground());
-                if (duration <= 0L) continue;
-                String packageName = stat.getPackageName();
-                if (packageName.equals(context.getPackageName())) continue;
-                AppUsage previous = dayUsage.get(packageName);
-                // Daily UsageStats are already aggregated per package. Taking the maximum
-                // makes duplicate interval rows idempotent rather than inflating the day.
-                dayUsage.put(packageName, new AppUsage(
-                    previous == null ? duration : Math.max(previous.usageMillis, duration),
-                    Math.max(previous == null ? 0L : previous.lastUsedTimestamp, stat.getLastTimeUsed())));
+        Map<String, Map<String, AppUsage>> usageByLocalDay = new HashMap<>();
+        for (UsageStats stat : stats) {
+            if (stat == null || stat.getPackageName() == null) continue;
+            long bucketStart = stat.getFirstTimeStamp();
+            if (!UsageStatsDayBucket.belongsToRequestedRange(
+                bucketStart, startMillis, endMillis, queryTimeZone)) {
+                continue;
             }
-            String date = dateFormat.format(day.getTime());
-            result.dailyAppUsageByPackage.put(date, dayUsage);
-            for (Map.Entry<String, AppUsage> entry : dayUsage.entrySet()) {
-                Long previous = result.appMillisByPackage.get(entry.getKey());
-                result.appMillisByPackage.put(entry.getKey(),
-                    (previous == null ? 0L : previous) + entry.getValue().usageMillis);
+            long duration = Math.max(0L, stat.getTotalTimeInForeground());
+            if (duration <= 0L) continue;
+            String packageName = stat.getPackageName();
+            if (packageName.equals(context.getPackageName())) continue;
+
+            long localDayStart = UsageStatsDayBucket.localDayStart(bucketStart, queryTimeZone);
+            Calendar bucketDay = Calendar.getInstance(queryTimeZone);
+            bucketDay.setTimeInMillis(localDayStart);
+            String date = dateFormat.format(bucketDay.getTime());
+            Map<String, AppUsage> dayUsage = usageByLocalDay.get(date);
+            if (dayUsage == null) {
+                dayUsage = new HashMap<>();
+                usageByLocalDay.put(date, dayUsage);
             }
-            day = nextDay;
+
+            AppUsage previous = dayUsage.get(packageName);
+            // Duplicate rows for the same package/day must not inflate usage.
+            dayUsage.put(packageName, new AppUsage(
+                previous == null ? duration : Math.max(previous.usageMillis, duration),
+                Math.max(previous == null ? 0L : previous.lastUsedTimestamp, stat.getLastTimeUsed())));
+        }
+
+        for (Map.Entry<String, Map<String, AppUsage>> dayEntry : usageByLocalDay.entrySet()) {
+            result.dailyAppUsageByPackage.put(dayEntry.getKey(), dayEntry.getValue());
+            for (Map.Entry<String, AppUsage> appEntry : dayEntry.getValue().entrySet()) {
+                Long previous = result.appMillisByPackage.get(appEntry.getKey());
+                result.appMillisByPackage.put(appEntry.getKey(),
+                    (previous == null ? 0L : previous) + appEntry.getValue().usageMillis);
+            }
         }
 
         long now = System.currentTimeMillis();
@@ -105,7 +107,7 @@ final class UsageDataSource {
                     event.getTimeStamp(), event.getPackageName(), event.getClassName(), type));
             }
             long dayStart = startMillis;
-            Calendar cursor = Calendar.getInstance();
+            Calendar cursor = Calendar.getInstance(queryTimeZone);
             cursor.setTimeInMillis(startMillis);
             cursor.set(Calendar.HOUR_OF_DAY, 0);
             cursor.set(Calendar.MINUTE, 0);

@@ -68,7 +68,8 @@ if (!widgetScreenTimeRepository.includes('UsageDataSource.query(context, manager
     || !widgetScreenTimeEntry.includes("window.addEventListener('theme-updated', syncWidgetAppearance)")
     || !widgetScreenTimeEntry.includes('widget-appearance-updated')
     || !widgetScreenTimeSetup.includes('android.intent.category.LAUNCHER')
-    || !widgetScreenTimeSetup.includes("'WidgetScreenTimeRepository.java'")) {
+    || !widgetScreenTimeSetup.includes("'WidgetScreenTimeRepository.java'")
+    || !widgetScreenTimeSetup.includes("'UsageStatsDayBucket.java'")) {
   fail('Screen Time widgets must use local UsageStats, keep Study Apps and Device Apps independent, and refresh through the existing native widget setup');
 }
 
