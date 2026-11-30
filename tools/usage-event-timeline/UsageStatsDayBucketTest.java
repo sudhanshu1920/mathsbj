@@ -128,7 +128,7 @@ public final class UsageStatsDayBucketTest {
                 today + 1L * 60L * MINUTE, today + 2L * 60L * MINUTE, 25L * MINUTE, today + 2L * 60L * MINUTE),
             new UsageStatsDayBucket.Bucket("com.example.alpha",
                 today + 3L * 60L * MINUTE, today + 4L * 60L * MINUTE, 35L * MINUTE, today + 4L * 60L * MINUTE)
-        ), today, today + 1L, zone, SELF);
+        ), today, localMidnight(2026, Calendar.NOVEMBER, 30, zone), zone, SELF);
         equal(60L * MINUTE, result.dailyAppUsageByPackage.get("2026-11-29")
             .get("com.example.alpha").usageMillis);
     }

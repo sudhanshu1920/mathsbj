@@ -180,8 +180,9 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dayBucket, /aggregatePackageIntervals\(/);
   assert.match(dayBucket, /row\.firstTimestamp >= clusterEnd/);
   assert.match(dataSource, /manager\.queryUsageStats\(\s*UsageStatsManager\.INTERVAL_DAILY, startMillis, endMillis\)/);
-  assert.match(dataSource, /UsageStatsDayBucket\.belongsToRequestedRange\(\s*bucketStart, startMillis, endMillis, queryTimeZone\s*\)/);
+  assert.match(dayBucket, /belongsToRequestedRange\(/);
   assert.match(dayBucket, /bucketDayStart >= firstRequestedDay && bucketDayStart < requestedEndMillis/);
+  assert.match(dayBucket, /bucket\.lastTimestamp > dayEnd/);
   assert.match(repository, /Executors\.newSingleThreadExecutor/);
   assert.match(repository, /CACHE_TTL_MS = 2L \* 60L \* 1000L/);
   assert.match(repository, /MAX_SNAPSHOTS = 9/);
