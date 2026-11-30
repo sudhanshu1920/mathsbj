@@ -429,6 +429,9 @@ final class FloatingClockOverlay {
             command.put("type", mode);
             command.put("action", action);
             engine.command(command);
+            if ("timer".equals(mode) && "reset".equals(action)) {
+                engine.command(new JSONObject().put("type", "timer").put("action", "start"));
+            }
             if ("timer".equals(mode)) {
                 if ("pause".equals(action)) setTimerActionResetNext(true);
                 else if ("start".equals(action) || "reset".equals(action)) setTimerActionResetNext(false);
