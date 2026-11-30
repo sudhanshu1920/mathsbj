@@ -11,6 +11,8 @@ package com.sudhanshu.mathsbj;
  */
 public final class ScreenTimeIslandMotion {
     public static final long ENTER_MS = 120L;
+    /** Camera-cutout to safe-area travel duration; independent from the capsule morph. */
+    public static final long POSITION_ENTER_MS = 420L;
     public static final long EXPAND_START_MS = 70L;
     public static final long CONTENT_DELAY_MS = 110L;
     public static final long FIRST_SETTLE_MS = 520L;
@@ -86,6 +88,7 @@ public final class ScreenTimeIslandMotion {
     private final float expandedHeight;
     private final boolean reducedMotion;
     private final long holdMs;
+    private float entranceTravel;
 
     private boolean started;
     private boolean dismissing;
@@ -129,6 +132,12 @@ public final class ScreenTimeIslandMotion {
         if (started) return;
         collapsedWidth = Math.min(expandedWidth, Math.max(1f, width));
         collapsedHeight = Math.min(expandedHeight, Math.max(1f, height));
+    }
+
+    /** Sets the downward distance from the cutout anchor to the final safe-area position. */
+    public void setEntranceTravel(float travelPixels) {
+        if (started) return;
+        entranceTravel = reducedMotion ? 0f : Math.max(0f, travelPixels);
     }
 
     public void start(long nowMs) {
@@ -269,7 +278,9 @@ public final class ScreenTimeIslandMotion {
         out.width = lerp(collapsedWidth, expandedWidth, wProgress);
         out.height = lerp(collapsedHeight, expandedHeight, hProgress);
         out.radius = out.height * 0.5f;
-        out.offsetY = drag;
+        float positionProgress = reducedMotion ? 1f : easeOutCubic(
+            clampRange((nowMs - startMs) / (float) POSITION_ENTER_MS, 0f, 1f));
+        out.offsetY = -entranceTravel * (1f - positionProgress) + drag;
         out.alpha = alpha;
         out.scale = scale;
         out.morph = Math.min(wProgress, hProgress);

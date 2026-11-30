@@ -11,6 +11,7 @@ public final class ScreenTimeIslandMotionTest {
     public static void main(String[] args) {
         testEntranceAndExpansion();
         testFrameContinuity();
+        testCutoutExitMovement();
         testHoldPausesWhileTouched();
         testDismissCompletes();
         testToggleIsContinuousAndGated();
@@ -47,6 +48,34 @@ public final class ScreenTimeIslandMotionTest {
         isTrue(maxWidth > EW + delta * 0.005f, "there is a visible spring overshoot");
         near(EW, f.width, delta * 0.005, "settles on the expanded width");
         near(EH, f.height, (EH - CH) * 0.005, "settles on the expanded height");
+    }
+
+    private static void testCutoutExitMovement() {
+        ScreenTimeIslandMotion m = new ScreenTimeIslandMotion(CW, CH, EW, EH, false, 4200L);
+        m.setEntranceTravel(84f);
+        m.start(0L);
+        ScreenTimeIslandMotion.Frame f = new ScreenTimeIslandMotion.Frame();
+
+        m.evaluate(0L, f);
+        near(-84f, f.offsetY, 0.01, "starts at the camera cutout anchor above the resting position");
+
+        m.evaluate(100L, f);
+        isTrue(f.offsetY > -84f && f.offsetY < 0f, "moves downward during the entrance");
+
+        m.evaluate(210L, f);
+        isTrue(f.offsetY > -35f && f.offsetY < 0f, "decelerates toward the safe resting position");
+
+        m.evaluate(ScreenTimeIslandMotion.POSITION_ENTER_MS, f);
+        near(0f, f.offsetY, 0.01, "reaches the final safe position at animation completion");
+
+        m.evaluate(900L, f);
+        near(0f, f.offsetY, 0.01, "does not reset to the camera cutout after settling");
+
+        ScreenTimeIslandMotion reduced = new ScreenTimeIslandMotion(CW, CH, EW, EH, true, 4200L);
+        reduced.setEntranceTravel(84f);
+        reduced.start(0L);
+        reduced.evaluate(0L, f);
+        near(0f, f.offsetY, 0.01, "reduced motion preserves the cross-fade without vertical travel");
     }
 
     private static void testFrameContinuity() {
