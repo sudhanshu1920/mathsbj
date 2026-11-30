@@ -50,7 +50,9 @@ public final class ScreenTimeIslandOverlay implements Choreographer.FrameCallbac
     private final int padTop;
     private int collapsedWidth;
     private int collapsedHeight;
+    /** Final resting top in screen coordinates; the entrance is drawn as a canvas offset. */
     private int anchorTop;
+    private int entranceTravel;
     private int cameraOffsetX;
     private boolean attached;
     private boolean callbackPosted;
@@ -103,23 +105,20 @@ public final class ScreenTimeIslandOverlay implements Choreographer.FrameCallbac
     public boolean show() {
         if (attached) return true;
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) resolveCutout(null);
+            // The first frame is transparent. Resolve the real display insets only after the
+            // overlay is attached, then start the timeline with one authoritative final window Y.
             applyGeometry();
             windowManager.addView(view, params);
             attached = true;
-            startRequested = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-            if (startRequested) {
+            view.post(() -> {
+                if (!attached) return;
+                resolveCutout(view.getRootWindowInsets());
+                updateWindow();
+                if (!attached) return;
+                motion.setEntranceTravel(entranceTravel);
+                startRequested = true;
                 scheduleFrame();
-            } else {
-                // Below Android 11 the cutout is only readable from the attached view.
-                view.post(() -> {
-                    if (!attached) return;
-                    resolveCutout(view.getRootWindowInsets());
-                    updateWindow();
-                    startRequested = true;
-                    scheduleFrame();
-                });
-            }
+            });
             return true;
         } catch (WindowManager.BadTokenException | IllegalStateException | SecurityException error) {
             removeImmediately();
@@ -296,42 +295,71 @@ public final class ScreenTimeIslandOverlay implements Choreographer.FrameCallbac
         }
     }
 
-    /** Centres the collapsed pill on a top-centre camera cutout; otherwise floats below the top edge. */
+    /**
+     * Resolves the physical top obstruction from the attached overlay's window insets.
+     * The window itself stays at the final safe Y; the motion timeline draws the capsule
+     * from the cutout anchor to that resting position without per-frame relayouts.
+     */
     private void resolveCutout(WindowInsets rootInsets) {
         if (boundsResolved) return;
         boundsResolved = true;
-        int top = dp(6);
-        android.graphics.Rect centred = null;
+
         int screenMid = context.getResources().getDisplayMetrics().widthPixels / 2;
+        int obstructionTop = 0;
+        DisplayCutout cutout = null;
+        WindowInsets effectiveInsets = rootInsets;
         try {
-            DisplayCutout cutout = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
-                WindowInsets insets = metrics.getWindowInsets();
-                cutout = insets == null ? null : insets.getDisplayCutout();
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && rootInsets != null) {
-                cutout = rootInsets.getDisplayCutout();
-            }
-            if (cutout != null) {
-                List<android.graphics.Rect> rects = cutout.getBoundingRects();
-                int tolerance = dp(28);
-                for (android.graphics.Rect rect : rects) {
-                    if (rect == null || rect.isEmpty() || rect.top > dp(40)) continue;
-                    int centerX = (rect.left + rect.right) / 2;
-                    if (Math.abs(centerX - screenMid) <= tolerance
-                        && (centred == null || rect.width() > centred.width())) centred = rect;
+                WindowInsets metricInsets = metrics == null ? null : metrics.getWindowInsets();
+                if (metricInsets != null) effectiveInsets = metricInsets;
+                if (effectiveInsets != null) {
+                    obstructionTop = effectiveInsets.getInsetsIgnoringVisibility(
+                        WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
+                    cutout = effectiveInsets.getDisplayCutout();
+                }
+            } else if (effectiveInsets != null) {
+                obstructionTop = effectiveInsets.getSystemWindowInsetTop();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    cutout = effectiveInsets.getDisplayCutout();
                 }
             }
+            if (cutout != null) {
+                obstructionTop = Math.max(obstructionTop, cutout.getSafeInsetTop());
+            }
         } catch (RuntimeException ignored) {
-            centred = null;
+            cutout = null;
         }
-        if (centred != null) {
-            collapsedWidth = Math.max(dp(112), Math.min(dp(140), centred.width() + dp(18)));
-            collapsedHeight = Math.max(dp(34), Math.min(dp(40), centred.height() + dp(6)));
-            top = Math.max(0, (centred.top + centred.bottom - collapsedHeight) / 2);
-            cameraOffsetX = (centred.left + centred.right) / 2 - screenMid;
+
+        android.graphics.Rect topCamera = null;
+        if (cutout != null) {
+            List<android.graphics.Rect> rects = cutout.getBoundingRects();
+            int tolerance = dp(28);
+            for (android.graphics.Rect rect : rects) {
+                if (rect == null || rect.isEmpty() || rect.top > dp(40)) continue;
+                int centerX = (rect.left + rect.right) / 2;
+                if (Math.abs(centerX - screenMid) <= tolerance
+                    && (topCamera == null || rect.width() > topCamera.width())) {
+                    topCamera = rect;
+                }
+            }
         }
-        anchorTop = top;
+
+        int initialTop;
+        if (topCamera != null) {
+            collapsedWidth = Math.max(dp(112), Math.min(dp(140), topCamera.width() + dp(18)));
+            collapsedHeight = Math.max(dp(34), Math.min(dp(40), topCamera.height() + dp(6)));
+            initialTop = Math.max(0,
+                (topCamera.top + topCamera.bottom - collapsedHeight) / 2);
+            cameraOffsetX = (topCamera.left + topCamera.right) / 2 - screenMid;
+        } else {
+            // No usable top cutout: begin at the top edge and move below the status-bar safe area.
+            initialTop = Math.max(0, obstructionTop - collapsedHeight / 2);
+            cameraOffsetX = 0;
+        }
+
+        anchorTop = Math.max(0, obstructionTop + dp(8));
+        entranceTravel = Math.max(0, anchorTop - initialTop);
     }
 
     private WindowManager.LayoutParams createWindowParams() {
