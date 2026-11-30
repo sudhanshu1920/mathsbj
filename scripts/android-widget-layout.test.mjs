@@ -203,6 +203,8 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(repository, /"last_7_days"/);
   assert.match(repository, /Calendar\.DAY_OF_YEAR, -6/);
   assert.match(repository, /cacheGeneration != requestGeneration/);
+  assert.doesNotMatch(repository, /Retain last-known-good local values/);
+  assert.match(repository, /Do not show an old successful snapshot as current after a failed query/);
   assert.match(repository, /REFRESH_CALLBACKS/);
   assert.match(repository, /loadIcon\(pm, packageName, info, iconSize\)/);
   assert.doesNotMatch(repository, /https?:\/\//);

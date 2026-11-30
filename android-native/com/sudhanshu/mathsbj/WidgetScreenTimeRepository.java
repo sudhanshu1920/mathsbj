@@ -173,12 +173,8 @@ final class WidgetScreenTimeRepository {
                     // A newer app selection, package inventory or time-zone snapshot superseded us.
                     return;
                 }
-                Snapshot previous = SNAPSHOTS.get(key);
-                // Retain last-known-good local values when the next system query fails. Keep
-                // the original timestamp so a stale value is never presented as freshly queried.
-                if ("error".equals(result.status) && previous != null && "ok".equals(previous.status)) {
-                    result = previous;
-                }
+                // Do not show an old successful snapshot as current after a failed query.
+                // The renderer has an explicit error state; a later refresh can repopulate data.
                 SNAPSHOTS.put(key, result);
                 SNAPSHOT_CACHED_AT.put(key, System.currentTimeMillis());
                 IN_FLIGHT.remove(key);
