@@ -14,6 +14,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.WindowMetrics;
 import android.content.res.Configuration;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -455,7 +456,7 @@ final class FloatingClockOverlay {
 
     private int[] screenBounds() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowManager.WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
+            WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
             android.graphics.Rect rect = metrics.getBounds();
             return new int[]{rect.width(), rect.height()};
         }
