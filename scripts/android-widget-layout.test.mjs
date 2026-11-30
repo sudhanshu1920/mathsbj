@@ -186,8 +186,8 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dayBucket, /bucket\.lastTimestamp > dayEnd/);
   assert.match(repository, /Executors\.newSingleThreadExecutor/);
   assert.match(repository, /CACHE_TTL_MS = 2L \* 60L \* 1000L/);
-  assert.match(repository, /WidgetScreenTimeCachePolicy\\.isFresh\\(/);
-  assert.match(repository, /SystemClock\\.elapsedRealtime\\(\\)/);
+  assert.match(repository, /WidgetScreenTimeCachePolicy\.isFresh\(/);
+  assert.match(repository, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(cachePolicy, /nowElapsedMillis - cachedAtElapsedMillis < ttlMillis/);
   assert.ok(setup.includes("'WidgetScreenTimeCachePolicy.java'"));
   assert.match(repository, /MAX_SNAPSHOTS = 9/);
