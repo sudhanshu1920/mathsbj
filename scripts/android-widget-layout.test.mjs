@@ -158,6 +158,7 @@ test('content options and schema version agree in the provider, configuration sc
 test('screen-time content is backed by local UsageStats and keeps Study Apps separate from device inventory', () => {
   const usage = read('android-native/com/sudhanshu/mathsbj/AppUsageAnalyticsPlugin.java');
   const repository = read('android-native/com/sudhanshu/mathsbj/WidgetScreenTimeRepository.java');
+  const cachePolicy = read('android-native/com/sudhanshu/mathsbj/WidgetScreenTimeCachePolicy.java');
   const dataSource = read('android-native/com/sudhanshu/mathsbj/UsageDataSource.java');
   const dayBucket = read('android-native/com/sudhanshu/mathsbj/UsageStatsDayBucket.java');
   const provider = read(PROVIDER);
@@ -174,11 +175,21 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dataSource, /UsageStatsManager\.INTERVAL_DAILY/);
   assert.match(dataSource, /manager\.queryUsageStats\(/);
   assert.match(dataSource, /stat\.getTotalTimeInForeground\(\)/);
+  assert.match(dataSource, /stat\.getFirstTimeStamp\(\)/);
+  assert.match(dataSource, /stat\.getLastTimeStamp\(\)/);
+  assert.match(dataSource, /UsageStatsDayBucket\.aggregate\(/);
+  assert.match(dayBucket, /aggregatePackageIntervals\(/);
+  assert.match(dayBucket, /row\.firstTimestamp >= clusterEnd/);
   assert.match(dataSource, /manager\.queryUsageStats\(\s*UsageStatsManager\.INTERVAL_DAILY, startMillis, endMillis\)/);
-  assert.match(dataSource, /UsageStatsDayBucket\.belongsToRequestedRange\(\s*bucketStart, startMillis, endMillis, queryTimeZone\s*\)/);
+  assert.match(dayBucket, /belongsToRequestedRange\(/);
   assert.match(dayBucket, /bucketDayStart >= firstRequestedDay && bucketDayStart < requestedEndMillis/);
+  assert.match(dayBucket, /bucket\.lastTimestamp > dayEnd/);
   assert.match(repository, /Executors\.newSingleThreadExecutor/);
   assert.match(repository, /CACHE_TTL_MS = 2L \* 60L \* 1000L/);
+  assert.match(repository, /WidgetScreenTimeCachePolicy\.isFresh\(/);
+  assert.match(repository, /SystemClock\.elapsedRealtime\(\)/);
+  assert.match(cachePolicy, /nowElapsedMillis - cachedAtElapsedMillis < ttlMillis/);
+  assert.ok(setup.includes("'WidgetScreenTimeCachePolicy.java'"));
   assert.match(repository, /MAX_SNAPSHOTS = 9/);
   assert.match(repository, /ICON_SIZE_DP = 24/);
   assert.match(repository, /AppUsageAnalyticsPlugin\.hasUsageAccess\(/);
@@ -197,6 +208,8 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(repository, /"last_7_days"/);
   assert.match(repository, /Calendar\.DAY_OF_YEAR, -6/);
   assert.match(repository, /cacheGeneration != requestGeneration/);
+  assert.doesNotMatch(repository, /Retain last-known-good local values/);
+  assert.match(repository, /Do not show an old successful snapshot as current after a failed query/);
   assert.match(repository, /REFRESH_CALLBACKS/);
   assert.match(repository, /loadIcon\(pm, packageName, info, iconSize\)/);
   assert.doesNotMatch(repository, /https?:\/\//);
