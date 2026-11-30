@@ -13,6 +13,7 @@ const NATIVE_JAVA_FILES = [
   'MathMasterWidgetsPlugin.java',
   'MathMasterWidgetRenderer.java',
   'WidgetScreenTimeRepository.java',
+  'WidgetScreenTimeCachePolicy.java',
   'UsageDataSource.java',
   'UsageStatsDayBucket.java',
   'UsageEventTimeline.java',

@@ -158,6 +158,7 @@ test('content options and schema version agree in the provider, configuration sc
 test('screen-time content is backed by local UsageStats and keeps Study Apps separate from device inventory', () => {
   const usage = read('android-native/com/sudhanshu/mathsbj/AppUsageAnalyticsPlugin.java');
   const repository = read('android-native/com/sudhanshu/mathsbj/WidgetScreenTimeRepository.java');
+  const cachePolicy = read('android-native/com/sudhanshu/mathsbj/WidgetScreenTimeCachePolicy.java');
   const dataSource = read('android-native/com/sudhanshu/mathsbj/UsageDataSource.java');
   const dayBucket = read('android-native/com/sudhanshu/mathsbj/UsageStatsDayBucket.java');
   const provider = read(PROVIDER);
@@ -185,6 +186,10 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dayBucket, /bucket\.lastTimestamp > dayEnd/);
   assert.match(repository, /Executors\.newSingleThreadExecutor/);
   assert.match(repository, /CACHE_TTL_MS = 2L \* 60L \* 1000L/);
+  assert.match(repository, /WidgetScreenTimeCachePolicy\\.isFresh\\(/);
+  assert.match(repository, /SystemClock\\.elapsedRealtime\\(\\)/);
+  assert.match(cachePolicy, /nowElapsedMillis - cachedAtElapsedMillis < ttlMillis/);
+  assert.ok(setup.includes("'WidgetScreenTimeCachePolicy.java'"));
   assert.match(repository, /MAX_SNAPSHOTS = 9/);
   assert.match(repository, /ICON_SIZE_DP = 24/);
   assert.match(repository, /AppUsageAnalyticsPlugin\.hasUsageAccess\(/);

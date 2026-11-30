@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.LruCache;
 
 import java.util.ArrayList;
@@ -97,9 +98,8 @@ final class WidgetScreenTimeRepository {
 
     static void invalidateCaches() {
         synchronized (LOCK) {
-            // Keep the last successful snapshot as a clearly timestamped fallback while forcing
-            // a new query. Permission revocation is handled synchronously below and never exposes
-            // cached usage after access has been withdrawn.
+            // Invalidate the freshness timestamp. Expired values are not rendered while a new
+            // query is pending, and permission revocation is checked synchronously by readers.
             SNAPSHOT_CACHED_AT.clear();
             REFRESH_CALLBACKS.clear();
             cacheGeneration = cacheGeneration == Long.MAX_VALUE ? 1L : cacheGeneration + 1L;
@@ -123,7 +123,11 @@ final class WidgetScreenTimeRepository {
         String key = cacheKey(safePeriod, bounds.start, bounds.end);
         synchronized (LOCK) {
             Snapshot cached = SNAPSHOTS.get(key);
-            if (cached != null) return cached;
+            long cacheAt = SNAPSHOT_CACHED_AT.get(key) == null ? 0L : SNAPSHOT_CACHED_AT.get(key);
+            if (cached != null && WidgetScreenTimeCachePolicy.isFresh(
+                cacheAt, SystemClock.elapsedRealtime(), CACHE_TTL_MS)) {
+                return cached;
+            }
         }
         return new Snapshot("loading", safePeriod, bounds.start, bounds.end, 0L, Collections.emptyMap());
     }
@@ -134,12 +138,13 @@ final class WidgetScreenTimeRepository {
         Bounds bounds = bounds(period);
         String safePeriod = normalizePeriod(period);
         String key = cacheKey(safePeriod, bounds.start, bounds.end);
-        long now = System.currentTimeMillis();
+        long nowElapsed = SystemClock.elapsedRealtime();
         final long requestGeneration;
         synchronized (LOCK) {
             Snapshot cached = SNAPSHOTS.get(key);
-            long cacheAt = (SNAPSHOT_CACHED_AT.get(key) == null ? 0L : SNAPSHOT_CACHED_AT.get(key));
-            if (cached != null && cacheAt > 0L && now - cacheAt < CACHE_TTL_MS) {
+            long cacheAt = SNAPSHOT_CACHED_AT.get(key) == null ? 0L : SNAPSHOT_CACHED_AT.get(key);
+            if (cached != null && WidgetScreenTimeCachePolicy.isFresh(
+                cacheAt, nowElapsed, CACHE_TTL_MS)) {
                 if (afterRefresh != null) MAIN.post(afterRefresh);
                 return;
             }
@@ -176,7 +181,7 @@ final class WidgetScreenTimeRepository {
                 // Do not show an old successful snapshot as current after a failed query.
                 // The renderer has an explicit error state; a later refresh can repopulate data.
                 SNAPSHOTS.put(key, result);
-                SNAPSHOT_CACHED_AT.put(key, System.currentTimeMillis());
+                SNAPSHOT_CACHED_AT.put(key, SystemClock.elapsedRealtime());
                 IN_FLIGHT.remove(key);
                 while (SNAPSHOTS.size() > MAX_SNAPSHOTS) {
                     String oldestKey = null;
