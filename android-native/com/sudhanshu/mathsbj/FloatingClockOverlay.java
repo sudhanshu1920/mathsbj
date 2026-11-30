@@ -57,6 +57,7 @@ final class FloatingClockOverlay {
     private boolean dragEnabled;
     private boolean pinching;
     private boolean suppressTapAfterPinch;
+    private boolean timerActionResetNext;
     private float pinchStartDistance;
     private int pinchStartSizePct;
     private int pinchSizePct;
@@ -154,6 +155,9 @@ final class FloatingClockOverlay {
         service = owner;
         context = owner.getApplicationContext();
         engine = clockEngine;
+        timerActionResetNext = context.getSharedPreferences(
+            "math_master_floating_clock_v1", Context.MODE_PRIVATE)
+            .getBoolean("timer_action_reset_next", false);
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         if (windowManager == null) throw new IllegalStateException("WindowManager is unavailable.");
     }
@@ -201,11 +205,12 @@ final class FloatingClockOverlay {
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean timerRunning = timerMode && timer.optBoolean("running", false);
+        if (timerRunning && timerActionResetNext) setTimerActionResetNext(false);
         timerAction.setVisibility(timerMode ? View.VISIBLE : View.GONE);
-        timerAction.setText(timerRunning ? "\u25a0" : "\u21ba");
-        timerAction.setContentDescription(context.getString(timerRunning
-            ? R.string.floating_clock_stop_timer_description
-            : R.string.floating_clock_reset_timer_description));
+        timerAction.setText(timerActionResetNext ? "\u21ba" : "\u25a0");
+        timerAction.setContentDescription(context.getString(timerActionResetNext
+            ? R.string.floating_clock_reset_timer_description
+            : R.string.floating_clock_stop_timer_description));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -424,6 +429,10 @@ final class FloatingClockOverlay {
             command.put("type", mode);
             command.put("action", action);
             engine.command(command);
+            if ("timer".equals(mode)) {
+                if ("pause".equals(action)) setTimerActionResetNext(true);
+                else if ("start".equals(action) || "reset".equals(action)) setTimerActionResetNext(false);
+            }
             service.refreshCountdownAlarm();
             refresh();
             FloatingClockPlugin.emitState(engine.getState());
@@ -594,9 +603,13 @@ final class FloatingClockOverlay {
     }
 
     private void performTimerAction() {
-        JSONObject timer = engine.getState().optJSONObject("timer");
-        boolean running = timer != null && timer.optBoolean("running", false);
-        command("timer", running ? "pause" : "reset");
+        command("timer", timerActionResetNext ? "reset" : "pause");
+    }
+
+    private void setTimerActionResetNext(boolean resetNext) {
+        timerActionResetNext = resetNext;
+        context.getSharedPreferences("math_master_floating_clock_v1", Context.MODE_PRIVATE)
+            .edit().putBoolean("timer_action_reset_next", resetNext).apply();
     }
 
     private void snapToNearestEdge() {
