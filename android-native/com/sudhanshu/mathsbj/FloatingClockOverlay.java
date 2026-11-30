@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
@@ -26,7 +27,9 @@ import org.json.JSONObject;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 final class FloatingClockOverlay {
     private static final long COLLAPSE_DELAY_MS = 5000L;
@@ -58,6 +61,7 @@ final class FloatingClockOverlay {
     private float morphTo = 1f;
     private boolean reducedMotion;
     private int appliedSizePct = -1;
+    private final Map<View, ViewMetrics> baseMetrics = new IdentityHashMap<>();
     private int snapStartX;
     private int snapStartY;
     private long snapStartAt;
@@ -79,12 +83,10 @@ final class FloatingClockOverlay {
             if (progress < 0.999f) {
                 handler.postDelayed(this, 16L);
             } else {
-                float baseScale = engine.getSettings().optInt("sizePct", 100) / 100f;
-                root.setScaleX(baseScale);
-                root.setScaleY(baseScale);
+                root.setScaleX(1f);
+                root.setScaleY(1f);
                 if (!expanded) {
                     panel.setVisibility(View.GONE);
-                    params.width = dp(176);
                     updateLayout();
                 }
             }
@@ -102,6 +104,40 @@ final class FloatingClockOverlay {
             else savePosition();
         }
     };
+
+    private static final class ViewMetrics {
+        final int width;
+        final int height;
+        final int paddingLeft;
+        final int paddingTop;
+        final int paddingRight;
+        final int paddingBottom;
+        final int marginLeft;
+        final int marginTop;
+        final int marginRight;
+        final int marginBottom;
+        final float textSize;
+
+        ViewMetrics(View view) {
+            ViewGroup.LayoutParams layout = view.getLayoutParams();
+            width = layout == null ? 0 : layout.width;
+            height = layout == null ? 0 : layout.height;
+            paddingLeft = view.getPaddingLeft();
+            paddingTop = view.getPaddingTop();
+            paddingRight = view.getPaddingRight();
+            paddingBottom = view.getPaddingBottom();
+            if (layout instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) layout;
+                marginLeft = margins.leftMargin;
+                marginTop = margins.topMargin;
+                marginRight = margins.rightMargin;
+                marginBottom = margins.bottomMargin;
+            } else {
+                marginLeft = marginTop = marginRight = marginBottom = 0;
+            }
+            textSize = view instanceof TextView ? ((TextView) view).getTextSize() : -1f;
+        }
+    }
 
     FloatingClockOverlay(FloatingClockService owner, FloatingClockEngine clockEngine) {
         service = owner;
@@ -219,7 +255,7 @@ final class FloatingClockOverlay {
     private void buildViews() {
         root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(2), dp(12), dp(2));
+        root.setPadding(dp(8), dp(2), dp(8), dp(2));
         root.setBackground(background(false));
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -236,26 +272,29 @@ final class FloatingClockOverlay {
         value.setFontFeatureSettings("tnum");
         runningDot = iconText("", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
-        header.addView(modeIcon, new LinearLayout.LayoutParams(dp(20), dp(30)));
+        header.addView(modeIcon, new LinearLayout.LayoutParams(dp(18), dp(30)));
         header.addView(value, new LinearLayout.LayoutParams(0, dp(30), 1f));
-        header.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
-        root.addView(header, new LinearLayout.LayoutParams(dp(152), dp(34)));
+        header.addView(runningDot, new LinearLayout.LayoutParams(dp(10), dp(30)));
+        root.addView(header, new LinearLayout.LayoutParams(dp(140), dp(34)));
         date = new TextView(context);
         date.setTextColor(Color.rgb(168, 243, 220));
         date.setTextSize(10f);
         date.setGravity(Gravity.CENTER);
         date.setVisibility(View.GONE);
-        root.addView(date, new LinearLayout.LayoutParams(dp(152), dp(16)));
+        root.addView(date, new LinearLayout.LayoutParams(dp(140), dp(16)));
         panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setVisibility(View.GONE);
-        root.addView(panel, new LinearLayout.LayoutParams(dp(240), -2));
+        panel.setMinimumWidth(dp(200));
+        root.addView(panel, new LinearLayout.LayoutParams(dp(208), -2));
         header.setOnTouchListener(this::handleDrag);
         header.setOnClickListener(view -> setExpanded(!expanded));
+        captureBaseMetrics(root);
     }
 
     private void rebuildPanelContent(String mode, JSONObject state, JSONObject settings, long displayMs) {
         if (panel == null || !expanded) return;
+        for (int i = 0; i < panel.getChildCount(); i++) forgetMetrics(panel.getChildAt(i));
         panel.removeAllViews();
         panelMode = mode;
         LinearLayout modeRow = row();
@@ -266,7 +305,8 @@ final class FloatingClockOverlay {
             new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP)));
         addIconButton(modeRow, "\u2715", context.getString(R.string.floating_clock_hide_description), () -> service.startService(
             new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_HIDE)));
-        panel.addView(modeRow);
+        panel.addView(modeRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
         LinearLayout actionRow = row();
         JSONObject timer = state.optJSONObject("timer");
@@ -292,11 +332,12 @@ final class FloatingClockOverlay {
             context.getString(settings.optBoolean("lockPosition", false)
                 ? R.string.floating_clock_unlock_description : R.string.floating_clock_lock_description),
             () -> toggleLock(settings));
-        panel.addView(actionRow);
+        panel.addView(actionRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
         expandedTime = new TextView(context);
         expandedTime.setTextColor(Color.WHITE);
-        expandedTime.setTextSize(24f);
+        expandedTime.setTextSize(22f);
         expandedTime.setGravity(Gravity.CENTER);
         expandedTime.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         expandedTime.setFontFeatureSettings("tnum");
@@ -306,27 +347,28 @@ final class FloatingClockOverlay {
             expandedTime.setText(formatDuration(displayMs));
         }
         panel.addView(expandedTime);
+        captureBaseMetrics(panel);
+        applyScaledMetrics(root, settings.optInt("sizePct", 100) / 100f);
     }
 
     private void setExpanded(boolean value) {
         if (!attached || expanded == value) return;
-        float baseScale = engine.getSettings().optInt("sizePct", 100) / 100f;
         float currentScale = root.getScaleX();
         expanded = value;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
         if (value) {
             panel.setVisibility(View.VISIBLE);
-            params.width = dp(264);
-            if (Math.abs(currentScale - baseScale) < 0.001f) currentScale = baseScale * 0.92f;
+            currentScale = Math.min(currentScale, 1f);
+            if (Math.abs(currentScale - 1f) < 0.001f) currentScale = 0.96f;
             root.setScaleX(currentScale);
             root.setScaleY(currentScale);
             if (reducedMotion) {
-                root.setScaleX(baseScale);
-                root.setScaleY(baseScale);
+                root.setScaleX(1f);
+                root.setScaleY(1f);
             } else {
                 morphFrom = currentScale;
-                morphTo = baseScale;
+                morphTo = 1f;
                 morphStartAt = SystemClock.uptimeMillis();
                 handler.post(morphFrame);
             }
@@ -334,12 +376,11 @@ final class FloatingClockOverlay {
         } else {
             if (reducedMotion) {
                 panel.setVisibility(View.GONE);
-                params.width = dp(176);
-                root.setScaleX(baseScale);
-                root.setScaleY(baseScale);
+                root.setScaleX(1f);
+                root.setScaleY(1f);
             } else {
                 morphFrom = currentScale;
-                morphTo = baseScale * 0.92f;
+                morphTo = 0.96f;
                 morphStartAt = SystemClock.uptimeMillis();
                 handler.post(morphFrame);
             }
@@ -514,7 +555,7 @@ final class FloatingClockOverlay {
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams value = new WindowManager.LayoutParams(
-            dp(176), -2, type,
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -548,7 +589,10 @@ final class FloatingClockOverlay {
 
     private void updateLayout() {
         if (!attached) return;
-        try { windowManager.updateViewLayout(root, params); }
+        try {
+            root.requestLayout();
+            windowManager.updateViewLayout(root, params);
+        }
         catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
             dismiss();
         }
@@ -557,10 +601,23 @@ final class FloatingClockOverlay {
     private void applyScaleAndPalette(JSONObject settings) {
         int sizePct = settings.optInt("sizePct", 100);
         if (sizePct != appliedSizePct) {
-            float scale = sizePct / 100f;
-            root.setScaleX(scale);
-            root.setScaleY(scale);
+            applyScaledMetrics(root, sizePct / 100f);
+            root.setScaleX(1f);
+            root.setScaleY(1f);
             appliedSizePct = sizePct;
+            if (params != null) {
+                params.width = WindowManager.LayoutParams.WRAP_CONTENT;
+                params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            }
+            root.setBackground(background(false));
+            clampPosition();
+            updateLayout();
+            root.post(() -> {
+                if (!attached) return;
+                clampPosition();
+                updateLayout();
+                savePosition();
+            });
         }
         String theme = settings.optString("theme", "auto");
         int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -584,10 +641,83 @@ final class FloatingClockOverlay {
                     ? new int[]{blend(Color.BLACK, accent, 0.72f), blend(Color.BLACK, accent, 0.48f)}
                     : new int[]{Color.rgb(17, 49, 51), Color.rgb(11, 32, 36), Color.rgb(10, 44, 40)};
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        drawable.setCornerRadius(dp(24));
-        drawable.setStroke(dp(1), alert ? Color.rgb(255, 170, 80) : Color.argb(175,
+        drawable.setCornerRadius(dpSize(24));
+        drawable.setStroke(dpSize(1), alert ? Color.rgb(255, 170, 80) : Color.argb(175,
             Color.red(accent), Color.green(accent), Color.blue(accent)));
         return drawable;
+    }
+
+    private void captureBaseMetrics(View view) {
+        if (view == null) return;
+        baseMetrics.putIfAbsent(view, new ViewMetrics(view));
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) captureBaseMetrics(group.getChildAt(i));
+        }
+    }
+
+    private void forgetMetrics(View view) {
+        if (view == null) return;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) forgetMetrics(group.getChildAt(i));
+        }
+        if (view != root) baseMetrics.remove(view);
+    }
+
+    private void applyScaledMetrics(View view, float scale) {
+        if (view == null) return;
+        ViewMetrics base = baseMetrics.get(view);
+        if (base != null) {
+            if (view != root) {
+                ViewGroup.LayoutParams layout = view.getLayoutParams();
+                if (layout != null) {
+                    layout.width = scaledDimension(base.width, scale);
+                    layout.height = scaledDimension(base.height, scale);
+                    if (hasButtonChildren(view)) layout.height = Math.max(layout.height, dp(40));
+                    if (layout instanceof ViewGroup.MarginLayoutParams) {
+                        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) layout;
+                        margins.setMargins(
+                            Math.round(base.marginLeft * scale),
+                            Math.round(base.marginTop * scale),
+                            Math.round(base.marginRight * scale),
+                            Math.round(base.marginBottom * scale));
+                    }
+                    view.setLayoutParams(layout);
+                }
+            }
+            view.setPadding(
+                Math.round(base.paddingLeft * scale),
+                Math.round(base.paddingTop * scale),
+                Math.round(base.paddingRight * scale),
+                Math.round(base.paddingBottom * scale));
+            if (base.textSize >= 0f && view instanceof TextView) {
+                ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) applyScaledMetrics(group.getChildAt(i), scale);
+        }
+    }
+
+    private int scaledDimension(int value, float scale) {
+        return value > 0 ? Math.round(value * scale) : value;
+    }
+
+    private boolean hasButtonChildren(View view) {
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        if (group.getChildCount() == 0) return false;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (!(group.getChildAt(i) instanceof Button)) return false;
+        }
+        return true;
+    }
+
+    private int dpSize(float value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density
+            * Math.max(0.8f, Math.min(1.4f, engine.getSettings().optInt("sizePct", 100) / 100f)));
     }
 
     private int blend(int base, int overlay, float amount) {
