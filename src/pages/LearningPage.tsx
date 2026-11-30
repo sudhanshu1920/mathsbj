@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { m as motion } from 'framer-motion';
-import { Zap, ArrowLeft, Dumbbell, BookOpen, Flame, Heart, Crown, Clock3 } from 'lucide-react';
+import { Zap, ArrowLeft, Dumbbell, BookOpen, Flame, Heart, Crown } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import DesktopModeToggle from '@/components/DesktopModeToggle';
 import StatPill from '@/components/duo/StatPill';
@@ -28,7 +28,7 @@ import type { PeriodicMassMode, PeriodicQuestionType } from '@/lib/periodicTable
 import { useFloatingClock } from '@/features/floating-clock/useFloatingClock';
 import { FLOATING_CLOCK_STRINGS } from '@/features/floating-clock/strings';
 
-type Topic = 'tables' | 'squares' | 'square-roots' | 'cubes' | 'cube-roots' | 'powers' | 'percentage' | 'formulas' | 'periodic-table' | 'study-tracker';
+type Topic = 'tables' | 'squares' | 'square-roots' | 'cubes' | 'cube-roots' | 'powers' | 'percentage' | 'formulas' | 'periodic-table' | 'study-tracker' | 'study-mode' | 'floating-clock';
 type PeriodicPracticeSelection = { from: number; to: number; questionTypes: PeriodicQuestionType[]; massMode: PeriodicMassMode };
 
 interface LearningPageProps {
@@ -60,6 +60,7 @@ const topics: LearningTopicId[] = [
   'periodic-table',
   'study-tracker',
   'study-mode',
+  'floating-clock',
 ];
 
 const LearningPage = ({
@@ -250,17 +251,6 @@ const LearningPage = ({
       </button>
       <h2 className="min-w-0 flex-1 text-center font-display font-bold text-sm text-foreground sm:text-base truncate">{title}</h2>
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={openFloatingClock}
-          aria-label={FLOATING_CLOCK_STRINGS.title}
-          data-testid="learning-floating-clock-entry"
-          className="relative inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card/40 px-2 text-[10px] font-semibold text-foreground hover:border-primary/40"
-        >
-          <Clock3 size={13} className="text-primary" />
-          <span className="hidden sm:inline">{FLOATING_CLOCK_STRINGS.title}</span>
-          {floatingClockState.overlayVisible && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-background" aria-label={FLOATING_CLOCK_STRINGS.activeLabel} />}
-        </button>
         {showPractice && (
           <button
             onClick={openPracticeMode}
@@ -703,16 +693,6 @@ const LearningPage = ({
           <p className="mt-0.5 text-xs text-muted-foreground">Choose a module to begin learning.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={openFloatingClock}
-            aria-label={FLOATING_CLOCK_STRINGS.title}
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card/40 px-3 text-xs font-semibold text-foreground hover:border-primary/40"
-          >
-            <Clock3 size={15} className="text-primary" />
-            {FLOATING_CLOCK_STRINGS.title}
-            {floatingClockState.overlayVisible && <span className="h-2 w-2 rounded-full bg-emerald-400" aria-label={FLOATING_CLOCK_STRINGS.activeLabel} />}
-          </button>
           <ThemeToggle />
           <DesktopModeToggle />
         </div>
@@ -728,6 +708,10 @@ const LearningPage = ({
               onClick={() => {
                 if (topicId === 'study-mode') {
                   setStudyModeTopicOpen(true);
+                  return;
+                }
+                if (topicId === 'floating-clock') {
+                  openFloatingClock();
                   return;
                 }
                 setActiveTopic(topicId);
@@ -755,6 +739,9 @@ const LearningPage = ({
               <span className="relative max-w-full text-balance font-display text-[13px] font-semibold leading-[1.15] tracking-[0.01em] text-foreground sm:text-sm">
                 {TOPIC_ICON_MAP[topicId].label}
               </span>
+              {topicId === 'floating-clock' && floatingClockState.overlayVisible && (
+                <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-background" aria-label={FLOATING_CLOCK_STRINGS.activeLabel} />
+              )}
             </button>
           );
         })}
