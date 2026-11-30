@@ -52,43 +52,30 @@ final class UsageDataSource {
             UsageStatsManager.INTERVAL_DAILY, startMillis, endMillis);
         if (stats == null) return null;
 
-        Map<String, Map<String, AppUsage>> usageByLocalDay = new HashMap<>();
+        List<UsageStatsDayBucket.Bucket> usageBuckets = new ArrayList<>();
         for (UsageStats stat : stats) {
-            if (stat == null || stat.getPackageName() == null) continue;
-            long bucketStart = stat.getFirstTimeStamp();
-            if (!UsageStatsDayBucket.belongsToRequestedRange(
-                bucketStart, startMillis, endMillis, queryTimeZone)) {
-                continue;
-            }
-            long duration = Math.max(0L, stat.getTotalTimeInForeground());
-            if (duration <= 0L) continue;
-            String packageName = stat.getPackageName();
-            if (packageName.equals(context.getPackageName())) continue;
-
-            long localDayStart = UsageStatsDayBucket.localDayStart(bucketStart, queryTimeZone);
-            Calendar bucketDay = Calendar.getInstance(queryTimeZone);
-            bucketDay.setTimeInMillis(localDayStart);
-            String date = dateFormat.format(bucketDay.getTime());
-            Map<String, AppUsage> dayUsage = usageByLocalDay.get(date);
-            if (dayUsage == null) {
-                dayUsage = new HashMap<>();
-                usageByLocalDay.put(date, dayUsage);
-            }
-
-            AppUsage previous = dayUsage.get(packageName);
-            // Duplicate rows for the same package/day must not inflate usage.
-            dayUsage.put(packageName, new AppUsage(
-                previous == null ? duration : Math.max(previous.usageMillis, duration),
-                Math.max(previous == null ? 0L : previous.lastUsedTimestamp, stat.getLastTimeUsed())));
+            if (stat == null) continue;
+            usageBuckets.add(new UsageStatsDayBucket.Bucket(
+                stat.getPackageName(),
+                stat.getFirstTimeStamp(),
+                stat.getLastTimeStamp(),
+                stat.getTotalTimeInForeground(),
+                stat.getLastTimeUsed()));
         }
 
-        for (Map.Entry<String, Map<String, AppUsage>> dayEntry : usageByLocalDay.entrySet()) {
-            result.dailyAppUsageByPackage.put(dayEntry.getKey(), dayEntry.getValue());
-            for (Map.Entry<String, AppUsage> appEntry : dayEntry.getValue().entrySet()) {
-                Long previous = result.appMillisByPackage.get(appEntry.getKey());
-                result.appMillisByPackage.put(appEntry.getKey(),
-                    (previous == null ? 0L : previous) + appEntry.getValue().usageMillis);
+        // Package identity and represented interval are retained until aggregation is complete.
+        // This avoids collapsing distinct non-overlapping records or adding duplicate intervals.
+        UsageStatsDayBucket.Result aggregated = UsageStatsDayBucket.aggregate(
+            usageBuckets, startMillis, endMillis, queryTimeZone, context.getPackageName());
+        result.appMillisByPackage.putAll(aggregated.appMillisByPackage);
+        for (Map.Entry<String, Map<String, UsageStatsDayBucket.AppUsage>> dayEntry
+            : aggregated.dailyAppUsageByPackage.entrySet()) {
+            Map<String, AppUsage> dayUsage = new HashMap<>();
+            for (Map.Entry<String, UsageStatsDayBucket.AppUsage> appEntry : dayEntry.getValue().entrySet()) {
+                UsageStatsDayBucket.AppUsage usage = appEntry.getValue();
+                dayUsage.put(appEntry.getKey(), new AppUsage(usage.usageMillis, usage.lastUsedTimestamp));
             }
+            result.dailyAppUsageByPackage.put(dayEntry.getKey(), dayUsage);
         }
 
         long now = System.currentTimeMillis();
