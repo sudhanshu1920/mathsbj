@@ -25,6 +25,8 @@
     <string name="floating_clock_hide_description">Hide floating clock</string>
     <string name="floating_clock_pause_description">Pause</string>
     <string name="floating_clock_start_description">Start or resume</string>
+    <string name="floating_clock_stop_timer_description">Stop timer</string>
+    <string name="floating_clock_reset_timer_description">Reset timer</string>
     <string name="floating_clock_reset_description">Reset</string>
     <string name="floating_clock_lap_description">Record lap</string>
     <string name="floating_clock_add_minute_description">Add one minute</string>

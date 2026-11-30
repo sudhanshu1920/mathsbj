@@ -19,6 +19,7 @@ type FloatingClockEventListener = (state: ClockState) => void;
 
 interface NativeFloatingClockPlugin {
   getPermissionStatus(): Promise<FloatingClockPermissions>;
+  getSettings(): Promise<ClockSettings>;
   requestOverlayPermission(): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   requestExactAlarmPermission(): Promise<void>;
@@ -37,6 +38,7 @@ export interface FloatingClockController {
   readonly native: boolean;
   getState(): Promise<ClockState>;
   getSettings(): ClockSettings;
+  refreshSettings(): Promise<ClockSettings>;
   saveSettings(settings: ClockSettings): Promise<void>;
   getPermissionStatus(): Promise<FloatingClockPermissions>;
   requestOverlayPermission(): Promise<void>;
@@ -107,6 +109,7 @@ class WebFloatingClockController implements FloatingClockController {
   }
 
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
+  async refreshSettings(): Promise<ClockSettings> { return this.getSettings(); }
 
   async saveSettings(settings: ClockSettings): Promise<void> {
     this.settings = clampSettings(settings);
@@ -243,6 +246,15 @@ class NativeFloatingClockController implements FloatingClockController {
 
   async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
+  async refreshSettings(): Promise<ClockSettings> {
+    this.settings = clampSettings(await NativeFloatingClock.getSettings());
+    try {
+      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
+    } catch {
+      // Native settings remain authoritative even when web storage is unavailable.
+    }
+    return this.getSettings();
+  }
   async saveSettings(settings: ClockSettings): Promise<void> {
     this.settings = clampSettings(settings);
     try {

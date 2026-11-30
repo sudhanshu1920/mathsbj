@@ -165,6 +165,12 @@ public final class FloatingClockPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getSettings(PluginCall call) {
+        activePlugin = this;
+        call.resolve(toJs(FloatingClockEngine.get(getContext()).getSettings()));
+    }
+
+    @PluginMethod
     public void command(PluginCall call) {
         activePlugin = this;
         try {

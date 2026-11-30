@@ -44,6 +44,7 @@ final class FloatingClockOverlay {
     private TextView date;
     private TextView runningDot;
     private TextView modeIcon;
+    private TextView timerAction;
     private TextView expandedTime;
     private WindowManager.LayoutParams params;
     private boolean attached;
@@ -53,6 +54,16 @@ final class FloatingClockOverlay {
     private int downLeft;
     private int downTop;
     private boolean dragging;
+    private boolean dragEnabled;
+    private boolean pinching;
+    private boolean suppressTapAfterPinch;
+    private float pinchStartDistance;
+    private int pinchStartSizePct;
+    private int pinchSizePct;
+    private int pinchStartX;
+    private int pinchStartY;
+    private int pinchStartWidth;
+    private int pinchStartHeight;
     private String panelMode = "";
     private boolean panelRunning;
     private boolean panelLocked;
@@ -188,6 +199,13 @@ final class FloatingClockOverlay {
         String mode = state.optString("mode", "clock");
         String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
         modeIcon.setText(icon);
+        boolean timerMode = "timer".equals(mode) && timer != null;
+        boolean timerRunning = timerMode && timer.optBoolean("running", false);
+        timerAction.setVisibility(timerMode ? View.VISIBLE : View.GONE);
+        timerAction.setText(timerRunning ? "\u25a0" : "\u21ba");
+        timerAction.setContentDescription(context.getString(timerRunning
+            ? R.string.floating_clock_stop_timer_description
+            : R.string.floating_clock_reset_timer_description));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -261,6 +279,16 @@ final class FloatingClockOverlay {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
         modeIcon = iconText("\u25f7", context.getString(R.string.floating_clock_clock_mode));
+        timerAction = iconText("\u25a0", context.getString(R.string.floating_clock_stop_timer_description));
+        timerAction.setVisibility(View.GONE);
+        timerAction.setTextSize(12f);
+        GradientDrawable timerActionBackground = new GradientDrawable();
+        timerActionBackground.setColor(Color.argb(42, 255, 255, 255));
+        timerActionBackground.setCornerRadius(dp(10));
+        timerAction.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(64, 255, 255, 255)),
+            timerActionBackground,
+            null));
         value = new TextView(context);
         value.setTextColor(Color.WHITE);
         value.setTextSize(15f);
@@ -273,6 +301,7 @@ final class FloatingClockOverlay {
         runningDot = iconText("", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
         header.addView(modeIcon, new LinearLayout.LayoutParams(dp(18), dp(30)));
+        header.addView(timerAction, new LinearLayout.LayoutParams(dp(24), dp(30)));
         header.addView(value, new LinearLayout.LayoutParams(0, dp(30), 1f));
         header.addView(runningDot, new LinearLayout.LayoutParams(dp(10), dp(30)));
         root.addView(header, new LinearLayout.LayoutParams(dp(140), dp(34)));
@@ -441,7 +470,6 @@ final class FloatingClockOverlay {
     }
 
     private boolean handleDrag(View view, MotionEvent event) {
-        if (engine.getSettings().optBoolean("lockPosition", false)) return false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 handler.removeCallbacks(collapse);
@@ -450,29 +478,125 @@ final class FloatingClockOverlay {
                 downLeft = params.x;
                 downTop = params.y;
                 dragging = false;
+                dragEnabled = !engine.getSettings().optBoolean("lockPosition", false);
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (event.getPointerCount() >= 2) {
+                    beginPinch(event);
+                    return true;
+                }
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (pinching) {
+                    updatePinch(event);
+                    return true;
+                }
                 float dx = event.getRawX() - downX;
                 float dy = event.getRawY() - downY;
-                if (!dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
-                if (dragging) {
+                if (dragEnabled && !dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
+                if (dragEnabled && dragging) {
                     params.x = downLeft + Math.round(dx);
                     params.y = downTop + Math.round(dy);
                     clampPosition();
                     updateLayout();
                 }
                 return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (pinching) finishPinch();
+                return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                if (pinching) finishPinch();
+                if (suppressTapAfterPinch) {
+                    suppressTapAfterPinch = false;
+                    dragging = false;
+                    return true;
+                }
                 if (dragging && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
                 else savePosition();
-                if (!dragging) setExpanded(!expanded);
+                if (!dragging && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                    if (isTimerActionTap(event)) performTimerAction();
+                    else setExpanded(!expanded);
+                }
                 else if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
                 dragging = false;
                 return true;
             default:
                 return true;
         }
+    }
+
+    private void beginPinch(MotionEvent event) {
+        handler.removeCallbacks(collapse);
+        handler.removeCallbacks(snapFrame);
+        pinching = true;
+        suppressTapAfterPinch = true;
+        float deltaX = event.getX(1) - event.getX(0);
+        float deltaY = event.getY(1) - event.getY(0);
+        pinchStartDistance = Math.max(dp(24), (float) Math.hypot(deltaX, deltaY));
+        pinchStartSizePct = Math.max(80,
+            Math.min(140, engine.getSettings().optInt("sizePct", 100)));
+        pinchSizePct = pinchStartSizePct;
+        pinchStartX = params.x;
+        pinchStartY = params.y;
+        pinchStartWidth = root.getWidth();
+        pinchStartHeight = root.getHeight();
+    }
+
+    private void updatePinch(MotionEvent event) {
+        if (event.getPointerCount() < 2) return;
+        float deltaX = event.getX(1) - event.getX(0);
+        float deltaY = event.getY(1) - event.getY(0);
+        float distance = (float) Math.hypot(deltaX, deltaY);
+        int nextSizePct = Math.max(80, Math.min(140,
+            Math.round(pinchStartSizePct * distance / pinchStartDistance)));
+        if (nextSizePct == pinchSizePct) return;
+
+        float scaleChange = (nextSizePct - pinchStartSizePct) / (float) pinchStartSizePct;
+        params.x = pinchStartX - Math.round(pinchStartWidth * scaleChange / 2f);
+        params.y = pinchStartY - Math.round(pinchStartHeight * scaleChange / 2f);
+        pinchSizePct = nextSizePct;
+        appliedSizePct = nextSizePct;
+        applyScaledMetrics(root, nextSizePct / 100f);
+        root.setBackground(background(false));
+        clampPosition();
+        updateLayout();
+        root.post(() -> {
+            if (!attached || !pinching) return;
+            clampPosition();
+            updateLayout();
+        });
+    }
+
+    private void finishPinch() {
+        if (!pinching) return;
+        pinching = false;
+        try {
+            JSONObject settings = engine.getSettings();
+            settings.put("sizePct", pinchSizePct);
+            engine.updateSettings(settings);
+            refresh();
+            savePosition();
+            if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+            FloatingClockPlugin.emitState(engine.getState());
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not save pinch size.", error);
+            appliedSizePct = -1;
+            refresh();
+        }
+    }
+
+    private boolean isTimerActionTap(MotionEvent event) {
+        return "timer".equals(engine.getState().optString("mode", "clock"))
+            && timerAction.getVisibility() == View.VISIBLE
+            && event.getX() >= timerAction.getLeft()
+            && event.getX() <= timerAction.getRight();
+    }
+
+    private void performTimerAction() {
+        JSONObject timer = engine.getState().optJSONObject("timer");
+        boolean running = timer != null && timer.optBoolean("running", false);
+        command("timer", running ? "pause" : "reset");
     }
 
     private void snapToNearestEdge() {
@@ -599,7 +723,7 @@ final class FloatingClockOverlay {
     }
 
     private void applyScaleAndPalette(JSONObject settings) {
-        int sizePct = settings.optInt("sizePct", 100);
+        int sizePct = pinching ? pinchSizePct : settings.optInt("sizePct", 100);
         if (sizePct != appliedSizePct) {
             applyScaledMetrics(root, sizePct / 100f);
             root.setScaleX(1f);
@@ -716,8 +840,9 @@ final class FloatingClockOverlay {
     }
 
     private int dpSize(float value) {
+        int sizePct = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
         return Math.round(value * context.getResources().getDisplayMetrics().density
-            * Math.max(0.8f, Math.min(1.4f, engine.getSettings().optInt("sizePct", 100) / 100f)));
+            * Math.max(0.8f, Math.min(1.4f, sizePct / 100f)));
     }
 
     private int blend(int base, int overlay, float amount) {

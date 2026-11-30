@@ -13,13 +13,14 @@ export function useFloatingClock() {
 
   const refresh = useCallback(async () => {
     try {
-      const [nextState, nextPermissions] = await Promise.all([
+      const [nextState, nextPermissions, nextSettings] = await Promise.all([
         controller.getState(),
         controller.getPermissionStatus(),
+        controller.refreshSettings(),
       ]);
       setState(nextState);
       setPermissions(nextPermissions);
-      setSettings(controller.getSettings());
+      setSettings(nextSettings);
     } catch {
       toast.error(FLOATING_CLOCK_STRINGS.refreshError);
     }
@@ -28,7 +29,15 @@ export function useFloatingClock() {
   useEffect(() => {
     let active = true;
     void refresh();
-    const update = (next: ClockState) => { if (active) setState(next); };
+    const update = (next: ClockState) => {
+      if (!active) return;
+      setState(next);
+      if (controller.native) {
+        void controller.refreshSettings().then((nextSettings) => {
+          if (active) setSettings(nextSettings);
+        }).catch(() => toast.error(FLOATING_CLOCK_STRINGS.refreshError));
+      }
+    };
     const listeners = Promise.all([
       controller.addListener('stateChanged', update),
       controller.addListener('overlayVisibilityChanged', update),
