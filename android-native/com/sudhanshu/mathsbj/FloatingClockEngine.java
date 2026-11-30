@@ -1,0 +1,270 @@
+package com.sudhanshu.mathsbj;
+
+import android.content.Context;
+import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+final class FloatingClockEngine {
+    private static volatile FloatingClockEngine instance;
+    private final Context context;
+    private JSONObject state;
+    private final int bootCount;
+
+    static FloatingClockEngine get(Context context) {
+        FloatingClockEngine current = instance;
+        if (current != null) return current;
+        synchronized (FloatingClockEngine.class) {
+            if (instance == null) instance = new FloatingClockEngine(context.getApplicationContext());
+            return instance;
+        }
+    }
+
+    private FloatingClockEngine(Context source) {
+        context = source;
+        state = FloatingClockStore.readState(context);
+        long now = SystemClock.elapsedRealtime();
+        long lastElapsedMs = state.optLong("nowMs", now);
+        bootCount = currentBootCount();
+        int savedBootCount = state.optInt("bootCount", bootCount);
+        if (lastElapsedMs > now || savedBootCount != bootCount) {
+            stopRunningEngines();
+        }
+        state.remove("bootCount");
+        tick(now);
+        save();
+    }
+
+    synchronized JSONObject getState() {
+        tick(SystemClock.elapsedRealtime());
+        return copy(state);
+    }
+
+    synchronized JSONObject getSettings() {
+        return FloatingClockStore.readSettings(context);
+    }
+
+    synchronized JSONObject updateSettings(JSONObject settings) {
+        JSONObject defaults = FloatingClockStore.defaultSettings();
+        for (String key : new String[] {
+            "sizePct", "opacityPct", "theme", "showSeconds", "use24h", "showDate",
+            "lockPosition", "snapToEdge", "alertSound", "alertVibrate", "ringSeconds",
+            "lastCountdownMs", "presetsMs"
+        }) {
+            if (settings.has(key)) {
+                try { defaults.put(key, settings.get(key)); }
+                catch (JSONException error) { throw new IllegalArgumentException("Invalid Floating Clock setting: " + key, error); }
+            }
+        }
+        FloatingClockStore.saveSettings(context, defaults);
+        save();
+        return defaults;
+    }
+
+    synchronized JSONObject setVisible(boolean visible) {
+        try { state.put("overlayVisible", visible); }
+        catch (JSONException error) { throw new IllegalStateException(error); }
+        save();
+        return getState();
+    }
+
+    synchronized JSONObject command(JSONObject command) {
+        String type = command.optString("type", "");
+        long now = SystemClock.elapsedRealtime();
+        tick(now);
+        try {
+            if ("setMode".equals(type)) {
+                String mode = command.optString("mode", "");
+                if (!"clock".equals(mode) && !"timer".equals(mode) && !"countdown".equals(mode)) {
+                    throw new IllegalArgumentException("Floating Clock mode is invalid.");
+                }
+                state.put("mode", mode);
+            } else if ("timer".equals(type)) {
+                timerCommand(command.optString("action", ""), now);
+            } else if ("countdown".equals(type)) {
+                countdownCommand(command, now);
+            } else {
+                throw new IllegalArgumentException("Floating Clock command is invalid.");
+            }
+            save();
+            return getState();
+        } catch (JSONException error) {
+            throw new IllegalStateException("Floating Clock command could not be applied.", error);
+        }
+    }
+
+    synchronized JSONObject finishCountdown() {
+        try {
+            JSONObject countdown = state.getJSONObject("countdown");
+            if (!countdown.optBoolean("running", false)) return getState();
+            countdown.put("running", false);
+            countdown.put("endsAtMs", JSONObject.NULL);
+            countdown.put("remainingMs", 0L);
+            countdown.put("finished", true);
+            save();
+            return getState();
+        } catch (JSONException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    synchronized JSONObject stopAll() {
+        state = FloatingClockStore.defaultState();
+        save();
+        return getState();
+    }
+
+    synchronized boolean isCountdownRunning() {
+        tick(SystemClock.elapsedRealtime());
+        return state.optJSONObject("countdown") != null
+            && state.optJSONObject("countdown").optBoolean("running", false);
+    }
+
+    synchronized boolean shouldRunService() {
+        tick(SystemClock.elapsedRealtime());
+        JSONObject timer = state.optJSONObject("timer");
+        JSONObject countdown = state.optJSONObject("countdown");
+        return state.optBoolean("overlayVisible", false)
+            || (timer != null && timer.optBoolean("running", false))
+            || (countdown != null && countdown.optBoolean("running", false));
+    }
+
+    private void timerCommand(String action, long now) throws JSONException {
+        JSONObject timer = state.getJSONObject("timer");
+        boolean running = timer.optBoolean("running", false);
+        if ("start".equals(action) && !running) {
+            timer.put("running", true);
+            timer.put("startedAtMs", now);
+        } else if ("pause".equals(action) && running) {
+            timer.put("accumulatedMs", timerElapsed(timer, now));
+            timer.put("startedAtMs", JSONObject.NULL);
+            timer.put("running", false);
+        } else if ("reset".equals(action)) {
+            timer.put("running", false);
+            timer.put("startedAtMs", JSONObject.NULL);
+            timer.put("accumulatedMs", 0L);
+            timer.put("laps", new JSONArray());
+        } else if ("lap".equals(action) && running) {
+            JSONArray laps = timer.optJSONArray("laps");
+            if (laps == null) laps = new JSONArray();
+            if (laps.length() < 99) {
+                long total = timerElapsed(timer, now);
+                JSONObject previous = laps.optJSONObject(laps.length() - 1);
+                long previousTotal = previous == null ? 0L : previous.optLong("totalMs", 0L);
+                JSONObject lap = new JSONObject();
+                lap.put("number", laps.length() + 1);
+                lap.put("splitMs", total - previousTotal);
+                lap.put("totalMs", total);
+                laps.put(lap);
+                timer.put("laps", laps);
+            }
+        } else if (!"start".equals(action) && !"pause".equals(action)
+            && !"reset".equals(action) && !"lap".equals(action)) {
+            throw new IllegalArgumentException("Timer action is invalid.");
+        }
+    }
+
+    private void countdownCommand(JSONObject command, long now) throws JSONException {
+        JSONObject countdown = state.getJSONObject("countdown");
+        JSONObject settings = FloatingClockStore.readSettings(context);
+        String action = command.optString("action", "");
+        if ("start".equals(action) && !countdown.optBoolean("running", false)) {
+            long duration = Math.max(0L, command.optLong("durationMs", 0L));
+            if (duration > 0L) {
+                countdown.put("remainingMs", duration);
+                settings.put("lastCountdownMs", duration);
+                FloatingClockStore.saveSettings(context, settings);
+            }
+            long remaining = countdown.optLong("remainingMs", 0L);
+            if (remaining > 0L) {
+                countdown.put("endsAtMs", now + remaining);
+                countdown.put("running", true);
+                countdown.put("finished", false);
+            }
+        } else if ("pause".equals(action) && countdown.optBoolean("running", false)) {
+            countdown.put("remainingMs", countdownRemaining(countdown, now));
+            countdown.put("endsAtMs", JSONObject.NULL);
+            countdown.put("running", false);
+        } else if ("reset".equals(action)) {
+            countdown.put("running", false);
+            countdown.put("endsAtMs", JSONObject.NULL);
+            countdown.put("finished", false);
+            countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
+        } else if ("add".equals(action)) {
+            long addMs = Math.max(0L, command.optLong("addMs", 0L));
+            if (addMs > 0L) {
+                if (countdown.optBoolean("running", false)) {
+                    countdown.put("endsAtMs", countdown.optLong("endsAtMs", now) + addMs);
+                } else {
+                    countdown.put("remainingMs", countdown.optLong("remainingMs", 0L) + addMs);
+                }
+                countdown.put("finished", false);
+                settings.put("lastCountdownMs", countdown.optBoolean("running", false)
+                    ? Math.max(0L, countdown.optLong("endsAtMs", now) - now)
+                    : countdown.optLong("remainingMs", 0L));
+                FloatingClockStore.saveSettings(context, settings);
+            }
+        } else if (!"start".equals(action) && !"pause".equals(action)
+            && !"reset".equals(action) && !"add".equals(action)) {
+            throw new IllegalArgumentException("Countdown action is invalid.");
+        }
+    }
+
+    private void tick(long now) {
+        try {
+            state.put("nowMs", now);
+            state.put("bootCount", bootCount);
+        } catch (JSONException error) {
+            throw new IllegalStateException("Floating Clock state could not be updated.", error);
+        }
+    }
+
+    private long timerElapsed(JSONObject timer, long now) {
+        long elapsed = timer.optLong("accumulatedMs", 0L);
+        if (timer.optBoolean("running", false) && !timer.isNull("startedAtMs")) {
+            elapsed += Math.max(0L, now - timer.optLong("startedAtMs", now));
+        }
+        return Math.max(0L, elapsed);
+    }
+
+    private long countdownRemaining(JSONObject countdown, long now) {
+        if (countdown.optBoolean("running", false) && !countdown.isNull("endsAtMs")) {
+            return Math.max(0L, countdown.optLong("endsAtMs", now) - now);
+        }
+        return Math.max(0L, countdown.optLong("remainingMs", 0L));
+    }
+
+    private void stopRunningEngines() {
+        JSONObject timer = state.optJSONObject("timer");
+        JSONObject countdown = state.optJSONObject("countdown");
+        if (timer != null) {
+            try {
+                timer.put("running", false);
+                timer.put("startedAtMs", JSONObject.NULL);
+            } catch (JSONException ignored) {}
+        }
+        if (countdown != null) {
+            try {
+                countdown.put("running", false);
+                countdown.put("endsAtMs", JSONObject.NULL);
+            } catch (JSONException ignored) {}
+        }
+    }
+
+    private int currentBootCount() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return 0;
+        try { return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, 0); }
+        catch (RuntimeException error) { return 0; }
+    }
+
+    private JSONObject copy(JSONObject value) {
+        try { return new JSONObject(value.toString()); }
+        catch (JSONException error) { throw new IllegalStateException(error); }
+    }
+
+    private void save() { FloatingClockStore.saveState(context, state); }
+}

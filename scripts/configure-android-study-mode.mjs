@@ -25,6 +25,12 @@ const NATIVE_FILES = [
   'ScreenTimeIslandMotion.java',
   'ScreenTimeIslandPainter.java',
   'ScreenTimeIslandOverlay.java',
+  'FloatingClockStore.java',
+  'FloatingClockEngine.java',
+  'FloatingClockOverlay.java',
+  'FloatingClockAlarmReceiver.java',
+  'FloatingClockService.java',
+  'FloatingClockPlugin.java',
 ];
 
 const REQUIRED_PERMISSIONS = [
@@ -232,6 +238,64 @@ function registerAppUsageAnalyticsPlugin(mainActivity) {
   return mainActivity.replace(anchor, `${anchor}\n        ${registration}`);
 }
 
+function registerFloatingClockPlugin(mainActivity) {
+  const registration = 'registerPlugin(FloatingClockPlugin.class);';
+  if (mainActivity.includes(registration)) return mainActivity;
+  const anchor = 'registerPlugin(AppUsageAnalyticsPlugin.class);';
+  if (!mainActivity.includes(anchor)) throw new Error('MainActivity.java must register app usage analytics before Floating Clock.');
+  return mainActivity.replace(anchor, `${anchor}\n        ${registration}`);
+}
+
+function ensureFloatingClockComponents(manifest) {
+  const components = [
+    {
+      marker: 'android:name=".FloatingClockService"',
+      xml: `        <service
+            android:name=".FloatingClockService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled floating clock overlay with timer and countdown" />
+        </service>`,
+    },
+    {
+      marker: 'android:name=".FloatingClockAlarmReceiver"',
+      xml: `        <receiver
+            android:name=".FloatingClockAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />`,
+    },
+  ];
+  const missing = components.filter((component) => !manifest.includes(component.marker));
+  if (missing.length > 0) {
+    const applicationClose = manifest.lastIndexOf('</application>');
+    if (applicationClose < 0) throw new Error('AndroidManifest.xml has no closing </application> tag.');
+    manifest = manifest.slice(0, applicationClose)
+      + '\n' + missing.map((component) => component.xml).join('\n') + '\n'
+      + manifest.slice(applicationClose);
+  }
+
+  const mainActivityIndex = manifest.indexOf('android:name=".MainActivity"');
+  if (mainActivityIndex < 0) return manifest;
+  const activityStart = manifest.lastIndexOf('<activity', mainActivityIndex);
+  const activityEnd = manifest.indexOf('</activity>', mainActivityIndex);
+  if (activityStart < 0 || activityEnd < 0) throw new Error('MainActivity manifest entry is malformed.');
+  const activity = manifest.slice(activityStart, activityEnd);
+  if (activity.includes('android:scheme="mathmaster"')) return manifest;
+  const deepLink = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mathmaster" android:host="learn" />
+            </intent-filter>
+        `;
+  return manifest.slice(0, activityEnd) + deepLink + manifest.slice(activityEnd);
+}
+
 function configureUniversalBuild(buildGradle) {
   const marker = '/* MATHMASTER_UNIVERSAL_STUDY_MODE */';
   let result = buildGradle;
@@ -327,10 +391,15 @@ export async function configureAndroidStudyMode(androidRoot) {
       path.join(xmlTarget, resource),
     );
   }
+  await copyFile(
+    path.resolve(SCRIPT_DIR, '../android-native/res/values/floating_clock_strings.xml'),
+    path.join(valuesTarget, 'floating_clock_strings.xml'),
+  );
 
   let mainActivity = await readFile(activityPath, 'utf8');
   mainActivity = registerStudyModePlugin(mainActivity);
   mainActivity = registerAppUsageAnalyticsPlugin(mainActivity);
+  mainActivity = registerFloatingClockPlugin(mainActivity);
   await writeFile(activityPath, mainActivity);
 
   let buildGradle = await readFile(buildGradlePath, 'utf8');
@@ -343,6 +412,7 @@ export async function configureAndroidStudyMode(androidRoot) {
   manifest = ensureManifestQueries(manifest);
   manifest = ensurePermissions(manifest);
   manifest = ensureStudyModeComponents(manifest);
+  manifest = ensureFloatingClockComponents(manifest);
   manifest = ensurePackageChangeReceiverActions(manifest);
   manifest = ensureBackupExclusions(manifest);
   await writeFile(manifestPath, manifest);
@@ -354,13 +424,14 @@ export async function configureAndroidStudyMode(androidRoot) {
     foregroundMonitoring: 'usage-access-only',
     variants: ['universal'],
     accessibility: 'removed',
+    floatingClock: true,
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const androidRoot = process.env.ANDROID_ROOT || path.resolve('android');
   configureAndroidStudyMode(androidRoot)
-    .then((result) => console.log(`Configured Study Mode (${result.javaFiles} native Java files; ${result.packageVisibility}).`))
+    .then((result) => console.log(`Configured Study Mode and Floating Clock (${result.javaFiles} native Java files; ${result.packageVisibility}).`))
     .catch((error) => {
       console.error(`Study Mode Android setup failed: ${error.message}`);
       process.exitCode = 1;

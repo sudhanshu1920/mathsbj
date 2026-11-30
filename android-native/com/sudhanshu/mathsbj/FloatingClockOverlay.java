@@ -1,0 +1,657 @@
+package com.sudhanshu.mathsbj;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.content.res.Configuration;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+final class FloatingClockOverlay {
+    private static final long COLLAPSE_DELAY_MS = 5000L;
+    private final FloatingClockService service;
+    private final Context context;
+    private final FloatingClockEngine engine;
+    private final WindowManager windowManager;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private LinearLayout root;
+    private LinearLayout panel;
+    private TextView value;
+    private TextView date;
+    private TextView runningDot;
+    private TextView modeIcon;
+    private TextView expandedTime;
+    private WindowManager.LayoutParams params;
+    private boolean attached;
+    private boolean expanded;
+    private float downX;
+    private float downY;
+    private int downLeft;
+    private int downTop;
+    private boolean dragging;
+    private String panelMode = "";
+    private boolean panelRunning;
+    private boolean panelLocked;
+    private long morphStartAt;
+    private float morphFrom = 1f;
+    private float morphTo = 1f;
+    private boolean reducedMotion;
+    private int appliedSizePct = -1;
+    private int snapStartX;
+    private int snapStartY;
+    private long snapStartAt;
+    private int snapEndX;
+    private int snapEndY;
+    private String appliedTheme;
+    private int appliedNightMode = -1;
+    private final Runnable collapse = () -> setExpanded(false);
+    private final Runnable morphFrame = new Runnable() {
+        @Override public void run() {
+            if (!attached || root == null) return;
+            float elapsed = (SystemClock.uptimeMillis() - morphStartAt) / 1000f;
+            float progress = reducedMotion ? 1f
+                : Math.max(0f, Math.min(1f, ScreenTimeIslandSpring.valueAt(elapsed, 0.30f, 0.90f)));
+            float scale = morphFrom + (morphTo - morphFrom) * progress;
+            root.setScaleX(scale);
+            root.setScaleY(scale);
+            updateLayout();
+            if (progress < 0.999f) {
+                handler.postDelayed(this, 16L);
+            } else {
+                float baseScale = engine.getSettings().optInt("sizePct", 100) / 100f;
+                root.setScaleX(baseScale);
+                root.setScaleY(baseScale);
+                if (!expanded) {
+                    panel.setVisibility(View.GONE);
+                    params.width = dp(176);
+                    updateLayout();
+                }
+            }
+        }
+    };
+    private final Runnable snapFrame = new Runnable() {
+        @Override public void run() {
+            if (!attached) return;
+            float t = (SystemClock.uptimeMillis() - snapStartAt) / 280f;
+            float eased = ScreenTimeIslandSpring.valueAt(t * 0.28f, 0.28f, 0.90f);
+            params.x = Math.round(snapStartX + (snapEndX - snapStartX) * eased);
+            params.y = Math.round(snapStartY + (snapEndY - snapStartY) * eased);
+            updateLayout();
+            if (t < 1f) handler.postDelayed(this, 16L);
+            else savePosition();
+        }
+    };
+
+    FloatingClockOverlay(FloatingClockService owner, FloatingClockEngine clockEngine) {
+        service = owner;
+        context = owner.getApplicationContext();
+        engine = clockEngine;
+        windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        if (windowManager == null) throw new IllegalStateException("WindowManager is unavailable.");
+    }
+
+    boolean show() {
+        if (attached) {
+            refresh();
+            return true;
+        }
+        if (!android.provider.Settings.canDrawOverlays(context)) return false;
+        buildViews();
+        params = createWindowParams();
+        restorePosition();
+        reducedMotion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT
+            && android.provider.Settings.Global.getFloat(context.getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        try {
+            windowManager.addView(root, params);
+            attached = true;
+            refresh();
+            return true;
+        } catch (WindowManager.BadTokenException | SecurityException | IllegalStateException error) {
+            attached = false;
+            return false;
+        }
+    }
+
+    boolean isVisible() { return attached; }
+
+    void refresh() {
+        if (!attached) return;
+        if (!android.provider.Settings.canDrawOverlays(context)) {
+            dismiss();
+            engine.setVisible(false);
+            FloatingClockPlugin.emitVisibility(false);
+            return;
+        }
+        JSONObject state = engine.getState();
+        JSONObject settings = engine.getSettings();
+        JSONObject timer = state.optJSONObject("timer");
+        JSONObject countdown = state.optJSONObject("countdown");
+        long now = android.os.SystemClock.elapsedRealtime();
+        String mode = state.optString("mode", "clock");
+        String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
+        modeIcon.setText(icon);
+        long displayMs = 0L;
+        boolean running = false;
+        if ("timer".equals(mode) && timer != null) {
+            displayMs = timer.optLong("accumulatedMs", 0L);
+            if (timer.optBoolean("running", false)) {
+                displayMs += Math.max(0L, now - timer.optLong("startedAtMs", now));
+                running = true;
+            }
+        } else if ("countdown".equals(mode) && countdown != null) {
+            displayMs = countdown.optLong("remainingMs", 0L);
+            if (countdown.optBoolean("running", false)) {
+                displayMs = Math.max(0L, countdown.optLong("endsAtMs", now) - now);
+                running = true;
+            }
+        }
+        modeIcon.setContentDescription(context.getString(R.string.floating_clock_mode_description, mode));
+        if ("clock".equals(mode)) {
+            java.text.DateFormat format = new SimpleDateFormat(timePattern(settings), Locale.getDefault());
+            value.setText(format.format(new Date()));
+            date.setText(settings.optBoolean("showDate", false)
+                ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date()) : "");
+        } else {
+            value.setText(formatDuration(displayMs));
+            date.setText("");
+        }
+        runningDot.setText(running ? "\u2022" : "");
+        date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
+        root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
+        applyScaleAndPalette(settings);
+        boolean locked = settings.optBoolean("lockPosition", false);
+        if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
+            rebuildPanelContent(mode, state, settings, displayMs);
+        }
+        if (expandedTime != null && expanded) {
+            if ("clock".equals(mode)) expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
+            else expandedTime.setText(formatDuration(displayMs));
+        }
+    }
+
+    void reposition() {
+        if (!attached) return;
+        clampPosition();
+        updateLayout();
+    }
+
+    void flash() {
+        if (!attached) return;
+        root.setBackground(background(true));
+        handler.postDelayed(() -> {
+            if (attached) root.setBackground(background(false));
+        }, 700L);
+    }
+
+    void dismiss() {
+        if (!attached) return;
+        attached = false;
+        handler.removeCallbacks(collapse);
+        handler.removeCallbacks(snapFrame);
+        try { windowManager.removeViewImmediate(root); }
+        catch (RuntimeException ignored) {
+            // WindowManager may already have removed the overlay after permission revocation.
+        }
+    }
+
+    private void buildViews() {
+        root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(12), dp(2), dp(12), dp(2));
+        root.setBackground(background(false));
+        LinearLayout header = new LinearLayout(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        modeIcon = iconText("\u25f7", context.getString(R.string.floating_clock_clock_mode));
+        value = new TextView(context);
+        value.setTextColor(Color.WHITE);
+        value.setTextSize(15f);
+        value.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        value.setSingleLine(true);
+        value.setIncludeFontPadding(false);
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(dp(70));
+        value.setFontFeatureSettings("tnum");
+        runningDot = iconText("", context.getString(R.string.floating_clock_timer_running));
+        runningDot.setTextColor(Color.rgb(46, 229, 157));
+        header.addView(modeIcon, new LinearLayout.LayoutParams(dp(20), dp(30)));
+        header.addView(value, new LinearLayout.LayoutParams(0, dp(30), 1f));
+        header.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
+        root.addView(header, new LinearLayout.LayoutParams(dp(152), dp(34)));
+        date = new TextView(context);
+        date.setTextColor(Color.rgb(168, 243, 220));
+        date.setTextSize(10f);
+        date.setGravity(Gravity.CENTER);
+        date.setVisibility(View.GONE);
+        root.addView(date, new LinearLayout.LayoutParams(dp(152), dp(16)));
+        panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setVisibility(View.GONE);
+        root.addView(panel, new LinearLayout.LayoutParams(dp(240), -2));
+        header.setOnTouchListener(this::handleDrag);
+        header.setOnClickListener(view -> setExpanded(!expanded));
+    }
+
+    private void rebuildPanelContent(String mode, JSONObject state, JSONObject settings, long displayMs) {
+        if (panel == null || !expanded) return;
+        panel.removeAllViews();
+        panelMode = mode;
+        LinearLayout modeRow = row();
+        addIconButton(modeRow, "\u25f7", context.getString(R.string.floating_clock_clock_mode), () -> setMode("clock"));
+        addIconButton(modeRow, "\u23f1", context.getString(R.string.floating_clock_timer_mode), () -> setMode("timer"));
+        addIconButton(modeRow, "\u231b", context.getString(R.string.floating_clock_countdown_mode), () -> setMode("countdown"));
+        addIconButton(modeRow, "\u2302", context.getString(R.string.floating_clock_open_app_description), () -> service.startService(
+            new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP)));
+        addIconButton(modeRow, "\u2715", context.getString(R.string.floating_clock_hide_description), () -> service.startService(
+            new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_HIDE)));
+        panel.addView(modeRow);
+
+        LinearLayout actionRow = row();
+        JSONObject timer = state.optJSONObject("timer");
+        JSONObject countdown = state.optJSONObject("countdown");
+        boolean active = "timer".equals(mode)
+            ? timer != null && timer.optBoolean("running", false)
+            : countdown != null && countdown.optBoolean("running", false);
+        panelRunning = active;
+        panelLocked = settings.optBoolean("lockPosition", false);
+        if (!"clock".equals(mode)) {
+            addIconButton(actionRow, active ? "\u275a\u275a" : "\u25b6", active
+                ? context.getString(R.string.floating_clock_pause_description)
+                : context.getString(R.string.floating_clock_start_description),
+                () -> command(mode, active ? "pause" : "start"));
+            addIconButton(actionRow, "\u21ba", context.getString(R.string.floating_clock_reset_description), () -> command(mode, "reset"));
+            if ("timer".equals(mode)) {
+                addIconButton(actionRow, "\u25cf", context.getString(R.string.floating_clock_lap_description), () -> command(mode, "lap"));
+            } else {
+                addIconButton(actionRow, "+1", context.getString(R.string.floating_clock_add_minute_description), () -> addMinute());
+            }
+        }
+        addIconButton(actionRow, settings.optBoolean("lockPosition", false) ? "\u25a3" : "\u25a1",
+            context.getString(settings.optBoolean("lockPosition", false)
+                ? R.string.floating_clock_unlock_description : R.string.floating_clock_lock_description),
+            () -> toggleLock(settings));
+        panel.addView(actionRow);
+
+        expandedTime = new TextView(context);
+        expandedTime.setTextColor(Color.WHITE);
+        expandedTime.setTextSize(24f);
+        expandedTime.setGravity(Gravity.CENTER);
+        expandedTime.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        expandedTime.setFontFeatureSettings("tnum");
+        if ("clock".equals(mode)) {
+            expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
+        } else {
+            expandedTime.setText(formatDuration(displayMs));
+        }
+        panel.addView(expandedTime);
+    }
+
+    private void setExpanded(boolean value) {
+        if (!attached || expanded == value) return;
+        float baseScale = engine.getSettings().optInt("sizePct", 100) / 100f;
+        float currentScale = root.getScaleX();
+        expanded = value;
+        handler.removeCallbacks(collapse);
+        handler.removeCallbacks(morphFrame);
+        if (value) {
+            panel.setVisibility(View.VISIBLE);
+            params.width = dp(264);
+            if (Math.abs(currentScale - baseScale) < 0.001f) currentScale = baseScale * 0.92f;
+            root.setScaleX(currentScale);
+            root.setScaleY(currentScale);
+            if (reducedMotion) {
+                root.setScaleX(baseScale);
+                root.setScaleY(baseScale);
+            } else {
+                morphFrom = currentScale;
+                morphTo = baseScale;
+                morphStartAt = SystemClock.uptimeMillis();
+                handler.post(morphFrame);
+            }
+            handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+        } else {
+            if (reducedMotion) {
+                panel.setVisibility(View.GONE);
+                params.width = dp(176);
+                root.setScaleX(baseScale);
+                root.setScaleY(baseScale);
+            } else {
+                morphFrom = currentScale;
+                morphTo = baseScale * 0.92f;
+                morphStartAt = SystemClock.uptimeMillis();
+                handler.post(morphFrame);
+            }
+        }
+        refresh();
+        updateLayout();
+    }
+
+    private void command(String mode, String action) {
+        try {
+            JSONObject command = new JSONObject();
+            command.put("type", mode);
+            command.put("action", action);
+            engine.command(command);
+            service.refreshCountdownAlarm();
+            refresh();
+            FloatingClockPlugin.emitState(engine.getState());
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not apply overlay action.", error);
+        }
+    }
+
+    private void addMinute() {
+        try {
+            JSONObject command = new JSONObject();
+            command.put("type", "countdown");
+            command.put("action", "add");
+            command.put("addMs", 60_000L);
+            engine.command(command);
+            service.refreshCountdownAlarm();
+            refresh();
+            FloatingClockPlugin.emitState(engine.getState());
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not add countdown time.", error);
+        }
+    }
+
+    private void setMode(String mode) {
+        try {
+            JSONObject command = new JSONObject().put("type", "setMode").put("mode", mode);
+            engine.command(command);
+            refresh();
+            FloatingClockPlugin.emitState(engine.getState());
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not change clock mode.", error);
+        }
+    }
+
+    private void toggleLock(JSONObject settings) {
+        try {
+            JSONObject next = engine.getSettings();
+            next.put("lockPosition", !settings.optBoolean("lockPosition", false));
+            engine.updateSettings(next);
+            refresh();
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not update position lock.", error);
+        }
+    }
+
+    private boolean handleDrag(View view, MotionEvent event) {
+        if (engine.getSettings().optBoolean("lockPosition", false)) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                handler.removeCallbacks(collapse);
+                downX = event.getRawX();
+                downY = event.getRawY();
+                downLeft = params.x;
+                downTop = params.y;
+                dragging = false;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                float dx = event.getRawX() - downX;
+                float dy = event.getRawY() - downY;
+                if (!dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
+                if (dragging) {
+                    params.x = downLeft + Math.round(dx);
+                    params.y = downTop + Math.round(dy);
+                    clampPosition();
+                    updateLayout();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragging && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
+                else savePosition();
+                if (!dragging) setExpanded(!expanded);
+                else if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+                dragging = false;
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void snapToNearestEdge() {
+        android.graphics.Rect bounds = safeArea();
+        int width = root.getWidth();
+        int maximumX = Math.max(bounds.left, bounds.right - width);
+        int maximumY = Math.max(bounds.top, bounds.bottom - root.getHeight());
+        snapStartX = params.x;
+        snapStartY = params.y;
+        snapEndX = params.x + width / 2 < (bounds.left + bounds.right) / 2 ? bounds.left : maximumX;
+        snapEndY = Math.max(bounds.top, Math.min(maximumY, params.y));
+        snapStartAt = SystemClock.uptimeMillis();
+        handler.removeCallbacks(snapFrame);
+        handler.post(snapFrame);
+    }
+
+    private void clampPosition() {
+        android.graphics.Rect bounds = safeArea();
+        params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - root.getWidth()), params.x));
+        params.y = Math.max(bounds.top, Math.min(Math.max(bounds.top, bounds.bottom - root.getHeight()), params.y));
+    }
+
+    private int[] screenBounds() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
+            android.graphics.Rect rect = metrics.getBounds();
+            return new int[]{rect.width(), rect.height()};
+        }
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        return new int[]{metrics.widthPixels, metrics.heightPixels};
+    }
+
+    private android.graphics.Rect safeArea() {
+        int[] bounds = screenBounds();
+        int left = 0;
+        int top = 0;
+        int right = bounds[0];
+        int bottom = bounds[1];
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsets insets = windowManager.getCurrentWindowMetrics().getWindowInsets();
+            android.graphics.Insets safe = insets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
+            left = safe.left;
+            top = safe.top;
+            right -= safe.right;
+            bottom -= safe.bottom;
+        } else {
+            top = dimension("status_bar_height", dp(24));
+            bottom -= dimension("navigation_bar_height", 0);
+            WindowInsets insets = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && root != null
+                ? root.getRootWindowInsets() : null;
+            if (insets != null) {
+                left = insets.getSystemWindowInsetLeft();
+                top = Math.max(top, insets.getSystemWindowInsetTop());
+                right -= insets.getSystemWindowInsetRight();
+                bottom -= insets.getSystemWindowInsetBottom();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
+                    android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                    left = Math.max(left, cutout.getSafeInsetLeft());
+                    top = Math.max(top, cutout.getSafeInsetTop());
+                    right = Math.min(right, bounds[0] - cutout.getSafeInsetRight());
+                    bottom = Math.min(bottom, bounds[1] - cutout.getSafeInsetBottom());
+                }
+            }
+        }
+        return new android.graphics.Rect(left, top, Math.max(left, right), Math.max(top, bottom));
+    }
+
+    private int safeTop() {
+        return safeArea().top + dp(8);
+    }
+
+    private int dimension(String name, int fallback) {
+        int resource = context.getResources().getIdentifier(name, "dimen", "android");
+        return resource > 0 ? context.getResources().getDimensionPixelSize(resource) : fallback;
+    }
+
+    private WindowManager.LayoutParams createWindowParams() {
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams value = new WindowManager.LayoutParams(
+            dp(176), -2, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT);
+        value.gravity = Gravity.TOP | Gravity.START;
+        value.setTitle(context.getString(R.string.floating_clock_window_title));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            value.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            value.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        return value;
+    }
+
+    private void restorePosition() {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(
+            "math_master_floating_clock_v1", Context.MODE_PRIVATE);
+        params.x = prefs.getInt("overlay_x", dp(16));
+        params.y = prefs.getInt("overlay_y", safeTop() + dp(70));
+        root.post(() -> {
+            if (!attached) return;
+            clampPosition();
+            updateLayout();
+        });
+    }
+
+    private void savePosition() {
+        context.getSharedPreferences("math_master_floating_clock_v1", Context.MODE_PRIVATE).edit()
+            .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply();
+    }
+
+    private void updateLayout() {
+        if (!attached) return;
+        try { windowManager.updateViewLayout(root, params); }
+        catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
+            dismiss();
+        }
+    }
+
+    private void applyScaleAndPalette(JSONObject settings) {
+        int sizePct = settings.optInt("sizePct", 100);
+        if (sizePct != appliedSizePct) {
+            float scale = sizePct / 100f;
+            root.setScaleX(scale);
+            root.setScaleY(scale);
+            appliedSizePct = sizePct;
+        }
+        String theme = settings.optString("theme", "auto");
+        int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (!theme.equals(appliedTheme) || nightMode != appliedNightMode) {
+            root.setBackground(background(false));
+            appliedTheme = theme;
+            appliedNightMode = nightMode;
+        }
+    }
+
+    private GradientDrawable background(boolean alert) {
+        String theme = engine.getSettings().optString("theme", "auto");
+        boolean light = "light".equals(theme) || ("auto".equals(theme)
+            && (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_NO);
+        int accent = ScreenTimeIslandPainter.accentForTheme("emerald-glass");
+        int[] colors = alert
+            ? new int[]{Color.rgb(103, 30, 34), Color.rgb(55, 22, 30)}
+            : light
+                ? new int[]{Color.rgb(28, 91, 77), Color.rgb(35, 83, 91)}
+                : "accent".equals(theme)
+                    ? new int[]{blend(Color.BLACK, accent, 0.72f), blend(Color.BLACK, accent, 0.48f)}
+                    : new int[]{Color.rgb(17, 49, 51), Color.rgb(11, 32, 36), Color.rgb(10, 44, 40)};
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        drawable.setCornerRadius(dp(24));
+        drawable.setStroke(dp(1), alert ? Color.rgb(255, 170, 80) : Color.argb(175,
+            Color.red(accent), Color.green(accent), Color.blue(accent)));
+        return drawable;
+    }
+
+    private int blend(int base, int overlay, float amount) {
+        float inverse = 1f - amount;
+        return Color.rgb(
+            Math.round(Color.red(base) * inverse + Color.red(overlay) * amount),
+            Math.round(Color.green(base) * inverse + Color.green(overlay) * amount),
+            Math.round(Color.blue(base) * inverse + Color.blue(overlay) * amount));
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        return row;
+    }
+
+    private TextView iconText(String text, String description) {
+        TextView icon = new TextView(context);
+        icon.setText(text);
+        icon.setContentDescription(description);
+        icon.setTextColor(Color.rgb(168, 243, 220));
+        icon.setTextSize(13f);
+        icon.setGravity(Gravity.CENTER);
+        return icon;
+    }
+
+    private void addIconButton(LinearLayout row, String icon, String description, Runnable action) {
+        Button button = new Button(context);
+        button.setText(icon);
+        button.setContentDescription(description);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(16f);
+        button.setAllCaps(false);
+        button.setMinWidth(dp(40));
+        button.setMinHeight(dp(40));
+        button.setPadding(dp(4), 0, dp(4), 0);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(90, 255, 255, 255)));
+        button.setOnClickListener(view -> {
+            if (expanded) {
+                handler.removeCallbacks(collapse);
+                handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+            }
+            action.run();
+        });
+        row.addView(button, new LinearLayout.LayoutParams(0, dp(44), 1f));
+    }
+
+    private String formatDuration(long durationMs) {
+        long totalSeconds = Math.max(0L, durationMs) / 1000L;
+        long hours = totalSeconds / 3600L;
+        long minutes = (totalSeconds % 3600L) / 60L;
+        long seconds = totalSeconds % 60L;
+        return hours > 0L
+            ? String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
+            : String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
+
+    private String timePattern(JSONObject settings) {
+        boolean seconds = settings.optBoolean("showSeconds", true);
+        if (settings.optBoolean("use24h", false)) return seconds ? "HH:mm:ss" : "HH:mm";
+        return seconds ? "h:mm:ss a" : "h:mm a";
+    }
+
+    private int dp(float value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+}

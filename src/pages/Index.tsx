@@ -11,6 +11,7 @@ import Watermark from '@/components/Watermark';
 import LearningPage from '@/pages/LearningPage';
 const PracticePage = lazyWithRetry(() => import('@/pages/PracticePage'));
 const ProgressPage = lazyWithRetry(() => import('@/pages/ProgressPage'));
+const FloatingClockPanel = lazyWithRetry(() => import('@/features/floating-clock/FloatingClockPanel'));
 import { useWideDesktop } from '@/hooks/use-desktop-mode';
 import CommandPalette from '@/components/CommandPalette';
 import ShortcutsHelp from '@/components/ShortcutsHelp';
@@ -27,6 +28,7 @@ import { getFloatingBarVisibility } from '@/lib/floatingBarVisibility';
 import { isStudyModeLearningDeepLink } from '@/lib/studyModeDeepLink';
 import { consumeStudyAppsPickerRequest } from '@/lib/studyMode';
 import { getMode, getTheme, THEMES } from '@/lib/theme';
+import FloatingClockWidget from '@/features/floating-clock/FloatingClockWidget';
 
 type NativeWidgetRefreshPlugin = {
   refreshScreenTime(): Promise<{ scheduled: boolean }>;
@@ -165,6 +167,13 @@ const Index = () => {
   const [practiceBackRequest, setPracticeBackRequest] = useState(0);
   const [practicePhase, setPracticePhase] = useState<PracticePhase>('setup');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [floatingClockPanelOpen, setFloatingClockPanelOpen] = useState(false);
+
+  useEffect(() => {
+    const open = () => setFloatingClockPanelOpen(true);
+    window.addEventListener('floating-clock-open', open);
+    return () => window.removeEventListener('floating-clock-open', open);
+  }, []);
   const [studyModePageVisible, setStudyModePageVisible] = useState(false);
   const [studyAppsPickerRequest, setStudyAppsPickerRequest] = useState(0);
   const [studyAppsPickerPending, setStudyAppsPickerPending] = useState(false);
@@ -856,6 +865,7 @@ const Index = () => {
 
   const openLearningFromStudyShield = useCallback((url: string) => {
     if (!isStudyModeLearningDeepLink(url)) return;
+    const openFloatingClock = new URL(url).searchParams.get('floatingClock') === '1';
 
     // Explicit return from the Study Shield resets nested app navigation only.
     // The persistent native focus session and its schedule remain untouched.
@@ -874,6 +884,7 @@ const Index = () => {
     );
     lastDepth.current = 'learn-home';
     setTab('learn');
+    if (openFloatingClock) setFloatingClockPanelOpen(true);
     appFrameScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [clearPracticeState]);
 
@@ -1257,6 +1268,7 @@ const Index = () => {
 
   return (
     <div className="app-shell">
+      <FloatingClockWidget />
       <div className="app-frame bg-background">
         <Watermark />
         <div
@@ -1397,6 +1409,11 @@ const Index = () => {
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
       <ShortcutsHelp open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {floatingClockPanelOpen && (
+        <Suspense fallback={null}>
+          <FloatingClockPanel open onOpenChange={setFloatingClockPanelOpen} />
+        </Suspense>
+      )}
       <OfflinePrep />
       <AppUpdateManager isQuizActive={tab === 'practice' && (practicePhase === 'starting' || practicePhase === 'active')} />
     </div>

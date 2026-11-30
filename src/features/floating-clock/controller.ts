@@ -1,0 +1,284 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { FLOATING_CLOCK_STRINGS } from './strings';
+import { applyClockCommand, normalizeClockState } from './clockEngine';
+import {
+  DEFAULT_CLOCK_SETTINGS,
+  DEFAULT_CLOCK_STATE,
+  type ClockCommand,
+  type ClockSettings,
+  type ClockState,
+  type FloatingClockPermissions,
+} from './types';
+
+export const FLOATING_CLOCK_PREFS_KEY = 'math-master.floating-clock.v1';
+
+type FloatingClockEvent = 'stateChanged' | 'countdownFinished' | 'overlayVisibilityChanged' | 'permissionsChanged';
+type FloatingClockEventListener = (state: ClockState) => void;
+
+interface NativeFloatingClockPlugin {
+  getPermissionStatus(): Promise<FloatingClockPermissions>;
+  requestOverlayPermission(): Promise<void>;
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
+  requestExactAlarmPermission(): Promise<void>;
+  show(): Promise<ClockState>;
+  hide(): Promise<ClockState>;
+  stopAll(): Promise<ClockState>;
+  getState(): Promise<ClockState>;
+  command(options: ClockCommand): Promise<ClockState>;
+  updateSettings(settings: ClockSettings): Promise<void>;
+  addListener(eventName: FloatingClockEvent, listener: FloatingClockEventListener): Promise<PluginListenerHandle>;
+}
+
+const NativeFloatingClock = registerPlugin<NativeFloatingClockPlugin>('FloatingClock');
+
+export interface FloatingClockController {
+  readonly native: boolean;
+  getState(): Promise<ClockState>;
+  getSettings(): ClockSettings;
+  saveSettings(settings: ClockSettings): Promise<void>;
+  getPermissionStatus(): Promise<FloatingClockPermissions>;
+  requestOverlayPermission(): Promise<void>;
+  requestNotificationPermission(): Promise<boolean>;
+  requestExactAlarmPermission(): Promise<void>;
+  show(): Promise<ClockState>;
+  hide(): Promise<ClockState>;
+  stopAll(): Promise<ClockState>;
+  command(command: ClockCommand): Promise<ClockState>;
+  addListener(event: FloatingClockEvent, listener: FloatingClockEventListener): Promise<PluginListenerHandle | { remove: () => void }>;
+}
+
+const clampSettings = (settings: ClockSettings): ClockSettings => ({
+  ...DEFAULT_CLOCK_SETTINGS,
+  ...settings,
+  sizePct: Math.max(80, Math.min(140, Math.round(settings.sizePct))),
+  opacityPct: Math.max(30, Math.min(100, Math.round(settings.opacityPct))),
+  ringSeconds: Math.max(5, Math.min(120, Math.round(settings.ringSeconds))),
+  lastCountdownMs: Math.max(0, Math.floor(settings.lastCountdownMs)),
+  presetsMs: settings.presetsMs.filter((value) => Number.isFinite(value) && value > 0).slice(0, 6),
+});
+
+function readSaved(): { state: ClockState; settings: ClockSettings } {
+  try {
+    const raw = localStorage.getItem(FLOATING_CLOCK_PREFS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') {
+      return { state: DEFAULT_CLOCK_STATE(), settings: { ...DEFAULT_CLOCK_SETTINGS } };
+    }
+    const record = parsed as { state?: unknown; settings?: Partial<ClockSettings> };
+    return {
+      state: normalizeClockState(record.state),
+      settings: clampSettings({ ...DEFAULT_CLOCK_SETTINGS, ...record.settings }),
+    };
+  } catch {
+    return { state: DEFAULT_CLOCK_STATE(), settings: { ...DEFAULT_CLOCK_SETTINGS } };
+  }
+}
+
+class WebFloatingClockController implements FloatingClockController {
+  readonly native = false;
+  private readonly listeners = new Map<FloatingClockEvent, Set<FloatingClockEventListener>>();
+  private state = readSaved().state;
+  private settings = readSaved().settings;
+  private audioContext: AudioContext | null = null;
+
+  constructor() {
+    window.addEventListener('storage', (event) => {
+      if (event.key === FLOATING_CLOCK_PREFS_KEY) {
+        const saved = readSaved();
+        this.state = saved.state;
+        this.settings = saved.settings;
+        this.emit('stateChanged');
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      this.state = normalizeClockState(this.state, Date.now());
+      this.checkCountdown();
+      this.persist();
+      this.emit('stateChanged');
+    });
+  }
+
+  async getState(): Promise<ClockState> {
+    this.state = normalizeClockState(this.state, Date.now());
+    this.checkCountdown();
+    return { ...this.state, timer: { ...this.state.timer, laps: [...this.state.timer.laps] }, countdown: { ...this.state.countdown } };
+  }
+
+  getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
+
+  async saveSettings(settings: ClockSettings): Promise<void> {
+    this.settings = clampSettings(settings);
+    this.persist();
+    this.emit('stateChanged');
+  }
+
+  async getPermissionStatus(): Promise<FloatingClockPermissions> {
+    return { overlay: false, notifications: 'Notification' in window && Notification.permission === 'granted', exactAlarm: false };
+  }
+
+  async requestOverlayPermission(): Promise<void> { /* Web fallback cannot request Android permissions. */ }
+  async requestNotificationPermission(): Promise<boolean> {
+    if (!('Notification' in window)) return false;
+    return (await Notification.requestPermission()) === 'granted';
+  }
+  async requestExactAlarmPermission(): Promise<void> { /* Web fallback cannot request Android permissions. */ }
+
+  async show(): Promise<ClockState> {
+    this.state.overlayVisible = true;
+    this.persist();
+    this.emit('overlayVisibilityChanged');
+    this.emit('stateChanged');
+    return this.getState();
+  }
+  async hide(): Promise<ClockState> {
+    this.state.overlayVisible = false;
+    this.persist();
+    this.emit('overlayVisibilityChanged');
+    this.emit('stateChanged');
+    return this.getState();
+  }
+  async stopAll(): Promise<ClockState> {
+    this.state.timer = { running: false, startedAtMs: null, accumulatedMs: 0, laps: [] };
+    this.state.countdown = { running: false, endsAtMs: null, remainingMs: 0, finished: false };
+    this.state.overlayVisible = false;
+    this.persist();
+    this.emit('stateChanged');
+    return this.getState();
+  }
+  async command(command: ClockCommand): Promise<ClockState> {
+    const now = Date.now();
+    this.state = applyClockCommand(this.state, command, now);
+    if (command.type === 'countdown' && command.action === 'start') {
+      try {
+        this.audioContext ??= new AudioContext();
+        await this.audioContext.resume();
+      } catch {
+        // Audio remains an optional fallback when the browser blocks it.
+      }
+    }
+    if (command.type === 'countdown' && command.action === 'start') {
+      if (command.durationMs && command.durationMs > 0) {
+        this.state.countdown.remainingMs = Math.floor(command.durationMs);
+        this.state.countdown.endsAtMs = now + this.state.countdown.remainingMs;
+        this.state.countdown.running = true;
+      }
+      if (this.state.countdown.running) this.settings.lastCountdownMs = this.state.countdown.remainingMs;
+    }
+    if (command.type === 'countdown' && command.action === 'reset' && this.settings.lastCountdownMs > 0) {
+      this.state.countdown.remainingMs = this.settings.lastCountdownMs;
+    }
+    if (command.type === 'countdown' && command.action === 'add') {
+      this.settings.lastCountdownMs = this.state.countdown.running && this.state.countdown.endsAtMs !== null
+        ? this.state.countdown.endsAtMs - now
+        : this.state.countdown.remainingMs;
+    }
+    this.checkCountdown();
+    this.persist();
+    this.emit('stateChanged');
+    return this.getState();
+  }
+
+  async addListener(event: FloatingClockEvent, listener: FloatingClockEventListener): Promise<{ remove: () => void }> {
+    const eventListeners = this.listeners.get(event) ?? new Set();
+    eventListeners.add(listener);
+    this.listeners.set(event, eventListeners);
+    return { remove: () => eventListeners.delete(listener) };
+  }
+
+  private checkCountdown() {
+    if (this.state.countdown.running && this.state.countdown.endsAtMs !== null
+      && this.state.countdown.endsAtMs <= Date.now()) {
+      this.state.countdown.running = false;
+      this.state.countdown.endsAtMs = null;
+      this.state.countdown.remainingMs = 0;
+      this.state.countdown.finished = true;
+      this.emit('countdownFinished');
+      if (this.settings.alertSound) this.beep();
+      if (this.settings.alertVibrate) navigator.vibrate?.([0, 250, 140, 250]);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(FLOATING_CLOCK_STRINGS.countdownComplete, { body: FLOATING_CLOCK_STRINGS.clockRunningNotification });
+      }
+    }
+  }
+
+  private beep() {
+    try {
+      this.audioContext ??= new AudioContext();
+      const oscillator = this.audioContext.createOscillator();
+      const gain = this.audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = 880;
+      oscillator.connect(gain);
+      gain.connect(this.audioContext.destination);
+      gain.gain.setValueAtTime(0.16, this.audioContext.currentTime);
+      oscillator.start();
+      oscillator.stop(this.audioContext.currentTime + 0.35);
+    } catch {
+      // Audio may be unavailable until the browser has received a user gesture.
+    }
+  }
+
+  private persist() {
+    try {
+      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({
+        state: this.state,
+        settings: this.settings,
+      }));
+    } catch {
+      // The in-memory clock remains usable if browser storage is blocked.
+    }
+  }
+
+  private emit(event: FloatingClockEvent) {
+    const snapshot = { ...this.state };
+    this.listeners.get(event)?.forEach((listener) => listener(snapshot));
+  }
+}
+
+class NativeFloatingClockController implements FloatingClockController {
+  readonly native = true;
+  private settings = clampSettings(readSaved().settings);
+
+  async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
+  getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
+  async saveSettings(settings: ClockSettings): Promise<void> {
+    this.settings = clampSettings(settings);
+    try {
+      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
+    } catch {
+      // Native settings remain authoritative even when web storage is unavailable.
+    }
+    await NativeFloatingClock.updateSettings(this.settings);
+  }
+  getPermissionStatus(): Promise<FloatingClockPermissions> { return NativeFloatingClock.getPermissionStatus(); }
+  requestOverlayPermission(): Promise<void> { return NativeFloatingClock.requestOverlayPermission(); }
+  async requestNotificationPermission(): Promise<boolean> {
+    return (await NativeFloatingClock.requestNotificationPermission()).granted;
+  }
+  requestExactAlarmPermission(): Promise<void> { return NativeFloatingClock.requestExactAlarmPermission(); }
+  show(): Promise<ClockState> { return NativeFloatingClock.show(); }
+  hide(): Promise<ClockState> { return NativeFloatingClock.hide(); }
+  stopAll(): Promise<ClockState> { return NativeFloatingClock.stopAll(); }
+  command(command: ClockCommand): Promise<ClockState> { return NativeFloatingClock.command(command); }
+  addListener(event: FloatingClockEvent, listener: FloatingClockEventListener) {
+    return NativeFloatingClock.addListener(event, listener);
+  }
+}
+
+let controller: FloatingClockController | null = null;
+export function getFloatingClockController(): FloatingClockController {
+  if (controller) return controller;
+  controller = Capacitor.isNativePlatform()
+    ? new NativeFloatingClockController()
+    : new WebFloatingClockController();
+  return controller;
+}
+
+export async function syncFloatingClockOnResume(): Promise<void> {
+  const clock = getFloatingClockController();
+  await clock.getState();
+}
+
+void App.addListener('resume', () => { void syncFloatingClockOnResume(); });

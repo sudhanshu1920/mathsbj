@@ -12,6 +12,8 @@ async function createAndroidFixture() {
   await writeFile(path.join(root, 'app/src/main/AndroidManifest.xml'), `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.sudhanshu.mathsbj">
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Math Master">
+      <activity android:name=".MainActivity">
+      </activity>
       <service android:name=".StudyModeNotificationListenerService"
           android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
         <intent-filter>
@@ -56,11 +58,12 @@ test('configures complete installed-app visibility, native services and Capacito
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const result = await configureAndroidStudyMode(root);
-  assert.equal(result.javaFiles, 17);
+  assert.equal(result.javaFiles, 23);
   assert.equal(result.foregroundMonitoring, 'usage-access-only');
   assert.deepEqual(result.variants, ['universal']);
   assert.equal(result.packageVisibility, 'all-installed-packages');
   assert.equal(result.localUsageAnalytics, true);
+  assert.equal(result.floatingClock, true);
 
   const manifestPath = path.join(root, 'app/src/main/AndroidManifest.xml');
   const activityPath = path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/MainActivity.java');
@@ -79,6 +82,10 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.doesNotMatch(manifest, /android.provider.Telephony.SMS_DELIVER/);
   assert.match(manifest, /StudyModeFocusService[\s\S]*foregroundServiceType="specialUse"/);
   assert.match(manifest, /StudyModeFocusService[\s\S]*android:stopWithTask="false"/);
+  assert.match(manifest, /FloatingClockService[\s\S]*android:exported="false"[\s\S]*foregroundServiceType="specialUse"[\s\S]*PROPERTY_SPECIAL_USE_FGS_SUBTYPE[\s\S]*floating clock overlay with timer and countdown/);
+  assert.match(manifest, /android:name=".FloatingClockAlarmReceiver"[\s\S]*android:exported="false"/);
+  assert.match(manifest, /android:name="android.intent.action.VIEW"[\s\S]*android:scheme="mathmaster" android:host="learn"/);
+  assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 10, 'Floating Clock must add no uses-permission lines.');
   assert.doesNotMatch(manifest, /StudyModeAccessibilityService|BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice/);
   await assert.rejects(readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/StudyModeAccessibilityService.java'), 'utf8'), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(root, 'app/src/main/res/xml/study_mode_accessibility.xml'), 'utf8'), { code: 'ENOENT' });
@@ -124,6 +131,8 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.match(manifest, /android.permission.QUERY_ALL_PACKAGES/);
   assert.equal((activity.match(/registerPlugin\(StudyModePlugin\.class\)/g) || []).length, 1);
   assert.equal((activity.match(/registerPlugin\(AppUsageAnalyticsPlugin\.class\)/g) || []).length, 1);
+  assert.equal((activity.match(/registerPlugin\(FloatingClockPlugin\.class\)/g) || []).length, 1);
+  assert.match(await readFile(path.join(root, 'app/src/main/res/values/floating_clock_strings.xml'), 'utf8'), /Floating Clock alerts/);
   assert.match(manifest, /android:fullBackupContent="@xml\/app_usage_backup_rules"/);
   assert.match(manifest, /android:dataExtractionRules="@xml\/app_usage_data_extraction_rules"/);
   const legacyBackup = await readFile(path.join(root, 'app/src/main/res/xml/app_usage_backup_rules.xml'), 'utf8');
@@ -147,6 +156,9 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.equal((secondManifest.match(/android.intent.category.LAUNCHER/g) || []).length, 1);
   assert.equal((secondActivity.match(/registerPlugin\(StudyModePlugin\.class\)/g) || []).length, 1);
   assert.equal((secondActivity.match(/registerPlugin\(AppUsageAnalyticsPlugin\.class\)/g) || []).length, 1);
+  assert.equal((secondActivity.match(/registerPlugin\(FloatingClockPlugin\.class\)/g) || []).length, 1);
+  assert.equal((secondManifest.match(/android:name=".FloatingClockService"/g) || []).length, 1);
+  assert.equal((secondManifest.match(/android:name=".FloatingClockAlarmReceiver"/g) || []).length, 1);
   for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED']) {
     const marker = 'android:name="android.intent.action.' + action + '"';
     assert.equal(secondManifest.split(marker).length - 1, 1);

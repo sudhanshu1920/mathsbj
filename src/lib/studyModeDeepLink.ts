@@ -9,7 +9,7 @@ export function isStudyModeLearningDeepLink(value: string): boolean {
       && url.username === ""
       && url.password === ""
       && url.port === ""
-      && url.search === ""
+      && (url.search === "" || url.search === "?floatingClock=1")
       && url.hash === "";
   } catch {
     return false;

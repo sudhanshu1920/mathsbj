@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Clock3, Grip, Minus, PictureInPicture2, Timer } from 'lucide-react';
+import { toast } from 'sonner';
+import { useFloatingClock } from './useFloatingClock';
+import { elapsedTimerMs, formatClockTime, formatDuration, remainingCountdownMs } from './clockEngine';
+import { FLOATING_CLOCK_STRINGS as strings } from './strings';
+
+type PictureInPictureWindow = Window & { documentPictureInPicture?: { requestWindow(options?: { width?: number; height?: number }): Promise<Window> } };
+
+const FloatingClockWidget = () => {
+  const { state, settings, command, controller } = useFloatingClock();
+  const [position, setPosition] = useState({ x: 16, y: 112 });
+  const [pipWindow, setPipWindow] = useState<Window | null>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const visible = state.overlayVisible && !controller.native;
+
+  useEffect(() => {
+    if (!pipWindow) return;
+    const close = () => setPipWindow(null);
+    pipWindow.addEventListener('pagehide', close);
+    return () => pipWindow.removeEventListener('pagehide', close);
+  }, [pipWindow]);
+
+  const openPictureInPicture = async () => {
+    const pip = (window as PictureInPictureWindow).documentPictureInPicture;
+    if (!pip) return;
+    try {
+      const child = await pip.requestWindow({ width: 250, height: 110 });
+      document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
+        child.document.head.appendChild(node.cloneNode(true));
+      });
+      setPipWindow(child);
+    } catch {
+      toast.error(strings.pictureInPictureError);
+    }
+  };
+
+  if (!visible) return null;
+
+  const now = new Date();
+  const value = state.mode === 'clock'
+    ? formatClockTime(now, settings.use24h, settings.showSeconds)
+    : state.mode === 'timer'
+      ? formatDuration(elapsedTimerMs(state.timer, state.nowMs))
+      : formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
+  const ModeIcon = state.mode === 'clock' ? Clock3 : Timer;
+  const setDragPosition = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (settings.lockPosition) return;
+    if (event.type === 'pointerdown') {
+      drag.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } else if (event.type === 'pointermove' && drag.current) {
+      setPosition({
+        x: Math.max(0, Math.min(window.innerWidth - 180, drag.current.left + event.clientX - drag.current.x)),
+        y: Math.max(0, Math.min(window.innerHeight - 52, drag.current.top + event.clientY - drag.current.y)),
+      });
+    } else if (event.type === 'pointerup') {
+      if (settings.snapToEdge && drag.current) {
+        const midpoint = position.x + 90;
+        setPosition((current) => ({
+          ...current,
+          x: midpoint < window.innerWidth / 2 ? 0 : Math.max(0, window.innerWidth - 180),
+        }));
+      }
+      drag.current = null;
+    }
+  };
+  const lightTheme = settings.theme === 'light';
+
+  const widget = (
+    <div
+      role="group"
+      aria-label={strings.title}
+      onPointerDown={setDragPosition}
+      onPointerMove={setDragPosition}
+      onPointerUp={setDragPosition}
+      className={`fixed z-[80] flex select-none items-center gap-2 rounded-full border border-emerald-300/30 px-3 py-2 shadow-[0_8px_32px_#0008,0_0_16px_#2ee59d35] backdrop-blur-xl ${lightTheme ? 'bg-[linear-gradient(145deg,#e8fff5f2,#daf5f2f2)] text-emerald-950' : 'bg-[linear-gradient(145deg,#123b36f2,#0b2024f2)] text-emerald-50'}`}
+      style={{
+        left: pipWindow ? 10 : position.x,
+        top: pipWindow ? 8 : position.y,
+        opacity: settings.opacityPct / 100,
+        fontSize: `${settings.sizePct / 100}em`,
+        touchAction: 'none',
+        cursor: settings.lockPosition ? 'default' : 'grab',
+      }}
+    >
+      <ModeIcon size={14} aria-label={`${strings[state.mode]} mode`} />
+      <span className="min-w-[66px] text-center font-mono tabular-nums text-sm font-bold">{value}</span>
+      {(state.timer.running || state.countdown.running) && <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-emerald-300" aria-label={strings.running} />}
+      <button
+        type="button"
+        className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10"
+        aria-label={state.mode === 'timer' || state.mode === 'countdown' ? strings.pause : strings.openFloatingClock}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => {
+          if (state.mode === 'timer') void command({ type: 'timer', action: state.timer.running ? 'pause' : 'start' });
+          else if (state.mode === 'countdown') void command({ type: 'countdown', action: state.countdown.running ? 'pause' : 'start' });
+          else window.dispatchEvent(new CustomEvent('floating-clock-open'));
+        }}
+      >
+        {state.mode !== 'clock' && (state.timer.running || state.countdown.running)
+          ? <Minus size={13} aria-hidden="true" />
+          : <Grip size={13} aria-hidden="true" />}
+      </button>
+      {!pipWindow && (window as PictureInPictureWindow).documentPictureInPicture && (
+        <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10"
+          aria-label={strings.openPictureInPicture} onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => void openPictureInPicture()}>
+          <PictureInPicture2 size={13} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+  return pipWindow ? createPortal(widget, pipWindow.document.body) : widget;
+};
+
+export default FloatingClockWidget;
