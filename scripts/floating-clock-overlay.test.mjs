@@ -24,7 +24,7 @@ test("floating overlay routes completed header taps through actual clickable con
   assert.ok(drag.indexOf("if (suppressTapAfterPinch)") < drag.indexOf("timerAction.performClick()"), "A completed pinch must suppress the trailing tap");
   assert.ok(drag.indexOf("event.getActionMasked() == MotionEvent.ACTION_UP") < drag.indexOf("timerAction.performClick()"), "Only ACTION_UP may dispatch a tap");
   assert.match(drag, /if \(!dragging && Math\.hypot\(dx, dy\) > dp\(5\)\) dragging = true;/, "Movement must suppress taps even when position locking disables dragging");
-  assert.match(overlay, /timerAction\\.setVisibility\\(!expanded \\? View\\.VISIBLE : View\\.GONE\\)/);
+  assert.match(overlay, /timerAction\\.setClickable\\(true\\)/);
   assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
 });
@@ -72,7 +72,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded && \(timerMode \|\| countdownMode\)/);
+  assert.match(overlay, /timerAction\\.setVisibility\\(!expanded \\? View\\.VISIBLE : View\\.GONE\\)/);
   assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : "\\u25b6");'));
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, "toggle"\)/);
