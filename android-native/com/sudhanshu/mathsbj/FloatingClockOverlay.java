@@ -208,7 +208,6 @@ final class FloatingClockOverlay {
         String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
-        boolean timerRunning = timerMode && timer.optBoolean("running", false);
         timerAction.setVisibility((timerMode || "countdown".equals(mode)) ? View.VISIBLE : View.GONE);
         timerAction.setText(expanded ? "\u21ba" : "\u25a0");
         timerAction.setContentDescription(context.getString(expanded
@@ -239,7 +238,11 @@ final class FloatingClockOverlay {
             value.setText(formatDuration(displayMs));
             date.setText("");
         }
-        runningDot.setText(running ? "\u2022" : "");
+        runningDot.setText("\u25cf");
+        runningDot.setTextColor(running ? Color.rgb(46, 229, 157)
+            : (countdown != null && countdown.optBoolean("finished", false)
+                ? Color.rgb(112, 255, 188) : Color.rgb(86, 145, 123)));
+        runningDot.setAlpha(running ? 1f : 0.72f);
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
         applyScaleAndPalette(settings);
@@ -256,7 +259,7 @@ final class FloatingClockOverlay {
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
         if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
         if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
-        if (expandChevron != null) expandChevron.setText(expanded ? "\\u2303" : "\\u2304");
+        if (expandChevron != null) expandChevron.setText(expanded ? "\u2303" : "\u2304");
     }
 
     void reposition() {
