@@ -29,7 +29,8 @@ test("floating overlay routes completed header taps through actual clickable con
 });
 
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
-  const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
+  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
+  assert.match(compactAction, /command\(mode, "stopOrReset"\)/);
   assert.match(hitTest, /timerAction\.getVisibility\(\) == View\.VISIBLE/);
   assert.match(hitTest, /event\.getX\(\) >= timerAction\.getLeft\(\)/);
   assert.match(hitTest, /event\.getX\(\) <= timerAction\.getRight\(\)/);
