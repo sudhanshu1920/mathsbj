@@ -6,6 +6,7 @@ const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Fl
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
+const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -84,6 +85,18 @@ test("compact timer changes only digit typography while keeping original window 
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+});
+
+test("compact digit sizing is independent from widget scaling and expanded typography", () => {
+  assert.match(overlay, /compactDigitSizePct = Math\.max\(80, Math\.min\(180/);
+  assert.match(overlay, /int effectiveDigitPct = expanded \? 100 : compactDigitSizePct/);
+  assert.match(overlay, /applyCompactDigitScale\(sizePct\)/);
+  assert.match(overlay, /base\.textSize \* scale/);
+  assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
+  assert.match(store, /compactDigitSizePct/);
+  assert.match(controller, /sizePct: Math.max/);
+  assert.ok(controller.includes('Math.min(200'), 'web settings must accept the expanded size range');
+  assert.match(engine, /"compactDigitSizePct"/);
 });
 
 test("floating timer header has no caret glyph but remains tappable", () => {
@@ -251,6 +264,16 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
 });
 
 
+test("Learning Mode does not poll native Floating Clock state while browsing other topics", () => {
+  const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
+  const indicator = readFileSync(new URL("../src/features/floating-clock/FloatingClockTopicIndicator.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(learning, /useFloatingClock/);
+  assert.match(learning, /FloatingClockTopicIndicator/);
+  assert.match(indicator, /controller\.addListener\('stateChanged'/);
+  assert.match(indicator, /controller\.addListener\('overlayVisibilityChanged'/);
+  assert.doesNotMatch(indicator, /setInterval/);
+});
+
 test("Learning Mode opens Floating Clock through its full-page topic route", () => {
   const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
@@ -259,7 +282,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.match(panel, /presentation\?: 'overlay' \| 'page'/);
-  assert.match(panel, /presentation === 'page'[\s\S]{0,100}<div className="space-y-4">\{content\}<\/div>/);
+  assert.match(panel, /floating-clock-page space-y-3/);
 });
 
 test("overlay resize always derives dimensions from stable base metrics", () => {

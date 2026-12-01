@@ -54,7 +54,8 @@ export interface FloatingClockController {
 const clampSettings = (settings: ClockSettings): ClockSettings => ({
   ...DEFAULT_CLOCK_SETTINGS,
   ...settings,
-  sizePct: Math.max(80, Math.min(140, Math.round(settings.sizePct))),
+  sizePct: Math.max(80, Math.min(200, Math.round(settings.sizePct))),
+  compactDigitSizePct: Math.max(80, Math.min(180, Math.round(settings.compactDigitSizePct ?? 100))),
   opacityPct: Math.max(30, Math.min(100, Math.round(settings.opacityPct))),
   ringSeconds: Math.max(5, Math.min(120, Math.round(settings.ringSeconds))),
   lastCountdownMs: Math.max(0, Math.floor(settings.lastCountdownMs)),

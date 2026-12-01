@@ -4236,3 +4236,56 @@ html.desktop-mode .study-mode-page {
   .study-mode-island-preview__collapsed { display: none; }
 }
 
+
+
+/* Floating Clock Learning page: compact glass cards with restrained motion. */
+.floating-clock-page {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.floating-clock-section {
+  border-color: hsl(var(--border) / 0.72);
+  border-radius: 1.05rem;
+  background:
+    linear-gradient(145deg, hsl(var(--card) / 0.82), hsl(var(--card) / 0.52));
+  box-shadow: 0 5px 18px hsl(var(--foreground) / 0.035);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.floating-clock-preview {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.2rem;
+  background:
+    radial-gradient(110% 150% at 50% -15%, rgb(46 229 157 / 0.15), transparent 62%),
+    linear-gradient(145deg, hsl(var(--card) / 0.94), hsl(var(--background) / 0.88));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 8px 24px hsl(var(--foreground) / 0.055);
+}
+.floating-clock-preview > p[aria-live="polite"] {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 16px hsl(var(--primary) / 0.16);
+}
+.floating-clock-digit-control {
+  min-height: 3.75rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.floating-clock-digit-control button {
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.floating-clock-digit-control button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  .floating-clock-section:hover {
+    border-color: hsl(var(--primary) / 0.22);
+    box-shadow: 0 7px 22px hsl(var(--foreground) / 0.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-clock-section,
+  .floating-clock-digit-control,
+  .floating-clock-digit-control button {
+    transition: none !important;
+  }
+}

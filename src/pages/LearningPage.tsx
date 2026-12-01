@@ -26,8 +26,7 @@ import StudyTracker from '@/components/StudyTracker';
 import { getTrigAngles, type TrigFunction } from '@/lib/trigData';
 import { getLearningQuestionOrderPreference, setLearningQuestionOrderPreference, type LearningQuestionOrder, type PracticeLaunchContext } from '@/lib/practiceNavigation';
 import type { PeriodicMassMode, PeriodicQuestionType } from '@/lib/periodicTable';
-import { useFloatingClock } from '@/features/floating-clock/useFloatingClock';
-import { FLOATING_CLOCK_STRINGS } from '@/features/floating-clock/strings';
+import FloatingClockTopicIndicator from '@/features/floating-clock/FloatingClockTopicIndicator';
 
 type Topic = 'tables' | 'squares' | 'square-roots' | 'cubes' | 'cube-roots' | 'powers' | 'percentage' | 'formulas' | 'periodic-table' | 'study-tracker' | 'study-mode' | 'floating-clock';
 type PeriodicPracticeSelection = { from: number; to: number; questionTypes: PeriodicQuestionType[]; massMode: PeriodicMassMode };
@@ -100,7 +99,6 @@ const LearningPage = ({
   const matchingPracticeReturn = practiceReturn?.topic === practicePreferenceTopic ? practiceReturn : null;
   const [studyModeTopicOpen, setStudyModeTopicOpen] = useState(false);
   const [openStudyAppsPickerAfterMount, setOpenStudyAppsPickerAfterMount] = useState(false);
-  const { state: floatingClockState } = useFloatingClock();
 
   useEffect(() => {
     if (studyAppsPickerRequest <= 0) return;
@@ -753,9 +751,7 @@ const LearningPage = ({
               <span className="relative max-w-full text-balance font-display text-[13px] font-semibold leading-[1.15] tracking-[0.01em] text-foreground sm:text-sm">
                 {TOPIC_ICON_MAP[topicId].label}
               </span>
-              {topicId === 'floating-clock' && floatingClockState.overlayVisible && (
-                <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-background" aria-label={FLOATING_CLOCK_STRINGS.activeLabel} />
-              )}
+              {topicId === 'floating-clock' && <FloatingClockTopicIndicator />}
             </button>
           );
         })}

@@ -51,7 +51,7 @@ final class FloatingClockEngine {
     synchronized JSONObject updateSettings(JSONObject settings) {
         JSONObject defaults = FloatingClockStore.defaultSettings();
         for (String key : new String[] {
-            "sizePct", "opacityPct", "theme", "showSeconds", "use24h", "showDate",
+            "sizePct", "compactDigitSizePct", "opacityPct", "theme", "showSeconds", "use24h", "showDate",
             "lockPosition", "snapToEdge", "alertSound", "alertVibrate", "ringSeconds",
             "lastCountdownMs", "presetsMs"
         }) {

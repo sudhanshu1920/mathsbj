@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
-import { Clock3, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
+import { Clock3, LockKeyhole, Minus, Pause, Play, Plus, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
 import { useDesktopMode } from '@/hooks/use-desktop-mode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -147,7 +147,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   };
 
   const permissionsBlock = (
-    <section className="space-y-2 rounded-xl border border-border/70 bg-card/30 p-3" aria-label={strings.permissionsLabel}>
+    <section className="floating-clock-section floating-clock-permissions space-y-2 rounded-xl border border-border/70 bg-card/30 p-3" aria-label={strings.permissionsLabel}>
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="floating-clock-enabled" className="text-sm font-semibold">{strings.showOverApps}</Label>
         <Switch id="floating-clock-enabled" checked={state.overlayVisible} onCheckedChange={(value) => void toggleOverlay(value)} />
@@ -187,7 +187,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
         <TabsTrigger value="timer">{strings.timer}</TabsTrigger>
         <TabsTrigger value="countdown">{strings.countdown}</TabsTrigger>
       </TabsList>
-      <div className="rounded-2xl border border-emerald-400/20 bg-[linear-gradient(145deg,#123b3615,#0b202415)] p-4 text-center">
+      <div className="floating-clock-preview rounded-2xl border border-emerald-400/20 bg-[linear-gradient(145deg,#123b3615,#0b202415)] p-4 text-center">
         <div className="flex items-center justify-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {state.mode === 'clock' ? <Clock3 size={14} /> : <Timer size={14} />}
           {state.mode}
@@ -255,23 +255,37 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
 
   const settingsBlock = (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
+      <section className="floating-clock-section space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
         <h3 className="text-sm font-semibold">{strings.display}</h3>
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
-            <input className="w-full accent-primary" type="range" min="80" max="140" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
+            <input className="w-full accent-primary" type="range" min="80" max="200" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
           </label>
           <div className="col-span-2 flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">{strings.sizePresets}</span>
-            {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 120 }, { label: 'XL', value: 140 }] as const).map((preset) => (
+            {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
               <Button key={preset.value} size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'}
                 onClick={() => changeSetting('sizePct', preset.value)} aria-label={`${strings.size} ${preset.label}`}>
                 {preset.label}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" onClick={() => void saveSettings({ ...settings, sizePct: 100, opacityPct: 100, theme: 'auto' })}>
+            <Button size="sm" variant="ghost" onClick={() => void saveSettings({ ...settings, sizePct: 100, compactDigitSizePct: 100, opacityPct: 100, theme: 'auto' })}>
               {strings.resetAppearance}
             </Button>
+          </div>
+          <div className="floating-clock-digit-control col-span-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-400/15 bg-emerald-500/[0.045] px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">Compact timer digits</p>
+              <p className="text-[11px] text-muted-foreground">Number size only · {settings.compactDigitSizePct}%</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button size="icon" variant="outline" className="h-9 w-9 rounded-xl" disabled={settings.compactDigitSizePct <= 80}
+                onClick={() => changeSetting('compactDigitSizePct', Math.max(80, settings.compactDigitSizePct - 5))}
+                aria-label="Decrease compact timer number size"><Minus size={15} /></Button>
+              <Button size="icon" variant="outline" className="h-9 w-9 rounded-xl" disabled={settings.compactDigitSizePct >= 180}
+                onClick={() => changeSetting('compactDigitSizePct', Math.min(180, settings.compactDigitSizePct + 5))}
+                aria-label="Increase compact timer number size"><Plus size={15} /></Button>
+            </div>
           </div>
           <label className="space-y-1 text-xs">{strings.opacity} · {settings.opacityPct}%
             <input className="w-full accent-primary" type="range" min="30" max="100" value={settings.opacityPct} onChange={(event) => changeSetting('opacityPct', Number(event.target.value))} />
@@ -321,7 +335,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   return (
     <>
       {presentation === 'page' ? (
-        <div className="space-y-4">{content}</div>
+        <div className="floating-clock-page space-y-3">{content}</div>
       ) : desktop ? (
         <Dialog open={open} onOpenChange={onOpenChange}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">

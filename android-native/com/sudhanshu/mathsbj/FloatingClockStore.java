@@ -31,7 +31,8 @@ final class FloatingClockStore {
         try {
             JSONObject stored = new JSONObject(prefs(context).getString(KEY_SETTINGS, ""));
             JSONArray presets = stored.optJSONArray("presetsMs");
-            defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 80, 140));
+            defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 80, 200));
+            defaults.put("compactDigitSizePct", clamp(stored.optInt("compactDigitSizePct", 100), 80, 180));
             defaults.put("opacityPct", clamp(stored.optInt("opacityPct", 100), 30, 100));
             defaults.put("theme", validTheme(stored.optString("theme", "auto")));
             defaults.put("showSeconds", stored.optBoolean("showSeconds", true));
@@ -99,6 +100,7 @@ final class FloatingClockStore {
         JSONObject settings = new JSONObject();
         try {
             settings.put("sizePct", 100);
+            settings.put("compactDigitSizePct", 100);
             settings.put("opacityPct", 100);
             settings.put("theme", "auto");
             settings.put("showSeconds", true);
