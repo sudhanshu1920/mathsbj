@@ -598,7 +598,8 @@ final class FloatingClockOverlay {
                 }
                 float dx = event.getRawX() - downX;
                 float dy = event.getRawY() - downY;
-                if (dragEnabled && !dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
+                // Track movement even while position is locked so a swipe is never dispatched as a tap.
+                if (!dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
                 if (dragEnabled && dragging) {
                     params.x = downLeft + Math.round(dx);
                     params.y = downTop + Math.round(dy);
