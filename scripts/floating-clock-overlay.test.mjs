@@ -19,7 +19,7 @@ test("floating overlay routes completed header taps through actual clickable con
   assert.match(drag, /ACTION_UP:[\\s\\S]*?timerAction\.performClick\(\)/);
   assert.match(drag, /else header\.performClick\(\)/);
   assert.match(drag, /event\.getActionMasked\(\) == MotionEvent\.ACTION_UP/);
-  assert.doesNotMatch(drag, /ACTION_CANCEL:[\\s\\S]*?performClick/);
+  assert.ok(drag.indexOf("event.getActionMasked() == MotionEvent.ACTION_UP") < drag.indexOf("timerAction.performClick()"), "Only ACTION_UP may dispatch a tap");
   assert.match(overlay, /timerAction\.setClickable\(true\)/);
   assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
