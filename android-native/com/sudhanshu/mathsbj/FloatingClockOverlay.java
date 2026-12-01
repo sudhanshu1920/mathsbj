@@ -45,6 +45,7 @@ final class FloatingClockOverlay {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout root;
     private LinearLayout panel;
+    private LinearLayout header;
     private TextView value;
     private TextView date;
     private TextView runningDot;
@@ -301,7 +302,7 @@ final class FloatingClockOverlay {
         root.setBackground(background(false));
         root.setElevation(dp(14));
 
-        LinearLayout header = new LinearLayout(context);
+        header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
         modeIcon = iconText("\u23f1", context.getString(R.string.floating_clock_timer_mode));
@@ -326,6 +327,7 @@ final class FloatingClockOverlay {
         runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
         expandChevron = iconText("\u2304", context.getString(R.string.floating_clock_expand_description));
+        expandChevron.setVisibility(View.GONE);
         header.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
         header.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         header.addView(value, new LinearLayout.LayoutParams(0, dp(34), 1f));
@@ -447,6 +449,13 @@ final class FloatingClockOverlay {
         if (!attached || expanded == value) return;
         float currentScale = root.getScaleX();
         expanded = value;
+        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
+        headerLayout.width = dp(value ? 264 : 184);
+        header.setLayoutParams(headerLayout);
+        ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
+        dateLayout.width = dp(value ? 264 : 184);
+        date.setLayoutParams(dateLayout);
+        expandChevron.setVisibility(value ? View.VISIBLE : View.GONE);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
