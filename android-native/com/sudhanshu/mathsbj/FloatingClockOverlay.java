@@ -895,7 +895,7 @@ final class FloatingClockOverlay {
     private GradientDrawable panelBackground() {
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
             new int[]{Color.argb(220, 8, 65, 53), Color.argb(228, 5, 37, 34), Color.argb(220, 7, 48, 40)});
-        glass.setCornerRadius(dp(23));
+        glass.setCornerRadius(dpSize(23));
         glass.setStroke(dp(1), Color.argb(195, 55, 219, 163));
         return glass;
     }
