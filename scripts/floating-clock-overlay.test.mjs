@@ -4,6 +4,7 @@ import test from "node:test";
 
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
+const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -48,14 +49,70 @@ test("overlay remains touchable while preserving non-focusable and non-modal win
   assert.match(overlay, /MotionEvent\.ACTION_CANCEL/);
 });
 
-test("floating timer uses substantially larger digits and accessible minimum button targets", () => {
+test("floating timer enlarges only compact digits and preserves the original compact dimensions and controls", () => {
   assert.match(overlay, /value\.setTextSize\(23f\)/);
-  assert.match(overlay, /expandedTime\.setTextSize\(29f\)/);
+  assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\.setMinHeight\(dp\(48\)\)/);
-  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(48\), dp\(48\)\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(50\), 1f\)/);
+  assert.match(overlay, /button\.setMinHeight\(dp\(42\)\)/);
+  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
+});
+
+test("compact timer changes only digit typography while keeping original window and control geometry", () => {
+  assert.match(overlay, /value\.setTextSize\(23f\)/);
+  assert.match(overlay, /value\.setSingleLine\(true\)/);
+  assert.match(overlay, /value\.setIncludeFontPadding\(false\)/);
+  assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
+  assert.match(overlay, /root\.addView\(header, new LinearLayout\.LayoutParams\(dp\(184\), dp\(38\)\)\)/);
+  assert.match(overlay, /root\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
+  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+  assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
+  assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
+  assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
+  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
+  assert.match(compactAction, /command\(mode, expanded \? "reset" : "stopOrReset"\)/);
+});
+
+test("countdown formatter retains fixed-width minute and hour layouts", () => {
+  const formatter = between(overlay, "private String formatDuration(", "private String timePattern(");
+  assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d:%02d"/);
+  assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d"/);
+  assert.match(formatter, /Math\.max\(0L, durationMs\)/);
+});
+
+test("compact stop action atomically stops first and resets on the next stop", () => {
+  const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
+  const countdown = between(engine, "private void countdownCommand(", "private void tick(");
+  assert.match(timer, /"stopOrReset"\.equals\(action\)/);
+  assert.match(timer, /timer\.optBoolean\("stopped", false\)/);
+  assert.match(timer, /timer\.put\("accumulatedMs", 0L\)/);
+  assert.match(timer, /timer\.put\("laps", new JSONArray\(\)\)/);
+  assert.match(timer, /timer\.optBoolean\("resetReady", false\)/);
+  assert.match(timer, /timer\.put\("resetReady", true\)/);
+  assert.match(countdown, /"stopOrReset"\.equals\(action\)/);
+  assert.match(countdown, /countdownRemaining\(countdown, now\)/);
+  assert.match(countdown, /settings\.optLong\("lastCountdownMs", 0L\)/);
+  assert.match(countdown, /countdown\.put\("running", false\)/);
+  assert.match(countdown, /countdown\.put\("endsAtMs", JSONObject\.NULL\)/);
+  assert.match(countdown, /countdown\.put\("finished", false\)/);
+  assert.match(countdown, /countdown\.optString\("stopResetStage", "idle"\)/);
+  assert.match(countdown, /remaining <= 0L/);
+  assert.match(countdown, /settings\.optLong\("lastCountdownMs", 0L\)/);
+  assert.match(countdown, /countdown\.put\("stopResetStage", "stopped"\)/);
+  assert.match(countdown, /countdown\.put\("stopResetStage", "reset"\)/);
+  assert.match(countdown, /if \(!"reset"\.equals\(stage\)\)/);
+  assert.match(countdown, /!"stopOrReset"\.equals\(action\)/);
+});
+
+test("new and migrated timer state safely defaults to the idle stop-reset stage", () => {
+  const defaults = between(store, "static JSONObject defaultState()", "static JSONObject defaultSettings()");
+  assert.match(defaults, /timer\.put\("resetReady", false\)/);
+  assert.match(defaults, /countdown\.put\("stopResetStage", "idle"\)/);
+  assert.match(engine, /timer\.optBoolean\("resetReady", false\)/);
+  assert.match(engine, /countdown\.optString\("stopResetStage", "idle"\)/);
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
