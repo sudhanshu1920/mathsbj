@@ -99,6 +99,8 @@ test("compact stop action atomically stops first and resets on the next stop", (
   assert.match(countdown, /countdown\.put\("endsAtMs", JSONObject\.NULL\)/);
   assert.match(countdown, /countdown\.put\("finished", false\)/);
   assert.match(countdown, /countdown\.optString\("stopResetStage", "idle"\)/);
+  assert.match(countdown, /remaining <= 0L/);
+  assert.match(countdown, /settings\.optLong\("lastCountdownMs", 0L\)/);
   assert.match(countdown, /countdown\.put\("stopResetStage", "stopped"\)/);
   assert.match(countdown, /countdown\.put\("stopResetStage", "reset"\)/);
   assert.match(countdown, /if \(!"reset"\.equals\(stage\)\)/);
