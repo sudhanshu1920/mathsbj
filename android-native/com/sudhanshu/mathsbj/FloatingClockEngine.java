@@ -144,33 +144,28 @@ final class FloatingClockEngine {
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
             timer.put("stopped", true);
-            timer.put("resetReady", false);
         } else if ((toggle || "start".equals(action)) && !running) {
             // A Start after Stop resumes from the preserved elapsed time.
             // Only the explicit Reset action is allowed to clear the stopwatch.
             timer.put("running", true);
             timer.put("stopped", false);
-            timer.put("resetReady", false);
             timer.put("startedAtMs", now);
         } else if ("pause".equals(action) && running) {
             timer.put("accumulatedMs", timerElapsed(timer, now));
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
             timer.put("stopped", false);
-            timer.put("resetReady", false);
         } else if ("stop".equals(action)) {
             if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
             timer.put("stopped", true);
-            timer.put("resetReady", false);
         } else if ("reset".equals(action)) {
             timer.put("running", false);
             timer.put("stopped", false);
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("accumulatedMs", 0L);
             timer.put("laps", new JSONArray());
-            timer.put("resetReady", true);
         } else if ("lap".equals(action) && running) {
             JSONArray laps = timer.optJSONArray("laps");
             if (laps == null) laps = new JSONArray();
@@ -204,7 +199,6 @@ final class FloatingClockEngine {
             countdown.put("remainingMs", countdownRemaining(countdown, now));
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
-            if (!countdown.optBoolean("finished", false)) countdown.put("stopResetStage", "stopped");
         } else if ((toggle || "start".equals(action)) && !running) {
             long requestedDuration = Math.max(0L, command.optLong("durationMs", 0L));
             if (requestedDuration > 0L) {
@@ -222,7 +216,6 @@ final class FloatingClockEngine {
                 countdown.put("remainingMs", remaining);
                 countdown.put("running", true);
                 countdown.put("finished", false);
-                countdown.put("stopResetStage", "idle");
             }
         } else if ("pause".equals(action) || "stop".equals(action)) {
             countdown.put("endsAtMs", JSONObject.NULL);
@@ -232,7 +225,6 @@ final class FloatingClockEngine {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("finished", false);
             countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
-            countdown.put("stopResetStage", "reset");
         } else if ("add".equals(action)) {
             long addMs = Math.max(0L, command.optLong("addMs", 0L));
             if (addMs > 0L) {
@@ -242,7 +234,6 @@ final class FloatingClockEngine {
                     countdown.put("remainingMs", countdown.optLong("remainingMs", 0L) + addMs);
                 }
                 countdown.put("finished", false);
-                countdown.put("stopResetStage", "idle");
                 settings.put("lastCountdownMs", countdown.optBoolean("running", false)
                     ? Math.max(0L, countdown.optLong("endsAtMs", now) - now)
                     : countdown.optLong("remainingMs", 0L));
