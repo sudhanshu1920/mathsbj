@@ -12,7 +12,6 @@ import SwipeBack from '@/components/SwipeBack';
 import PercentageLearning, { PercentageExpanded, PERCENTAGE_GROUPS } from '@/components/PercentageLearning';
 import PracticeModeSelector, { type PracticeSettings } from '@/components/PracticeModeSelector';
 const FormulasLearning = lazy(() => import('@/components/FormulasLearning'));
-const FloatingClockPanel = lazy(() => import('@/features/floating-clock/FloatingClockPanel'));
 const StudyModePage = lazy(() => import('@/components/StudyModePage'));
 import { getTable, getTableMultiplierCount, getSquares, getSquareRoots, getCubes, getCubeRoots, getPowers, RANGE_GROUPS } from '@/lib/mathData';
 import type { LearningState } from '@/pages/Index';
@@ -101,6 +100,7 @@ const LearningPage = ({
   const [studyModeTopicOpen, setStudyModeTopicOpen] = useState(false);
   const [openStudyAppsPickerAfterMount, setOpenStudyAppsPickerAfterMount] = useState(false);
   const { state: floatingClockState } = useFloatingClock();
+  const openFloatingClock = () => window.dispatchEvent(new CustomEvent('floating-clock-open'));
 
   useEffect(() => {
     if (studyAppsPickerRequest <= 0) return;
@@ -660,24 +660,6 @@ const LearningPage = ({
     );
   }
 
-  // FLOATING CLOCK: render the feature controls as a normal Learning Mode page.
-  // The actual system overlay remains an explicit setting inside this page.
-  if (activeTopic === 'floating-clock') {
-    return (
-      <SwipeBack onBack={() => {
-        if (onBack) onBack();
-        else setActiveTopic(null);
-      }}>
-        <div>
-          {renderHeader('Floating Clock', () => setActiveTopic(null), false)}
-          <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
-            <FloatingClockPanel open onOpenChange={() => undefined} presentation="page" />
-          </Suspense>
-        </div>
-      </SwipeBack>
-    );
-  }
-
   // STUDY TRACKER
   if (activeTopic === 'study-tracker') {
     return <StudyTracker onBack={onBack} onExit={() => setActiveTopic(null)} />;
@@ -726,6 +708,10 @@ const LearningPage = ({
               onClick={() => {
                 if (topicId === 'study-mode') {
                   setStudyModeTopicOpen(true);
+                  return;
+                }
+                if (topicId === 'floating-clock') {
+                  openFloatingClock();
                   return;
                 }
                 setActiveTopic(topicId);

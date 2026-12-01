@@ -946,6 +946,24 @@ final class FloatingClockOverlay {
             if (base.textSize >= 0f && view instanceof TextView) {
                 ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
             }
+            if (view == timerAction) {
+                android.graphics.drawable.Drawable background = timerAction.getBackground();
+                if (background instanceof android.graphics.drawable.RippleDrawable) {
+                    android.graphics.drawable.Drawable surface =
+                        ((android.graphics.drawable.RippleDrawable) background).getDrawable(0);
+                    if (surface instanceof GradientDrawable) {
+                        ((GradientDrawable) surface).setCornerRadius(dp(9) * scale);
+                    }
+                }
+            }
+            if (view == expandedTime && expandedTime.getBackground() instanceof GradientDrawable) {
+                GradientDrawable capsule = (GradientDrawable) expandedTime.getBackground();
+                capsule.setCornerRadius(dp(20) * scale);
+                capsule.setStroke(Math.max(1, Math.round(dp(1) * scale)), Color.argb(220, 50, 225, 157));
+            }
+            if (view instanceof WaveformView) {
+                ((WaveformView) view).setScaleFactor(scale);
+            }
             if (view instanceof Button) {
                 Button button = (Button) view;
                 button.setMinWidth(scaledDimension(dp(40), scale));
@@ -1062,6 +1080,7 @@ final class FloatingClockOverlay {
         private boolean running;
         private boolean completed;
         private long lastFrameAt;
+        private float scaleFactor = 1f;
 
         WaveformView(Context source) {
             super(source);
@@ -1080,6 +1099,12 @@ final class FloatingClockOverlay {
                 phase = (float) value.getAnimatedValue();
                 invalidate();
             });
+        }
+
+        void setScaleFactor(float scale) {
+            scaleFactor = Math.max(0.8f, Math.min(1.4f, scale));
+            paint.setStrokeWidth(dp(1.7f) * scaleFactor);
+            invalidate();
         }
 
         void setRunning(boolean active) {
@@ -1114,7 +1139,7 @@ final class FloatingClockOverlay {
             float center = height / 2f;
             float amplitude = running ? height * 0.27f : height * (completed ? 0.16f : 0.08f);
             path.moveTo(0f, center);
-            for (int x = 0; x <= width; x += Math.max(2, dp(3))) {
+            for (int x = 0; x <= width; x += Math.max(2, Math.round(dp(3) * scaleFactor))) {
                 float envelope = (float) (0.35 + 0.65 * Math.sin(Math.PI * x / width));
                 float wave = (float) Math.sin((x / Math.max(1f, width)) * Math.PI * 5.5f + phase);
                 path.lineTo(x, center - wave * amplitude * envelope);
