@@ -9,6 +9,7 @@ describe("Study Mode Learning deep link", () => {
     expect(STUDY_MODE_LEARNING_DEEP_LINK).toBe("mathmaster://learn");
     expect(isStudyModeLearningDeepLink(STUDY_MODE_LEARNING_DEEP_LINK)).toBe(true);
     expect(isStudyModeLearningDeepLink("mathmaster://learn/")).toBe(true);
+    expect(isStudyModeLearningDeepLink("mathmaster://learn?floatingClock=1")).toBe(true);
   });
 
   it.each([

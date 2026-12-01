@@ -96,7 +96,7 @@ if (!learning.includes('TOPIC_ICON_MAP[topicId]')) {
 }
 for (const id of [
   'tables', 'squares', 'square-roots', 'cubes', 'cube-roots',
-  'powers', 'percentage', 'formulas', 'periodic-table', 'study-tracker', 'study-mode',
+  'powers', 'percentage', 'formulas', 'periodic-table', 'study-tracker', 'study-mode', 'floating-clock',
 ]) {
   if (!icons.includes(id)) {
     fail(`missing canonical topic icon mapping: ${id}`);
@@ -111,6 +111,12 @@ if (!icons.includes('LockKeyhole') ||
     !learning.includes('<StudyModePage backLabel="Back to Learning Mode" onBack={() => setStudyModeTopicOpen(false)} openStudyAppsPicker={openStudyAppsPickerAfterMount} onStudyAppsPickerOpened={clearStudyAppsPickerRequest} />') ||
     !learning.includes("if (topicId === 'study-mode')")) {
   fail('Learning Mode Study Mode entry must reuse the canonical StudyModePage and return to its topic list');
+}
+if (!icons.includes('floating-clock') ||
+    !icons.includes('Clock3') ||
+    !learning.includes("if (topicId === 'floating-clock')") ||
+    !learning.includes('openFloatingClock()')) {
+  fail('Learning Mode Floating Clock entry must be a canonical topic tile and open the Floating Clock panel');
 }
 if (practice.includes('sort(() => Math.random() - 0.5)')) {
   fail('biased random sort shuffle reintroduced');

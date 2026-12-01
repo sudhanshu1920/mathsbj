@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Atom, Box, CalendarCheck, Grid3x3, LockKeyhole, Percent, Radical, Sigma, Square, Superscript, Triangle } from 'lucide-react';
+import { Atom, Box, CalendarCheck, Clock3, Grid3x3, LockKeyhole, Percent, Radical, Sigma, Square, Superscript, Triangle } from 'lucide-react';
 
 export type LearningTopicId =
   | 'tables'
@@ -12,7 +12,8 @@ export type LearningTopicId =
   | 'formulas'
   | 'periodic-table'
   | 'study-tracker'
-  | 'study-mode';
+  | 'study-mode'
+  | 'floating-clock';
 
 export type AppTopicId =
   | LearningTopicId
@@ -106,5 +107,10 @@ export const TOPIC_ICON_MAP: Record<AppTopicId, TopicIconConfig> = {
     icon: LockKeyhole,
     toneClass: 'text-primary',
     label: 'Study Mode',
+  },
+  'floating-clock': {
+    icon: Clock3,
+    toneClass: 'text-primary',
+    label: 'Floating Clock',
   },
 };

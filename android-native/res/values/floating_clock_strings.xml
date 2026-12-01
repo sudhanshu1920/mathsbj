@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_clock_title">Floating Clock</string>
+    <string name="floating_clock_channel">Floating Clock</string>
+    <string name="floating_clock_channel_description">Controls the active floating clock and its timers.</string>
+    <string name="floating_clock_alert_channel">Floating Clock alerts</string>
+    <string name="floating_clock_alert_channel_description">Countdown completion alerts.</string>
+    <string name="floating_clock_visible">Floating clock is visible</string>
+    <string name="floating_clock_running">A timer or countdown is running</string>
+    <string name="floating_clock_hide">Hide</string>
+    <string name="floating_clock_show">Show</string>
+    <string name="floating_clock_stop_all">Stop all</string>
+    <string name="floating_clock_open_app">Open app</string>
+    <string name="floating_clock_countdown_finished">Countdown complete</string>
+    <string name="floating_clock_alert_text">Your Floating Clock countdown has finished.</string>
+    <string name="floating_clock_stop_alert">Stop</string>
+    <string name="floating_clock_add_minute">+1 min</string>
+    <string name="floating_clock_window_title">Math Master Floating Clock</string>
+    <string name="floating_clock_mode_description">Floating Clock %1$s mode</string>
+    <string name="floating_clock_clock_mode">Clock mode</string>
+    <string name="floating_clock_timer_running">Timer running</string>
+    <string name="floating_clock_timer_mode">Timer mode</string>
+    <string name="floating_clock_countdown_mode">Countdown mode</string>
+    <string name="floating_clock_open_app_description">Open Math Master</string>
+    <string name="floating_clock_hide_description">Hide floating clock</string>
+    <string name="floating_clock_expand_description">Expand or collapse floating timer</string>
+    <string name="floating_clock_pause_description">Pause</string>
+    <string name="floating_clock_start_description">Start or resume</string>
+    <string name="floating_clock_stop_timer_description">Stop timer</string>
+    <string name="floating_clock_reset_timer_description">Reset timer</string>
+    <string name="floating_clock_reset_description">Reset</string>
+    <string name="floating_clock_lap_description">Record lap</string>
+    <string name="floating_clock_add_minute_description">Add one minute</string>
+    <string name="floating_clock_unlock_description">Unlock position</string>
+    <string name="floating_clock_lock_description">Lock position</string>
+</resources>

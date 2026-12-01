@@ -345,7 +345,10 @@ test('configuration screen previews the real renderer output', () => {
 test('widget resources are one canvas layout, one preview image and the info files', () => {
   assert.deepEqual(list('android-native/res/layout'), ['math_master_home_widget.xml']);
   assert.deepEqual(list('android-native/res/drawable-nodpi'), ['math_master_widget_preview.webp']);
-  assert.deepEqual(list('android-native/res/values'), ['math_master_home_widget_strings.xml']);
+  assert.deepEqual(list('android-native/res/values'), [
+    'floating_clock_strings.xml',
+    'math_master_home_widget_strings.xml',
+  ]);
   // An empty leftover folder is harmless (git does not track it); old drawable files are not.
   assert.deepEqual(exists('android-native/res/drawable') ? list('android-native/res/drawable') : [], [], 'old artwork drawables must be gone');
   assert.ok(!exists('public/math_master_widget_atlas.webp'), 'the old artwork atlas must be gone');

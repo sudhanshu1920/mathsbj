@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useState } from 'react';
+import { App } from '@capacitor/app';
+import { toast } from 'sonner';
+import { getFloatingClockController } from './controller';
+import { FLOATING_CLOCK_STRINGS } from './strings';
+import { DEFAULT_CLOCK_STATE, type ClockCommand, type ClockSettings, type ClockState } from './types';
+
+export function useFloatingClock() {
+  const controller = getFloatingClockController();
+  const [state, setState] = useState<ClockState>(() => DEFAULT_CLOCK_STATE());
+  const [permissions, setPermissions] = useState({ overlay: false, notifications: false, exactAlarm: false });
+  const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
+
+  const refresh = useCallback(async () => {
+    try {
+      const [nextState, nextPermissions, nextSettings] = await Promise.all([
+        controller.getState(),
+        controller.getPermissionStatus(),
+        controller.refreshSettings(),
+      ]);
+      setState(nextState);
+      setPermissions(nextPermissions);
+      setSettings(nextSettings);
+    } catch {
+      toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+    }
+  }, [controller]);
+
+  useEffect(() => {
+    let active = true;
+    void refresh();
+    const update = (next: ClockState) => {
+      if (!active) return;
+      setState(next);
+      if (controller.native) {
+        void controller.refreshSettings().then((nextSettings) => {
+          if (active) setSettings(nextSettings);
+        }).catch(() => toast.error(FLOATING_CLOCK_STRINGS.refreshError));
+      }
+    };
+    const listeners = Promise.all([
+      controller.addListener('stateChanged', update),
+      controller.addListener('overlayVisibilityChanged', update),
+      controller.addListener('permissionsChanged', () => { void refresh(); }),
+      App.addListener('resume', () => { void refresh(); }),
+    ]);
+    const tick = window.setInterval(() => {
+      if (!controller.native) void controller.getState().then(update);
+      else if (active) setState((current) => ({ ...current, nowMs: current.nowMs + 1000 }));
+    }, 1000);
+    return () => {
+      active = false;
+      window.clearInterval(tick);
+      void listeners.then((handles) => handles.forEach((handle) => { void handle.remove(); }));
+    };
+  }, [controller, refresh]);
+
+  const command = useCallback(async (action: ClockCommand) => {
+    try {
+      setState(await controller.command(action));
+    } catch {
+      toast.error(FLOATING_CLOCK_STRINGS.commandError);
+    }
+  }, [controller]);
+  const saveSettings = useCallback(async (next: ClockSettings) => {
+    try {
+      await controller.saveSettings(next);
+      setSettings(controller.getSettings());
+    } catch {
+      toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
+    }
+  }, [controller]);
+
+  return { state, permissions, settings, native: controller.native, refresh, command, saveSettings, controller };
+}
