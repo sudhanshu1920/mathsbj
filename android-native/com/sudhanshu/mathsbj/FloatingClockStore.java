@@ -83,6 +83,7 @@ final class FloatingClockStore {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("remainingMs", 0L);
             countdown.put("finished", false);
+            countdown.put("stopped", false);
             state.put("mode", "clock");
             state.put("timer", timer);
             state.put("countdown", countdown);

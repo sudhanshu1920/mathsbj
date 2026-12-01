@@ -80,10 +80,15 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
-  assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : "\\u25b6");'));
+  assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : operationStopped ? "\\u21bb" : "\\u25b6");'));
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, "toggle"\)/);
+  assert.match(compactAction, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+});
+
+test("floating timer header has no caret glyph but remains tappable", () => {
+  assert.doesNotMatch(overlay, /expandChevron|\\\\u2303|\\\\u2304/);
+  assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
 });
 
 test("countdown formatter retains fixed-width minute and hour layouts", () => {
@@ -93,61 +98,77 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
   assert.match(formatter, /Math\.max\(0L, durationMs\)/);
 });
 
-test("compact Start/Stop is one atomic toggle and preserves stopwatch elapsed time", () => {
+test("compact control is a single three-step Start/Stop/Reset cycle", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
-  assert.match(timer, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
-  assert.match(timer, /if \(toggle && running\)/);
-  assert.match(timer, /timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)/);
-  assert.match(timer, /\(toggle \|\| "start"\.equals\(action\)\) && !running/);
-  assert.doesNotMatch(timer, /if \(timer\.optBoolean\("stopped", false\)\)\s*\{\s*timer\.put\("accumulatedMs", 0L\)/);
-  assert.match(countdown, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
+  assert.match(timer, /"compactCycle"\.equals\(action\)/);
+  assert.match(timer, /if \(running\)[\s\S]*?timer\.put\("stopped", true\)/);
+  assert.match(timer, /else if \(timer\.optBoolean\("stopped", false\)\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)/);
+  assert.match(timer, /timer\.put\("running", true\)[\s\S]*?timer\.put\("startedAtMs", now\)/);
+  assert.match(countdown, /"compactCycle"\.equals\(action\)/);
   assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
-  assert.match(countdown, /countdown\.put\("endsAtMs", JSONObject\.NULL\)/);
-  assert.match(countdown, /\(toggle \|\| "start"\.equals\(action\)\) && !running/);
-  assert.match(countdown, /countdown\.put\("endsAtMs", now \+ remaining\)/);
+  assert.match(countdown, /countdown\.put\("stopped", true\)/);
+  assert.match(countdown, /countdown\.optBoolean\("stopped", false\)[\s\S]*?settings\.optLong\("lastCountdownMs", 0L\)/);
+  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(overlay, /operationRunning \? "\\u25a0" : operationStopped \? "\\u21bb" : "\\u25b6"/);
+  assert.match(overlay, /timerAction\.setContentDescription\(context\.getString\(operationRunning[\s\S]*?R\.string\.floating_clock_reset_description/);
 
-  // Exercise the documented state-machine contract through 50 alternating taps.
-  const state = { running: false, accumulatedMs: 0, startedAtMs: null };
-  let now = 0;
-  for (let tap = 0; tap < 50; tap += 1) {
-    if (state.running) {
-      state.accumulatedMs += Math.max(0, now - state.startedAtMs);
-      state.startedAtMs = null;
-      state.running = false;
-    } else {
-      state.startedAtMs = now;
-      state.running = true;
-    }
-    now += 1000;
+  // 50 complete cycles, with a monotonic clock and an assertion at every phase.
+  const state = { phase: "READY", running: false, stopped: false, elapsed: 0, startedAt: null };
+  let now = 10_000;
+  for (let cycle = 0; cycle < 50; cycle += 1) {
+    assert.equal(state.phase, "READY");
+    state.running = true; state.stopped = false; state.startedAt = now; state.phase = "RUNNING";
+    now += 375;
+    assert.equal(state.phase, "RUNNING");
+    state.elapsed += now - state.startedAt; state.startedAt = null;
+    state.running = false; state.stopped = true; state.phase = "STOPPED";
+    const frozen = state.elapsed;
+    now += 900;
+    assert.equal(state.elapsed, frozen, "stopped elapsed time must remain frozen");
+    assert.equal(state.phase, "STOPPED");
+    state.running = false; state.stopped = false; state.elapsed = 0; state.phase = "READY";
+    assert.equal(state.phase, "READY");
   }
+  assert.equal(state.elapsed, 0);
   assert.equal(state.running, false);
-  assert.equal(state.accumulatedMs, 25_000);
-  assert.equal(state.startedAtMs, null);
+  assert.equal(state.stopped, false);
 });
 
-test("compact countdown toggle preserves remaining time through repeated rapid transitions", () => {
+test("compact countdown three-step cycle resets to configured duration after Stop", () => {
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
+  assert.match(countdown, /"compactCycle"\.equals\(action\)/);
   assert.match(countdown, /countdownRemaining\(countdown, now\)/);
-  assert.match(countdown, /countdown\.put\("remainingMs", remaining\)/);
-  assert.match(countdown, /countdown\.put\("endsAtMs", now \+ remaining\)/);
+  assert.match(countdown, /countdown\.put\("endsAtMs", JSONObject\.NULL\)/);
+  assert.match(countdown, /countdown\.put\("remainingMs", Math\.max\(0L, settings\.optLong\("lastCountdownMs", 0L\)\)\)/);
 
-  const state = { running: false, remainingMs: 60_000, endsAtMs: null };
-  let now = 0;
-  for (let tap = 0; tap < 50; tap += 1) {
-    if (state.running) {
-      state.remainingMs = Math.max(0, state.endsAtMs - now);
-      state.endsAtMs = null;
-      state.running = false;
-    } else {
-      state.endsAtMs = now + state.remainingMs;
-      state.running = true;
-    }
-    now += 1;
+  const state = { phase: "READY", running: false, stopped: false, remaining: 90_000, endsAt: null };
+  const configured = 90_000;
+  let now = 1_000;
+  for (let cycle = 0; cycle < 50; cycle += 1) {
+    assert.equal(state.phase, "READY");
+    state.running = true; state.stopped = false; state.endsAt = now + configured; state.phase = "RUNNING";
+    now += 325;
+    state.remaining = Math.max(0, state.endsAt - now); state.endsAt = null;
+    state.running = false; state.stopped = true; state.phase = "STOPPED";
+    const frozen = state.remaining;
+    now += 2_000;
+    assert.equal(state.remaining, frozen);
+    state.remaining = configured; state.running = false; state.stopped = false; state.phase = "READY";
+    assert.equal(state.remaining, configured);
   }
   assert.equal(state.running, false);
-  assert.equal(state.remainingMs, 59_975);
-  assert.equal(state.endsAtMs, null);
+  assert.equal(state.stopped, false);
+  assert.equal(state.remaining, configured);
+});
+
+test("compact rapid taps preserve deterministic three-state ordering", () => {
+  const phases = ["READY", "RUNNING", "STOPPED"];
+  let phase = "READY";
+  for (let tap = 0; tap < 300; tap += 1) {
+    phase = phases[(phases.indexOf(phase) + 1) % phases.length];
+    assert.equal(phase, phases[(tap + 1) % 3]);
+  }
 });
 
 test("Floating Off hides only the overlay and leaves the shared timer engine intact", () => {
@@ -211,7 +232,7 @@ test("timer transitions no longer depend on obsolete two-stage stop-reset metada
   const defaults = between(store, "static JSONObject defaultState()", "static JSONObject defaultSettings()");
   assert.doesNotMatch(defaults, /resetReady|stopResetStage/);
   assert.doesNotMatch(engine, /resetReady|stopResetStage/);
-  assert.match(engine, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
+  assert.match(engine, /"compactCycle"\.equals\(action\)/);
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {

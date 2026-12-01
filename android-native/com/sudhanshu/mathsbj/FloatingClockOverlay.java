@@ -54,7 +54,6 @@ final class FloatingClockOverlay {
     private TextView modeIcon;
     private TextView timerAction;
     private TextView expandedTime;
-    private TextView expandChevron;
     private WaveformView waveformLeft;
     private WaveformView waveformRight;
     private WindowManager.LayoutParams params;
@@ -220,11 +219,17 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
-        timerAction.setText(operationRunning ? "\u25a0" : "\u25b6");
+        boolean operationStopped = timerMode
+            ? timer != null && timer.optBoolean("stopped", false)
+            : countdownMode && countdown != null
+                && (countdown.optBoolean("stopped", false) || countdown.optBoolean("finished", false));
+        timerAction.setText(operationRunning ? "\u25a0" : operationStopped ? "\u21bb" : "\u25b6");
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
+            : operationStopped ? R.string.floating_clock_reset_description
             : R.string.floating_clock_start_description));
-        timerAction.setTextColor(operationRunning ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
+        timerAction.setTextColor(operationRunning || operationStopped
+            ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -271,7 +276,6 @@ final class FloatingClockOverlay {
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
         if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
         if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
-        if (expandChevron != null) expandChevron.setText(expanded ? "\u2303" : "\u2304");
     }
 
     void reposition() {
@@ -343,13 +347,10 @@ final class FloatingClockOverlay {
         value.setFontFeatureSettings("tnum");
         runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
-        expandChevron = iconText("\u2304", context.getString(R.string.floating_clock_expand_description));
-        expandChevron.setVisibility(View.GONE);
         header.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
         header.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         header.addView(value, new LinearLayout.LayoutParams(0, dp(34), 1f));
         header.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
-        header.addView(expandChevron, new LinearLayout.LayoutParams(dp(18), dp(30)));
         root.addView(header, new LinearLayout.LayoutParams(dp(184), dp(38)));
 
         date = new TextView(context);
@@ -473,7 +474,6 @@ final class FloatingClockOverlay {
         if (headerBase != null) headerBase.width = dp(value ? 264 : 184);
         if (dateBase != null) dateBase.width = dp(value ? 264 : 184);
         applyScaledMetrics(root, appliedSizePct > 0 ? appliedSizePct / 100f : 1f);
-        expandChevron.setVisibility(value ? View.VISIBLE : View.GONE);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
@@ -723,7 +723,7 @@ final class FloatingClockOverlay {
             setMode("timer");
             mode = "timer";
         }
-        command(mode, "toggle");
+        command(mode, "compactCycle");
     }
 
     private void snapToNearestEdge() {
