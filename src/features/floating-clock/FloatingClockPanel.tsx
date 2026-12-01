@@ -18,9 +18,10 @@ import type { ClockMode, ClockSettings } from './types';
 interface FloatingClockPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  presentation?: 'overlay' | 'page';
 }
 
-const FloatingClockPanel = ({ open, onOpenChange }: FloatingClockPanelProps) => {
+const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: FloatingClockPanelProps) => {
   const desktop = useDesktopMode();
   const { state, settings, permissions, native, controller, command, saveSettings, refresh } = useFloatingClock();
   const [permissionExplainer, setPermissionExplainer] = useState(false);
@@ -319,7 +320,9 @@ const FloatingClockPanel = ({ open, onOpenChange }: FloatingClockPanelProps) => 
 
   return (
     <>
-      {desktop ? (
+      {presentation === 'page' ? (
+        <div className="space-y-4">{content}</div>
+      ) : desktop ? (
         <Dialog open={open} onOpenChange={onOpenChange}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
             <DialogHeader><DialogTitle>{strings.title}</DialogTitle><DialogDescription>{strings.previewDescription}</DialogDescription></DialogHeader>

@@ -53,7 +53,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /value\.setTextSize\(23f\)/);
   assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\.setMinHeight\(dp\(42\)\)/);
+  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
@@ -118,12 +118,37 @@ test("new and migrated timer state safely defaults to the idle stop-reset stage"
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
   assert.match(overlay, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
-  assert.match(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
+  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : 184\)/);
+  assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
+  assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
   assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(engine, /countdown\.put\("endsAtMs", now \+ remaining\)/);
   assert.match(engine, /countdown\.optLong\("endsAtMs", now\) - now/);
   assert.match(engine, /timerElapsed\(timer, now\)/);
+});
+
+
+test("Learning Mode opens Floating Clock through its full-page topic route", () => {
+  const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
+  assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
+  assert.match(learning, /<FloatingClockPanel open onOpenChange=\{\(\) => undefined\} presentation="page" \/>/);
+  assert.match(learning, /if \(topicId === 'study-mode'\)/);
+  assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
+  assert.match(panel, /presentation\?: 'overlay' \| 'page'/);
+  assert.match(panel, /presentation === 'page'[\s\S]{0,100}<div className="space-y-4">\{content\}<\/div>/);
+});
+
+test("overlay resize always derives dimensions from stable base metrics", () => {
+  assert.match(overlay, /int width;\s+int height;/);
+  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : 184\)/);
+  assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
+  assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
+  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
+  assert.match(overlay, /setCornerRadius\(dp\(12\) \* scale\)/);
+  assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
 });
