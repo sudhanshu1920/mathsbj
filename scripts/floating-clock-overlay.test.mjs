@@ -53,7 +53,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /value\.setTextSize\(23f\)/);
   assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\\.setMinHeight\\(scaledDimension\\(dp\\(42\\), scale\\)\\)/);
+  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
