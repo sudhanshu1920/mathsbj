@@ -128,8 +128,8 @@ final class FloatingClockOverlay {
     };
 
     private static final class ViewMetrics {
-        final int width;
-        final int height;
+        int width;
+        int height;
         final int paddingLeft;
         final int paddingTop;
         final int paddingRight;
@@ -464,8 +464,14 @@ final class FloatingClockOverlay {
         date.setLayoutParams(dateLayout);
         // Scaling restores captured base dimensions; refresh these two baselines
         // whenever compact/expanded width changes so the next resize preserves shape.
-        baseMetrics.put(header, new ViewMetrics(header));
-        baseMetrics.put(date, new ViewMetrics(date));
+        // Keep the original, unscaled metrics immutable except for the
+        // intentional compact/expanded width. Never recapture already-scaled
+        // dimensions or subsequent resize cycles will compound the scale.
+        ViewMetrics headerBase = baseMetrics.get(header);
+        ViewMetrics dateBase = baseMetrics.get(date);
+        if (headerBase != null) headerBase.width = dp(value ? 264 : 184);
+        if (dateBase != null) dateBase.width = dp(value ? 264 : 184);
+        applyScaledMetrics(root, appliedSizePct > 0 ? appliedSizePct / 100f : 1f);
         expandChevron.setVisibility(value ? View.VISIBLE : View.GONE);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
@@ -845,6 +851,7 @@ final class FloatingClockOverlay {
                 params.height = WindowManager.LayoutParams.WRAP_CONTENT;
             }
             root.setBackground(background(false));
+            if (panel != null) panel.setBackground(panelBackground());
             clampPosition();
             updateLayout();
             root.post(() -> {
@@ -920,7 +927,6 @@ final class FloatingClockOverlay {
                 if (layout != null) {
                     layout.width = scaledDimension(base.width, scale);
                     layout.height = scaledDimension(base.height, scale);
-                    if (hasButtonChildren(view)) layout.height = Math.max(layout.height, dp(40));
                     if (layout instanceof ViewGroup.MarginLayoutParams) {
                         ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) layout;
                         margins.setMargins(
@@ -940,6 +946,19 @@ final class FloatingClockOverlay {
             if (base.textSize >= 0f && view instanceof TextView) {
                 ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
             }
+            if (view instanceof Button) {
+                Button button = (Button) view;
+                button.setMinWidth(scaledDimension(dp(40), scale));
+                button.setMinHeight(scaledDimension(dp(42), scale));
+                android.graphics.drawable.Drawable background = button.getBackground();
+                if (background instanceof android.graphics.drawable.RippleDrawable) {
+                    android.graphics.drawable.Drawable surface =
+                        ((android.graphics.drawable.RippleDrawable) background).getDrawable(0);
+                    if (surface instanceof GradientDrawable) {
+                        ((GradientDrawable) surface).setCornerRadius(dp(12) * scale);
+                    }
+                }
+            }
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
@@ -949,16 +968,6 @@ final class FloatingClockOverlay {
 
     private int scaledDimension(int value, float scale) {
         return value > 0 ? Math.round(value * scale) : value;
-    }
-
-    private boolean hasButtonChildren(View view) {
-        if (!(view instanceof ViewGroup)) return false;
-        ViewGroup group = (ViewGroup) view;
-        if (group.getChildCount() == 0) return false;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            if (!(group.getChildAt(i) instanceof Button)) return false;
-        }
-        return true;
     }
 
     private int maxAllowedSizePct() {
@@ -1016,15 +1025,15 @@ final class FloatingClockOverlay {
         button.setTextSize(17f);
         button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         button.setAllCaps(false);
-        button.setMinWidth(dp(40));
-        button.setMinHeight(dp(42));
+        button.setMinWidth(dpSize(40));
+        button.setMinHeight(dpSize(42));
         button.setPadding(dp(2), 0, dp(2), 0);
         button.setEnabled(enabled);
         GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             active
                 ? new int[]{Color.argb(210, 17, 112, 80), Color.argb(225, 5, 70, 54)}
                 : new int[]{Color.argb(190, 18, 67, 57), Color.argb(210, 8, 43, 40)});
-        surface.setCornerRadius(dp(12));
+        surface.setCornerRadius(dpSize(12));
         surface.setStroke(dp(1), active ? Color.rgb(61, 242, 169) : Color.argb(110, 104, 189, 159));
         android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(Color.argb(90, 95, 255, 190)), surface, null);
