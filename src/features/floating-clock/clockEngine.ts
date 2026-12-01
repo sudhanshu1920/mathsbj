@@ -33,14 +33,26 @@ export function applyClockCommand(state: ClockState, command: ClockCommand, nowM
   if (command.type === 'timer') {
     const timer = next.timer;
     if (command.action === 'start' && !timer.running) {
+      if (timer.stopped) {
+        timer.accumulatedMs = 0;
+        timer.laps = [];
+      }
       timer.running = true;
+      timer.stopped = false;
       timer.startedAtMs = nowMs;
-    } else if ((command.action === 'pause' || command.action === 'stop') && timer.running) {
+    } else if (command.action === 'pause' && timer.running) {
       timer.accumulatedMs = elapsedTimerMs(timer, nowMs);
       timer.startedAtMs = null;
       timer.running = false;
+      timer.stopped = false;
+    } else if (command.action === 'stop') {
+      if (timer.running) timer.accumulatedMs = elapsedTimerMs(timer, nowMs);
+      timer.startedAtMs = null;
+      timer.running = false;
+      timer.stopped = true;
     } else if (command.action === 'reset') {
       timer.running = false;
+      timer.stopped = false;
       timer.startedAtMs = null;
       timer.accumulatedMs = 0;
       timer.laps = [];
@@ -57,10 +69,15 @@ export function applyClockCommand(state: ClockState, command: ClockCommand, nowM
     countdown.running = true;
     countdown.finished = false;
     countdown.endsAtMs = nowMs + countdown.remainingMs;
-  } else if ((command.action === 'pause' || command.action === 'stop') && countdown.running) {
+  } else if (command.action === 'pause' && countdown.running) {
     countdown.remainingMs = remainingCountdownMs(countdown, nowMs);
     countdown.running = false;
     countdown.endsAtMs = null;
+  } else if (command.action === 'stop') {
+    countdown.running = false;
+    countdown.endsAtMs = null;
+    countdown.remainingMs = 0;
+    countdown.finished = false;
   } else if (command.action === 'reset') {
     countdown.running = false;
     countdown.endsAtMs = null;
@@ -88,6 +105,7 @@ export function normalizeClockState(value: unknown, nowMs = Date.now()): ClockSt
     mode,
     timer: {
       running: timer?.running === true,
+      stopped: timer?.stopped === true,
       startedAtMs: Number.isFinite(timer?.startedAtMs) ? timer.startedAtMs ?? null : null,
       accumulatedMs: Math.max(0, Number.isFinite(timer?.accumulatedMs) ? timer.accumulatedMs ?? 0 : 0),
       laps,
