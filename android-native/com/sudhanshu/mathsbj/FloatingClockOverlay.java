@@ -83,6 +83,9 @@ final class FloatingClockOverlay {
     private float morphTo = 1f;
     private boolean reducedMotion;
     private int appliedSizePct = -1;
+    private int compactDigitSizePct = 100;
+    private int appliedCompactDigitSizePct = -1;
+    private int appliedCompactBaseSizePct = -1;
     private final Map<View, ViewMetrics> baseMetrics = new IdentityHashMap<>();
     private int snapStartX;
     private int snapStartY;
@@ -211,6 +214,7 @@ final class FloatingClockOverlay {
         JSONObject countdown = state.optJSONObject("countdown");
         long now = android.os.SystemClock.elapsedRealtime();
         String mode = state.optString("mode", "clock");
+        compactDigitSizePct = Math.max(80, Math.min(180, settings.optInt("compactDigitSizePct", 100)));
         String icon = "countdown".equals(mode) ? "\u231b" : "\u23f1";
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
@@ -474,6 +478,7 @@ final class FloatingClockOverlay {
         if (headerBase != null) headerBase.width = dp(value ? 264 : 184);
         if (dateBase != null) dateBase.width = dp(value ? 264 : 184);
         applyScaledMetrics(root, appliedSizePct > 0 ? appliedSizePct / 100f : 1f);
+        applyCompactDigitScale(appliedSizePct > 0 ? appliedSizePct : 100);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
@@ -681,6 +686,7 @@ final class FloatingClockOverlay {
         pinchSizePct = nextSizePct;
         appliedSizePct = nextSizePct;
         applyScaledMetrics(root, nextSizePct / 100f);
+        applyCompactDigitScale(nextSizePct);
         root.setBackground(background(false));
         clampPosition();
         updateLayout();
@@ -872,6 +878,7 @@ final class FloatingClockOverlay {
                 savePosition();
             });
         }
+        applyCompactDigitScale(sizePct);
         String theme = settings.optString("theme", "auto");
         int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (!theme.equals(appliedTheme) || nightMode != appliedNightMode) {
@@ -927,6 +934,19 @@ final class FloatingClockOverlay {
             for (int i = 0; i < group.getChildCount(); i++) forgetMetrics(group.getChildAt(i));
         }
         if (view != root) baseMetrics.remove(view);
+    }
+
+    private void applyCompactDigitScale(int widgetSizePct) {
+        if (value == null) return;
+        int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
+        int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
+        if (effectiveDigitPct == appliedCompactDigitSizePct && safeWidgetSize == appliedCompactBaseSizePct) return;
+        ViewMetrics base = baseMetrics.get(value);
+        if (base == null || base.textSize < 0f) return;
+        float scale = safeWidgetSize / 100f * effectiveDigitPct / 100f;
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+        appliedCompactDigitSizePct = effectiveDigitPct;
+        appliedCompactBaseSizePct = safeWidgetSize;
     }
 
     private void applyScaledMetrics(View view, float scale) {
@@ -1005,14 +1025,15 @@ final class FloatingClockOverlay {
     private int maxAllowedSizePct() {
         float density = context.getResources().getDisplayMetrics().density;
         float availableWidthDp = screenBounds()[0] / Math.max(0.1f, density) - 24f;
-        return Math.max(80, Math.min(140, (int) Math.floor(availableWidthDp / 280f * 100f)));
+        float baseWidthDp = expanded ? 264f : 184f;
+        return Math.max(80, Math.min(200, (int) Math.floor(availableWidthDp / baseWidthDp * 100f)));
     }
 
     private int dpSize(float value) {
         int requested = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
         int sizePct = Math.min(maxAllowedSizePct(), requested);
         return Math.round(value * context.getResources().getDisplayMetrics().density
-            * Math.max(0.8f, Math.min(1.4f, sizePct / 100f)));
+            * Math.max(0.8f, Math.min(2.0f, sizePct / 100f)));
     }
 
     private int blend(int base, int overlay, float amount) {
