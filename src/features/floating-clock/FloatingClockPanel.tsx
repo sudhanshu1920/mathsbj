@@ -260,7 +260,7 @@ const FloatingClockPanel = ({ open, onOpenChange }: FloatingClockPanelProps) => 
           <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
             <input className="w-full accent-primary" type="range" min="80" max="140" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
           </label>
-          <div className="col-span-2 flex items-center gap-2">
+          <div className="col-span-2 flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">{strings.sizePresets}</span>
             {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 120 }, { label: 'XL', value: 140 }] as const).map((preset) => (
               <Button key={preset.value} size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'}
