@@ -21,6 +21,15 @@ describe('Floating Clock engine', () => {
     expect(elapsedTimerMs(state.timer, 9000)).toBe(5500);
   });
 
+  it('resets a stopwatch to zero and leaves it stopped', () => {
+    let state = DEFAULT_CLOCK_STATE(1000);
+    state = applyClockCommand(state, { type: 'timer', action: 'start' }, 1000);
+    state = applyClockCommand(state, { type: 'timer', action: 'reset' }, 6500);
+    expect(state.timer.running).toBe(false);
+    expect(state.timer.accumulatedMs).toBe(0);
+    expect(elapsedTimerMs(state.timer, 9000)).toBe(0);
+  });
+
   it('stops a countdown while preserving its remaining duration', () => {
     let state = DEFAULT_CLOCK_STATE(1000);
     state.countdown.remainingMs = 10_000;
