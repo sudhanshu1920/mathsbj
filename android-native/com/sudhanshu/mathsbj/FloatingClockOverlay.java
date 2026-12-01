@@ -220,11 +220,17 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
-        timerAction.setText(operationRunning ? "\u25a0" : "\u25b6");
+        boolean operationStopped = timerMode
+            ? timer != null && timer.optBoolean("stopped", false)
+            : countdownMode && countdown != null
+                && (countdown.optBoolean("stopped", false) || countdown.optBoolean("finished", false));
+        timerAction.setText(operationRunning ? "\u25a0" : operationStopped ? "\u21bb" : "\u25b6");
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
+            : operationStopped ? R.string.floating_clock_reset_description
             : R.string.floating_clock_start_description));
-        timerAction.setTextColor(operationRunning ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
+        timerAction.setTextColor(operationRunning || operationStopped
+            ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -723,7 +729,7 @@ final class FloatingClockOverlay {
             setMode("timer");
             mode = "timer";
         }
-        command(mode, "toggle");
+        command(mode, "compactCycle");
     }
 
     private void snapToNearestEdge() {
