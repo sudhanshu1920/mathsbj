@@ -260,6 +260,18 @@ const FloatingClockPanel = ({ open, onOpenChange }: FloatingClockPanelProps) => 
           <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
             <input className="w-full accent-primary" type="range" min="80" max="140" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
           </label>
+          <div className="col-span-2 flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{strings.sizePresets}</span>
+            {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 120 }, { label: 'XL', value: 140 }] as const).map((preset) => (
+              <Button key={preset.value} size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'}
+                onClick={() => changeSetting('sizePct', preset.value)} aria-label={`${strings.size} ${preset.label}`}>
+                {preset.label}
+              </Button>
+            ))}
+            <Button size="sm" variant="ghost" onClick={() => void saveSettings({ ...settings, sizePct: 100, opacityPct: 100, theme: 'auto' })}>
+              {strings.resetAppearance}
+            </Button>
+          </div>
           <label className="space-y-1 text-xs">{strings.opacity} · {settings.opacityPct}%
             <input className="w-full accent-primary" type="range" min="30" max="100" value={settings.opacityPct} onChange={(event) => changeSetting('opacityPct', Number(event.target.value))} />
           </label>
