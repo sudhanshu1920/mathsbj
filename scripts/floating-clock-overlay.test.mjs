@@ -162,7 +162,8 @@ test("Floating Off hides only the overlay and leaves the shared timer engine int
 test("Snap to Edge is position-only and never issues a timer command", () => {
   const snap = between(overlay, "private void snapToNearestEdge()", "private void clampPosition()");
   assert.match(snap, /snapFrame/);
-  assert.match(snap, /savePosition\(\)/);
+  const snapAnimation = between(overlay, "private final Runnable snapFrame", "private static final class ViewMetrics");
+  assert.match(snapAnimation, /savePosition\(\)/);
   assert.doesNotMatch(snap, /engine\.command|command\(/);
 });
 
