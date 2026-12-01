@@ -213,8 +213,12 @@ final class FloatingClockEngine {
                 settings.put("lastCountdownMs", duration);
                 FloatingClockStore.saveSettings(context, settings);
             }
-            countdown.put("stopResetStage", "idle");
             long remaining = countdown.optLong("remainingMs", 0L);
+            if (remaining <= 0L) {
+                remaining = Math.max(0L, settings.optLong("lastCountdownMs", 0L));
+                countdown.put("remainingMs", remaining);
+            }
+            countdown.put("stopResetStage", "idle");
             if (remaining > 0L) {
                 countdown.put("endsAtMs", now + remaining);
                 countdown.put("running", true);
