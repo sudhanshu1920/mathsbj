@@ -107,6 +107,8 @@ final class FloatingClockOverlay {
                 root.setScaleY(1f);
                 if (!expanded) {
                     panel.setVisibility(View.GONE);
+                    panel.setAlpha(1f);
+                    panel.setTranslationY(0f);
                     updateLayout();
                 }
             }
@@ -459,8 +461,17 @@ final class FloatingClockOverlay {
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
+        panel.animate().cancel();
         if (value) {
             panel.setVisibility(View.VISIBLE);
+            panel.setAlpha(0f);
+            panel.setTranslationY(dp(8));
+            if (reducedMotion) {
+                panel.setAlpha(1f);
+                panel.setTranslationY(0f);
+            } else {
+                panel.animate().alpha(1f).translationY(0f).setDuration(220L).start();
+            }
             currentScale = Math.min(currentScale, 1f);
             if (Math.abs(currentScale - 1f) < 0.001f) currentScale = 0.96f;
             root.setScaleX(currentScale);
@@ -478,9 +489,12 @@ final class FloatingClockOverlay {
         } else {
             if (reducedMotion) {
                 panel.setVisibility(View.GONE);
+                panel.setAlpha(1f);
+                panel.setTranslationY(0f);
                 root.setScaleX(1f);
                 root.setScaleY(1f);
             } else {
+                panel.animate().alpha(0f).translationY(-dp(6)).setDuration(180L).start();
                 morphFrom = currentScale;
                 morphTo = 0.96f;
                 morphStartAt = SystemClock.uptimeMillis();
