@@ -124,7 +124,7 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   assert.match(countdown, /countdown\.put\("stopped", true\)/);
   assert.match(countdown, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
-  assert.doesNotMatch(countdownCompact, /remainingMs", 0L/, "compact Stop must not clear the preserved remaining duration");
+  assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
   assert.match(overlay, /floating_clock_stop_timer_description[\s\S]*floating_clock_start_description/);
