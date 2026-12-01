@@ -140,7 +140,7 @@ public final class FloatingClockService extends Service {
             if (overlay != null) overlay.reposition();
         }
 
-        if (engine.shouldRunService()) {
+        if (engine.shouldRunService() || alerting) {
             startForegroundSafely();
             handler.removeCallbacks(tick);
             handler.post(tick);
@@ -330,6 +330,9 @@ public final class FloatingClockService extends Service {
         JSONObject countdown = before.optJSONObject("countdown");
         if (countdown == null || !countdown.optBoolean("running", false)
             || countdown.optLong("endsAtMs", Long.MAX_VALUE) > SystemClock.elapsedRealtime()) return;
+        // The alarm may have recreated this service in the background. Promote only
+        // after confirming this countdown is genuinely due, before changing its state.
+        startForegroundSafely();
         JSONObject state = engine.finishCountdown();
         if (state.optJSONObject("countdown") == null
             || !state.optJSONObject("countdown").optBoolean("finished", false)) return;
