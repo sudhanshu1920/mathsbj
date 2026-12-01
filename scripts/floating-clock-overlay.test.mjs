@@ -29,13 +29,12 @@ test("floating overlay routes completed header taps through actual clickable con
 });
 
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
-  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, "stopOrReset"\)/);
-  assert.match(hitTest, /timerAction\.getVisibility\(\) == View\.VISIBLE/);
-  assert.match(hitTest, /event\.getX\(\) >= timerAction\.getLeft\(\)/);
-  assert.match(hitTest, /event\.getX\(\) <= timerAction\.getRight\(\)/);
-  assert.match(hitTest, /event\.getY\(\) >= timerAction\.getTop\(\)/);
-  assert.match(hitTest, /event\.getY\(\) <= timerAction\.getBottom\(\)/);
+  const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
+  assert.match(hitTest, /timerAction\\.getVisibility\\(\\) == View\\.VISIBLE/);
+  assert.match(hitTest, /event\\.getX\\(\\) >= timerAction\\.getLeft\\(\\)/);
+  assert.match(hitTest, /event\\.getX\\(\\) <= timerAction\\.getRight\\(\\)/);
+  assert.match(hitTest, /event\\.getY\\(\\) >= timerAction\\.getTop\\(\\)/);
+  assert.match(hitTest, /event\\.getY\\(\\) <= timerAction\\.getBottom\\(\\)/);
 });
 
 test("overlay remains touchable while preserving non-focusable and non-modal window behavior", () => {
@@ -69,7 +68,8 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
-  assert.match(overlay, /private void performTimerAction\(\)[\\s\\S]*?command\(mode, "stopOrReset"\)/);
+  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
+  assert.match(compactAction, /command\\(mode, "stopOrReset"\\)/);
 });
 
 test("compact stop action atomically stops first and resets on the next stop", () => {
