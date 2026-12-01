@@ -336,7 +336,7 @@ final class FloatingClockOverlay {
         expandChevron = iconText("\u2304", context.getString(R.string.floating_clock_expand_description));
         expandChevron.setVisibility(View.GONE);
         header.addView(modeIcon, new LinearLayout.LayoutParams(dp(24), dp(44)));
-        header.addView(timerAction, new LinearLayout.LayoutParams(dp(34), dp(40)));
+        header.addView(timerAction, new LinearLayout.LayoutParams(dp(48), dp(48)));
         header.addView(value, new LinearLayout.LayoutParams(0, dp(44), 1f));
         header.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(40)));
         header.addView(expandChevron, new LinearLayout.LayoutParams(dp(18), dp(40)));
