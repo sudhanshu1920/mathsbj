@@ -442,7 +442,7 @@ final class FloatingClockOverlay {
         waveformRow.addView(waveformLeft, new LinearLayout.LayoutParams(0, dp(32), 1f));
         waveformRow.addView(expandedTime, new LinearLayout.LayoutParams(-2, dp(38)));
         waveformRow.addView(waveformRight, new LinearLayout.LayoutParams(0, dp(32), 1f));
-        LinearLayout.LayoutParams waveformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        LinearLayout.LayoutParams waveformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
         waveformParams.topMargin = dp(7);
         panel.addView(waveformRow, waveformParams);
         waveformLeft.setRunning(active);
