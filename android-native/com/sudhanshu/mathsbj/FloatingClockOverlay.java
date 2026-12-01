@@ -418,7 +418,7 @@ final class FloatingClockOverlay {
         expandedTime.setPadding(dp(12), dp(5), dp(12), dp(5));
         GradientDrawable timeCapsule = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{Color.argb(220, 5, 48, 39), Color.argb(238, 4, 29, 27)});
+            new int[]{Color.argb(210, 5, 48, 39), Color.argb(224, 4, 29, 27)});
         timeCapsule.setCornerRadius(dp(20));
         timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
         expandedTime.setBackground(timeCapsule);
@@ -828,10 +828,13 @@ final class FloatingClockOverlay {
         int[] colors = alert
             ? new int[]{Color.rgb(103, 30, 34), Color.rgb(55, 22, 30)}
             : light
-                ? new int[]{Color.rgb(28, 91, 77), Color.rgb(35, 83, 91)}
+                ? new int[]{Color.argb(224, 28, 91, 77), Color.argb(224, 35, 83, 91)}
                 : "accent".equals(theme)
-                    ? new int[]{blend(Color.BLACK, accent, 0.72f), blend(Color.BLACK, accent, 0.48f)}
-                    : new int[]{Color.rgb(17, 49, 51), Color.rgb(11, 32, 36), Color.rgb(10, 44, 40)};
+                    ? new int[]{Color.argb(228, Color.red(blend(Color.BLACK, accent, 0.72f)),
+                        Color.green(blend(Color.BLACK, accent, 0.72f)), Color.blue(blend(Color.BLACK, accent, 0.72f))),
+                        Color.argb(228, Color.red(blend(Color.BLACK, accent, 0.48f)),
+                        Color.green(blend(Color.BLACK, accent, 0.48f)), Color.blue(blend(Color.BLACK, accent, 0.48f)))}
+                    : new int[]{Color.argb(224, 17, 49, 51), Color.argb(224, 11, 32, 36), Color.argb(224, 10, 44, 40)};
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
         drawable.setCornerRadius(dpSize(expanded ? 25 : 32));
         drawable.setStroke(dpSize(1), alert ? Color.rgb(255, 170, 80) : Color.argb(210,
@@ -841,7 +844,7 @@ final class FloatingClockOverlay {
 
     private GradientDrawable panelBackground() {
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{Color.argb(242, 8, 65, 53), Color.argb(246, 5, 37, 34), Color.argb(242, 7, 48, 40)});
+            new int[]{Color.argb(220, 8, 65, 53), Color.argb(228, 5, 37, 34), Color.argb(220, 7, 48, 40)});
         glass.setCornerRadius(dp(23));
         glass.setStroke(dp(1), Color.argb(195, 55, 219, 163));
         return glass;
