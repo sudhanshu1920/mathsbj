@@ -205,12 +205,11 @@ test("position lock blocks drag and snap while preserving independent pinch resi
   assert.match(overlay, /private void toggleLock\(JSONObject settings\)/);
 });
 
-test("new and migrated timer state safely defaults to the idle stop-reset stage", () => {
+test("timer transitions no longer depend on obsolete two-stage stop-reset metadata", () => {
   const defaults = between(store, "static JSONObject defaultState()", "static JSONObject defaultSettings()");
-  assert.match(defaults, /timer\.put\("resetReady", false\)/);
-  assert.match(defaults, /countdown\.put\("stopResetStage", "idle"\)/);
-  assert.match(engine, /timer\.optBoolean\("resetReady", false\)/);
-  assert.match(engine, /countdown\.optString\("stopResetStage", "idle"\)/);
+  assert.doesNotMatch(defaults, /resetReady|stopResetStage/);
+  assert.doesNotMatch(engine, /resetReady|stopResetStage/);
+  assert.match(engine, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
