@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
@@ -43,6 +44,7 @@ final class FloatingClockOverlay {
     private final FloatingClockEngine engine;
     private final WindowManager windowManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final int touchSlop;
     private LinearLayout root;
     private LinearLayout panel;
     private LinearLayout header;
@@ -165,6 +167,7 @@ final class FloatingClockOverlay {
         service = owner;
         context = owner.getApplicationContext();
         engine = clockEngine;
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         if (windowManager == null) throw new IllegalStateException("WindowManager is unavailable.");
     }
@@ -600,7 +603,7 @@ final class FloatingClockOverlay {
                 float dx = event.getRawX() - downX;
                 float dy = event.getRawY() - downY;
                 // Track movement even while position is locked so a swipe is never dispatched as a tap.
-                if (!dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
+                if (!dragging && Math.hypot(dx, dy) > touchSlop) dragging = true;
                 if (dragEnabled && dragging) {
                     params.x = downLeft + Math.round(dx);
                     params.y = downTop + Math.round(dy);
@@ -619,7 +622,9 @@ final class FloatingClockOverlay {
                     dragging = false;
                     return true;
                 }
-                if (dragging && dragEnabled && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
+                boolean cancelled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                if (dragging && dragEnabled && !cancelled
+                    && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
                 else if (!dragging || dragEnabled) savePosition();
                 if (!dragging && event.getActionMasked() == MotionEvent.ACTION_UP) {
                     // The drag listener owns the gesture stream, so explicitly dispatch
