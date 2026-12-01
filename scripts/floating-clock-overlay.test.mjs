@@ -88,7 +88,7 @@ test("compact timer changes only digit typography while keeping original window 
 
 test("floating timer header has no caret glyph but remains tappable", () => {
   assert.doesNotMatch(overlay, /expandChevron|\\\\u2303|\\\\u2304/);
-  assert.match(overlay, /header\\.setOnClickListener\\(view -> setExpanded\\(!expanded\\)\\)/);
+  assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
 });
 
 test("countdown formatter retains fixed-width minute and hour layouts", () => {
