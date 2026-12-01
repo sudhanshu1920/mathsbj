@@ -52,8 +52,8 @@ export interface FloatingClockPermissions {
 
 export type ClockCommand =
   | { type: 'setMode'; mode: ClockMode }
-  | { type: 'timer'; action: 'start' | 'pause' | 'reset' | 'lap' }
-  | { type: 'countdown'; action: 'start' | 'pause' | 'reset' | 'add'; durationMs?: number; addMs?: number };
+  | { type: 'timer'; action: 'start' | 'pause' | 'stop' | 'reset' | 'lap' }
+  | { type: 'countdown'; action: 'start' | 'pause' | 'stop' | 'reset' | 'add'; durationMs?: number; addMs?: number };
 
 export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   sizePct: 100,
