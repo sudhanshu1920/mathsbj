@@ -69,7 +69,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\\(mode, "stopOrReset"\\)/);
+  assert.match(compactAction, /command\(mode, expanded \? "reset" : "stopOrReset"\)/);
 });
 
 test("compact stop action atomically stops first and resets on the next stop", () => {
