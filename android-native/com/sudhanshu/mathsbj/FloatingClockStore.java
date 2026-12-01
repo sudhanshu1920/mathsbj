@@ -75,6 +75,7 @@ final class FloatingClockStore {
         JSONObject countdown = new JSONObject();
         try {
             timer.put("running", false);
+            timer.put("stopped", false);
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("accumulatedMs", 0L);
             timer.put("laps", new JSONArray());
