@@ -8,11 +8,15 @@ const FloatingClockTopicIndicator = () => {
   useEffect(() => {
     let active = true;
     const controller = getFloatingClockController();
+    let receivedEvent = false;
     const update = (state: ClockState) => {
+      receivedEvent = true;
       if (active) setVisible(state.overlayVisible);
     };
 
-    void controller.getState().then(update).catch(() => undefined);
+    void controller.getState().then((state) => {
+      if (active && !receivedEvent) setVisible(state.overlayVisible);
+    }).catch(() => undefined);
     let handles: Array<{ remove: () => void }> = [];
     void Promise.all([
       controller.addListener('stateChanged', update),
