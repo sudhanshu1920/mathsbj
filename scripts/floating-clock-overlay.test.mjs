@@ -68,8 +68,18 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
+  assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
+  assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, expanded \? "reset" : "stopOrReset"\)/);
+});
+
+test("countdown formatter retains fixed-width minute and hour layouts", () => {
+  const formatter = between(overlay, "private String formatDuration(", "private String timePattern(");
+  assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d:%02d"/);
+  assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d"/);
+  assert.match(formatter, /Math\.max\(0L, durationMs\)/);
 });
 
 test("compact stop action atomically stops first and resets on the next stop", () => {
