@@ -53,7 +53,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /value\.setTextSize\(23f\)/);
   assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\.setMinHeight\(dp\(42\)\)/);
+  assert.match(overlay, /button\\.setMinHeight\\(scaledDimension\\(dp\\(42\\), scale\\)\\)/);
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
@@ -118,8 +118,10 @@ test("new and migrated timer state safely defaults to the idle stop-reset stage"
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
   assert.match(overlay, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
-  assert.match(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
+  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : 184\)/);
+  assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
+  assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
   assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
