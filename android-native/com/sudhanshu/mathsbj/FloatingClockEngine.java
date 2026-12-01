@@ -141,16 +141,11 @@ final class FloatingClockEngine {
 
         if ("compactCycle".equals(action)) {
             if (running) {
+                // Compact Stop freezes elapsed time; the next tap resumes from it.
                 timer.put("accumulatedMs", timerElapsed(timer, now));
                 timer.put("startedAtMs", JSONObject.NULL);
                 timer.put("running", false);
                 timer.put("stopped", true);
-            } else if (timer.optBoolean("stopped", false)) {
-                timer.put("running", false);
-                timer.put("stopped", false);
-                timer.put("startedAtMs", JSONObject.NULL);
-                timer.put("accumulatedMs", 0L);
-                timer.put("laps", new JSONArray());
             } else {
                 timer.put("running", true);
                 timer.put("stopped", false);
@@ -213,19 +208,16 @@ final class FloatingClockEngine {
 
         if ("compactCycle".equals(action)) {
             if (running) {
+                // Freeze the exact remaining duration so Stop never resets the countdown.
                 countdown.put("remainingMs", countdownRemaining(countdown, now));
                 countdown.put("endsAtMs", JSONObject.NULL);
                 countdown.put("running", false);
                 countdown.put("stopped", true);
-            } else if (countdown.optBoolean("stopped", false) || countdown.optBoolean("finished", false)) {
-                countdown.put("running", false);
-                countdown.put("endsAtMs", JSONObject.NULL);
-                countdown.put("finished", false);
-                countdown.put("stopped", false);
-                countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
             } else {
-                long initial = Math.max(0L, settings.optLong("lastCountdownMs", 0L));
-                long remaining = initial > 0L ? initial : Math.max(0L, countdown.optLong("remainingMs", 0L));
+                long remaining = Math.max(0L, countdown.optLong("remainingMs", 0L));
+                if (remaining <= 0L) {
+                    remaining = Math.max(0L, settings.optLong("lastCountdownMs", 0L));
+                }
                 if (remaining > 0L) {
                     countdown.put("remainingMs", remaining);
                     countdown.put("endsAtMs", now + remaining);
