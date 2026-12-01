@@ -476,7 +476,14 @@ final class FloatingClockOverlay {
             }
         }
         refresh();
+        clampPosition();
         updateLayout();
+        root.post(() -> {
+            if (!attached) return;
+            clampPosition();
+            updateLayout();
+            savePosition();
+        });
     }
 
     private void command(String mode, String action) {
@@ -596,7 +603,7 @@ final class FloatingClockOverlay {
         float deltaY = event.getY(1) - event.getY(0);
         pinchStartDistance = Math.max(dp(24), (float) Math.hypot(deltaX, deltaY));
         pinchStartSizePct = Math.max(80,
-            Math.min(140, engine.getSettings().optInt("sizePct", 100)));
+            Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
         pinchSizePct = pinchStartSizePct;
         pinchStartX = params.x;
         pinchStartY = params.y;
@@ -609,7 +616,7 @@ final class FloatingClockOverlay {
         float deltaX = event.getX(1) - event.getX(0);
         float deltaY = event.getY(1) - event.getY(0);
         float distance = (float) Math.hypot(deltaX, deltaY);
-        int nextSizePct = Math.max(80, Math.min(140,
+        int nextSizePct = Math.max(80, Math.min(maxAllowedSizePct(),
             Math.round(pinchStartSizePct * distance / pinchStartDistance)));
         if (nextSizePct == pinchSizePct) return;
 
@@ -783,7 +790,8 @@ final class FloatingClockOverlay {
     }
 
     private void applyScaleAndPalette(JSONObject settings) {
-        int sizePct = pinching ? pinchSizePct : settings.optInt("sizePct", 100);
+        int sizePct = Math.min(maxAllowedSizePct(),
+            pinching ? pinchSizePct : settings.optInt("sizePct", 100));
         if (sizePct != appliedSizePct) {
             applyScaledMetrics(root, sizePct / 100f);
             root.setScaleX(1f);
@@ -907,8 +915,15 @@ final class FloatingClockOverlay {
         return true;
     }
 
+    private int maxAllowedSizePct() {
+        float density = context.getResources().getDisplayMetrics().density;
+        float availableWidthDp = screenBounds()[0] / Math.max(0.1f, density) - 24f;
+        return Math.max(80, Math.min(140, (int) Math.floor(availableWidthDp / 280f * 100f)));
+    }
+
     private int dpSize(float value) {
-        int sizePct = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
+        int requested = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
+        int sizePct = Math.min(maxAllowedSizePct(), requested);
         return Math.round(value * context.getResources().getDisplayMetrics().density
             * Math.max(0.8f, Math.min(1.4f, sizePct / 100f)));
     }
