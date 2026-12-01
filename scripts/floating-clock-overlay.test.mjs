@@ -30,11 +30,11 @@ test("floating overlay routes completed header taps through actual clickable con
 
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
-  assert.match(hitTest, /timerAction\\.getVisibility\\(\\) == View\\.VISIBLE/);
-  assert.match(hitTest, /event\\.getX\\(\\) >= timerAction\\.getLeft\\(\\)/);
-  assert.match(hitTest, /event\\.getX\\(\\) <= timerAction\\.getRight\\(\\)/);
-  assert.match(hitTest, /event\\.getY\\(\\) >= timerAction\\.getTop\\(\\)/);
-  assert.match(hitTest, /event\\.getY\\(\\) <= timerAction\\.getBottom\\(\\)/);
+  assert.match(hitTest, /timerAction\.getVisibility\(\) == View\.VISIBLE/);
+  assert.match(hitTest, /event\.getX\(\) >= timerAction\.getLeft\(\)/);
+  assert.match(hitTest, /event\.getX\(\) <= timerAction\.getRight\(\)/);
+  assert.match(hitTest, /event\.getY\(\) >= timerAction\.getTop\(\)/);
+  assert.match(hitTest, /event\.getY\(\) <= timerAction\.getBottom\(\)/);
 });
 
 test("overlay remains touchable while preserving non-focusable and non-modal window behavior", () => {
