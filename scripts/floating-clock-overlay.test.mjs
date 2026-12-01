@@ -57,6 +57,8 @@ test("floating timer uses substantially larger digits and accessible minimum but
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
   assert.match(overlay, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
+  assert.match(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
+  assert.match(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
   assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
