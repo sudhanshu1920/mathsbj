@@ -55,6 +55,9 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+  const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
+  assert.equal((compactHeader.match(/header\\.addView\\(timerAction,/g) ?? []).length, 1);
+  assert.match(compactHeader, /timerAction\\.setOnClickListener\\(view -> performTimerAction\\(\\)\\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
@@ -70,6 +73,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
+  assert.match(overlay, /panel\\.setMinimumWidth\\(scaledDimension\\(dp\\(248\\), scale\\)\\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
   assert.match(overlay, /timerAction\\.setVisibility\\(!expanded \\? View\\.VISIBLE : View\\.GONE\\)/);
