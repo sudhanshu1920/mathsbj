@@ -464,6 +464,10 @@ final class FloatingClockOverlay {
         ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
         dateLayout.width = dp(value ? 280 : 218);
         date.setLayoutParams(dateLayout);
+        // Scaling restores captured base dimensions; refresh these two baselines
+        // whenever compact/expanded width changes so the next resize preserves shape.
+        baseMetrics.put(header, new ViewMetrics(header));
+        baseMetrics.put(date, new ViewMetrics(date));
         expandChevron.setVisibility(value ? View.VISIBLE : View.GONE);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
