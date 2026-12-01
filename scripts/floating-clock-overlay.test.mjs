@@ -5,6 +5,7 @@ import test from "node:test";
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
+const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -121,6 +122,48 @@ test("compact Start/Stop is one atomic toggle and preserves stopwatch elapsed ti
   assert.equal(state.running, false);
   assert.equal(state.accumulatedMs, 25_000);
   assert.equal(state.startedAtMs, null);
+});
+
+test("compact countdown toggle preserves remaining time through repeated rapid transitions", () => {
+  const countdown = between(engine, "private void countdownCommand(", "private void tick(");
+  assert.match(countdown, /countdownRemaining\(countdown, now\)/);
+  assert.match(countdown, /countdown\.put\("remainingMs", remaining\)/);
+  assert.match(countdown, /countdown\.put\("endsAtMs", now \+ remaining\)/);
+
+  const state = { running: false, remainingMs: 60_000, endsAtMs: null };
+  let now = 0;
+  for (let tap = 0; tap < 50; tap += 1) {
+    if (state.running) {
+      state.remainingMs = Math.max(0, state.endsAtMs - now);
+      state.endsAtMs = null;
+      state.running = false;
+    } else {
+      state.endsAtMs = now + state.remainingMs;
+      state.running = true;
+    }
+    now += 1;
+  }
+  assert.equal(state.running, false);
+  assert.equal(state.remainingMs, 59_975);
+  assert.equal(state.endsAtMs, null);
+});
+
+test("Floating Off hides only the overlay and leaves the shared timer engine intact", () => {
+  const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
+  assert.match(hide, /overlay\.dismiss\(\)/);
+  assert.match(hide, /engine\.setVisible\(false\)/);
+  assert.doesNotMatch(hide, /stopAll\(|\.reset\(/);
+  const home = between(service, "private void openMathMaster()", "private long timerElapsed(");
+  assert.match(home, /FLAG_ACTIVITY_CLEAR_TOP/);
+  assert.match(home, /FLAG_ACTIVITY_SINGLE_TOP/);
+  assert.doesNotMatch(home, /stopAll\(|\.reset\(/);
+});
+
+test("Snap to Edge is position-only and never issues a timer command", () => {
+  const snap = between(overlay, "private void snapToNearestEdge()", "private void clampPosition()");
+  assert.match(snap, /snapFrame/);
+  assert.match(snap, /savePosition\(\)/);
+  assert.doesNotMatch(snap, /engine\.command|command\(/);
 });
 
 test("expanded overlay exposes exactly the eight required controls", () => {
