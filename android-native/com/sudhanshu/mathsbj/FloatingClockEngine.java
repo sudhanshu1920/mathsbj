@@ -105,7 +105,6 @@ final class FloatingClockEngine {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("remainingMs", 0L);
             countdown.put("finished", true);
-            countdown.put("stopResetStage", "stopped");
             save();
             return getState();
         } catch (JSONException error) {
