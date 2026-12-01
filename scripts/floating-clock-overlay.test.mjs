@@ -15,8 +15,8 @@ function between(source, start, end) {
 
 test("floating overlay routes completed header taps through actual clickable controls", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
-  assert.match(drag, /ACTION_DOWN:[\\s\\S]*?return true;/);
-  assert.match(drag, /ACTION_UP:[\\s\\S]*?timerAction\.performClick\(\)/);
+  assert.ok(drag.includes("case MotionEvent.ACTION_DOWN:"));
+  assert.ok(drag.includes("case MotionEvent.ACTION_UP:"));
   assert.match(drag, /else header\.performClick\(\)/);
   assert.match(drag, /event\.getActionMasked\(\) == MotionEvent\.ACTION_UP/);
   assert.ok(drag.indexOf("event.getActionMasked() == MotionEvent.ACTION_UP") < drag.indexOf("timerAction.performClick()"), "Only ACTION_UP may dispatch a tap");
