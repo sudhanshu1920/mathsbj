@@ -211,11 +211,15 @@ final class FloatingClockOverlay {
         String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
-        timerAction.setVisibility((timerMode || "countdown".equals(mode)) ? View.VISIBLE : View.GONE);
-        timerAction.setText(expanded ? "\u21ba" : "\u25a0");
-        timerAction.setContentDescription(context.getString(expanded
-            ? R.string.floating_clock_reset_timer_description
-            : R.string.floating_clock_stop_timer_description));
+        boolean countdownMode = "countdown".equals(mode);
+        boolean timerRunning = timer != null && timer.optBoolean("running", false);
+        boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
+        boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
+        timerAction.setVisibility(!expanded && (timerMode || countdownMode) ? View.VISIBLE : View.GONE);
+        timerAction.setText(operationRunning ? "\\u25a0" : "\\u25b6");
+        timerAction.setContentDescription(context.getString(operationRunning
+            ? R.string.floating_clock_stop_timer_description
+            : R.string.floating_clock_start_description));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -377,13 +381,13 @@ final class FloatingClockOverlay {
         panelLocked = settings.optBoolean("lockPosition", false);
 
         LinearLayout modeRow = row();
-        addIconButton(modeRow, "\u23f1", context.getString(R.string.floating_clock_timer_mode),
+        addIconButton(modeRow, "\\u23f1\\uFE0E", context.getString(R.string.floating_clock_timer_mode),
             () -> setMode("timer"), "timer".equals(mode));
-        addIconButton(modeRow, "\u231b", context.getString(R.string.floating_clock_countdown_mode),
+        addIconButton(modeRow, "\\u231b\\uFE0E", context.getString(R.string.floating_clock_countdown_mode),
             () -> setMode("countdown"), "countdown".equals(mode));
-        addIconButton(modeRow, "\u2302", context.getString(R.string.floating_clock_open_app_description),
+        addIconButton(modeRow, "\\u2302", context.getString(R.string.floating_clock_open_app_description),
             () -> service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP)), false);
-        addIconButton(modeRow, "\u2715", context.getString(R.string.floating_clock_hide_description),
+        addIconButton(modeRow, "\\u2715", context.getString(R.string.floating_clock_hide_description),
             () -> service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_HIDE)), false);
         panel.addView(modeRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
@@ -391,31 +395,22 @@ final class FloatingClockOverlay {
         String toggleDescription = active
             ? context.getString(R.string.floating_clock_pause_description)
             : context.getString(R.string.floating_clock_start_description);
-        addIconButton(actionRow, active ? "\u275a\u275a" : "\u25b6", toggleDescription, () -> {
-            if ("clock".equals(mode)) {
-                setMode("timer");
-                command("timer", "start");
-            } else {
-                command(mode, active ? "pause" : "start");
-            }
+        addIconButton(actionRow, active ? "\\u275a\\u275a" : "\\u25b6", toggleDescription, () -> {
+            String target = "clock".equals(mode) ? "timer" : mode;
+            if ("clock".equals(mode)) setMode(target);
+            command(target, active ? "pause" : "start");
         }, active);
-        addIconButton(actionRow, "\u21ba", context.getString(R.string.floating_clock_reset_description), () -> {
+        addIconButton(actionRow, "\\u21ba", context.getString(R.string.floating_clock_reset_description), () -> {
             String target = "countdown".equals(mode) ? "countdown" : "timer";
-            if ("clock".equals(mode)) setMode("timer");
+            if ("clock".equals(mode)) setMode(target);
             command(target, "reset");
         }, false);
-        boolean canUseModeAction = "timer".equals(mode) ? timerRunning : "countdown".equals(mode);
-        addIconButton(actionRow, "timer".equals(mode) ? "\u25cf" : "+1",
-            "timer".equals(mode) ? context.getString(R.string.floating_clock_lap_description)
-                : context.getString(R.string.floating_clock_add_minute_description),
-            () -> {
-                if ("timer".equals(mode)) command("timer", "lap");
-                else if ("countdown".equals(mode)) addMinute();
-            }, false, canUseModeAction);
-        addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
-            if ("countdown".equals(mode)) command("countdown", "stop");
-            else command("timer", "stop");
-        }, false, !"clock".equals(mode));
+        addIconButton(actionRow, "\\u25cf", context.getString(R.string.floating_clock_snap_to_edge_description),
+            this::snapToNearestEdge, false);
+        boolean locked = settings.optBoolean("lockPosition", false);
+        addIconButton(actionRow, locked ? "\\u25a3" : "\\u25a1",
+            context.getString(locked ? R.string.floating_clock_unlock_description : R.string.floating_clock_lock_description),
+            () -> toggleLock(settings), locked);
         panel.addView(actionRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         LinearLayout waveformRow = row();
@@ -622,8 +617,8 @@ final class FloatingClockOverlay {
                     dragging = false;
                     return true;
                 }
-                if (dragging && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
-                else savePosition();
+                if (dragging && dragEnabled && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
+                else if (!dragging || dragEnabled) savePosition();
                 if (!dragging && event.getActionMasked() == MotionEvent.ACTION_UP) {
                     // The drag listener owns the gesture stream, so explicitly dispatch
                     // the completed tap through the real clickable view. This preserves
@@ -712,7 +707,8 @@ final class FloatingClockOverlay {
 
     private void performTimerAction() {
         String mode = engine.getState().optString("mode", "clock");
-        command(mode, expanded ? "reset" : "stopOrReset");
+        if (!"timer".equals(mode) && !"countdown".equals(mode)) return;
+        command(mode, "toggle");
     }
 
     private void snapToNearestEdge() {
