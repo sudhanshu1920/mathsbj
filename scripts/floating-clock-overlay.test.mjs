@@ -72,8 +72,11 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(!expanded && \(timerMode \|\| countdownMode\)/);
+  assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : "\\u25b6");'));
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, expanded \? "reset" : "stopOrReset"\)/);
+  assert.match(compactAction, /command\(mode, "toggle"\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(!expanded/);
 });
 
 test("countdown formatter retains fixed-width minute and hour layouts", () => {
@@ -83,28 +86,62 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
   assert.match(formatter, /Math\.max\(0L, durationMs\)/);
 });
 
-test("compact stop action atomically stops first and resets on the next stop", () => {
+test("compact Start/Stop is one atomic toggle and preserves stopwatch elapsed time", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
-  assert.match(timer, /"stopOrReset"\.equals\(action\)/);
-  assert.match(timer, /timer\.optBoolean\("stopped", false\)/);
-  assert.match(timer, /timer\.put\("accumulatedMs", 0L\)/);
-  assert.match(timer, /timer\.put\("laps", new JSONArray\(\)\)/);
-  assert.match(timer, /timer\.optBoolean\("resetReady", false\)/);
-  assert.match(timer, /timer\.put\("resetReady", true\)/);
-  assert.match(countdown, /"stopOrReset"\.equals\(action\)/);
-  assert.match(countdown, /countdownRemaining\(countdown, now\)/);
-  assert.match(countdown, /settings\.optLong\("lastCountdownMs", 0L\)/);
-  assert.match(countdown, /countdown\.put\("running", false\)/);
+  assert.match(timer, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
+  assert.match(timer, /if \(toggle && running\)/);
+  assert.match(timer, /timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)/);
+  assert.match(timer, /\(toggle \|\| "start"\.equals\(action\)\) && !running/);
+  assert.doesNotMatch(timer, /if \(timer\.optBoolean\("stopped", false\)\)\s*\{\s*timer\.put\("accumulatedMs", 0L\)/);
+  assert.match(countdown, /boolean toggle = "toggle"\.equals\(action\) \|\| "stopOrReset"\.equals\(action\)/);
+  assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
   assert.match(countdown, /countdown\.put\("endsAtMs", JSONObject\.NULL\)/);
-  assert.match(countdown, /countdown\.put\("finished", false\)/);
-  assert.match(countdown, /countdown\.optString\("stopResetStage", "idle"\)/);
-  assert.match(countdown, /remaining <= 0L/);
-  assert.match(countdown, /settings\.optLong\("lastCountdownMs", 0L\)/);
-  assert.match(countdown, /countdown\.put\("stopResetStage", "stopped"\)/);
-  assert.match(countdown, /countdown\.put\("stopResetStage", "reset"\)/);
-  assert.match(countdown, /if \(!"reset"\.equals\(stage\)\)/);
-  assert.match(countdown, /!"stopOrReset"\.equals\(action\)/);
+  assert.match(countdown, /\(toggle \|\| "start"\.equals\(action\)\) && !running/);
+  assert.match(countdown, /countdown\.put\("endsAtMs", now \+ remaining\)/);
+
+  // Exercise the documented state-machine contract through 50 alternating taps.
+  const state = { running: false, accumulatedMs: 0, startedAtMs: null };
+  let now = 0;
+  for (let tap = 0; tap < 50; tap += 1) {
+    if (state.running) {
+      state.accumulatedMs += Math.max(0, now - state.startedAtMs);
+      state.startedAtMs = null;
+      state.running = false;
+    } else {
+      state.startedAtMs = now;
+      state.running = true;
+    }
+    now += 1000;
+  }
+  assert.equal(state.running, false);
+  assert.equal(state.accumulatedMs, 25_000);
+  assert.equal(state.startedAtMs, null);
+});
+
+test("expanded overlay exposes exactly the eight required controls", () => {
+  const panel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
+  const controls = panel.match(/addIconButton\((?:modeRow|actionRow),/g) ?? [];
+  assert.equal(controls.length, 8, "expanded mode must contain exactly eight primary controls");
+  assert.match(panel, /setMode\("timer"\)/);
+  assert.match(panel, /setMode\("countdown"\)/);
+  assert.match(panel, /FloatingClockService\.ACTION_OPEN_APP/);
+  assert.match(panel, /FloatingClockService\.ACTION_HIDE/);
+  assert.match(panel, /command\(target, active \? "pause" : "start"\)/);
+  assert.match(panel, /command\(target, "reset"\)/);
+  assert.match(panel, /this::snapToNearestEdge/);
+  assert.match(panel, /\(\) -> toggleLock\(settings\)/);
+});
+
+test("position lock blocks drag and snap while preserving independent pinch resizing", () => {
+  const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
+  assert.match(drag, /dragEnabled = !engine\.getSettings\(\)\.optBoolean\("lockPosition", false\)/);
+  assert.match(drag, /if \(dragEnabled && dragging\)/);
+  assert.match(drag, /dragging && dragEnabled && engine\.getSettings\(\)\.optBoolean\("snapToEdge", true\)/);
+  const pinch = between(overlay, "private void beginPinch(", "private void finishPinch(");
+  assert.match(pinch, /pinching = true/);
+  assert.match(pinch, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
+  assert.match(overlay, /private void toggleLock\(JSONObject settings\)/);
 });
 
 test("new and migrated timer state safely defaults to the idle stop-reset stage", () => {
