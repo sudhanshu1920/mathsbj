@@ -76,7 +76,6 @@ final class FloatingClockStore {
         try {
             timer.put("running", false);
             timer.put("stopped", false);
-            timer.put("resetReady", false);
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("accumulatedMs", 0L);
             timer.put("laps", new JSONArray());
@@ -84,7 +83,6 @@ final class FloatingClockStore {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("remainingMs", 0L);
             countdown.put("finished", false);
-            countdown.put("stopResetStage", "idle");
             state.put("mode", "clock");
             state.put("timer", timer);
             state.put("countdown", countdown);
