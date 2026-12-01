@@ -154,6 +154,8 @@ final class FloatingClockEngine {
             if (resetAfterStop) {
                 timer.put("accumulatedMs", 0L);
                 timer.put("laps", new JSONArray());
+                timer.put("startedAtMs", JSONObject.NULL);
+                timer.put("running", false);
                 timer.put("stopped", false);
             } else {
                 if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
