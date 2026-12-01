@@ -706,7 +706,7 @@ final class FloatingClockOverlay {
 
     private void performTimerAction() {
         String mode = engine.getState().optString("mode", "clock");
-        command(mode, "stopOrReset");
+        command(mode, expanded ? "reset" : "stopOrReset");
     }
 
     private void snapToNearestEdge() {
