@@ -634,8 +634,11 @@ final class FloatingClockOverlay {
                     // the completed tap through the real clickable view. This preserves
                     // normal click semantics without allowing ACTION_MOVE to be mistaken
                     // for a tap.
-                    if (downOnTimerAction && isTimerActionTap(event)) timerAction.performClick();
-                    else header.performClick();
+                    if (downOnTimerAction) {
+                        if (isTimerActionTap(event)) timerAction.performClick();
+                    } else {
+                        header.performClick();
+                    }
                 }
                 else if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
                 dragging = false;
