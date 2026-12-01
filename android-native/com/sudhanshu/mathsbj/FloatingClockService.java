@@ -115,10 +115,6 @@ public final class FloatingClockService extends Service {
         } else if (ACTION_OPEN_APP.equals(action)) {
             openMathMaster();
         } else if (ACTION_COUNTDOWN_FINISHED.equals(action)) {
-            // AlarmManager may recreate this service solely to deliver the alert.
-            // Promote it before processing the finished countdown so onStartCommand
-            // cannot stop a background-started service before the alert is delivered.
-            startForegroundSafely();
             finishCountdown();
         } else if (ACTION_STOP_ALERT.equals(action)) {
             stopAlert();
@@ -334,6 +330,9 @@ public final class FloatingClockService extends Service {
         JSONObject countdown = before.optJSONObject("countdown");
         if (countdown == null || !countdown.optBoolean("running", false)
             || countdown.optLong("endsAtMs", Long.MAX_VALUE) > SystemClock.elapsedRealtime()) return;
+        // The alarm may have recreated this service in the background. Promote only
+        // after confirming this countdown is genuinely due, before changing its state.
+        startForegroundSafely();
         JSONObject state = engine.finishCountdown();
         if (state.optJSONObject("countdown") == null
             || !state.optJSONObject("countdown").optBoolean("finished", false)) return;
