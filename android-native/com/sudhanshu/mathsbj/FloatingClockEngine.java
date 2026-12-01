@@ -149,11 +149,18 @@ final class FloatingClockEngine {
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
             timer.put("stopped", false);
-        } else if ("stop".equals(action)) {
-            if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
-            timer.put("startedAtMs", JSONObject.NULL);
-            timer.put("running", false);
-            timer.put("stopped", true);
+        } else if ("stop".equals(action) || "stopOrReset".equals(action)) {
+            boolean resetAfterStop = "stopOrReset".equals(action) && timer.optBoolean("stopped", false);
+            if (resetAfterStop) {
+                timer.put("accumulatedMs", 0L);
+                timer.put("laps", new JSONArray());
+                timer.put("stopped", false);
+            } else {
+                if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
+                timer.put("startedAtMs", JSONObject.NULL);
+                timer.put("running", false);
+                timer.put("stopped", true);
+            }
         } else if ("reset".equals(action)) {
             timer.put("running", false);
             timer.put("stopped", false);
@@ -175,7 +182,7 @@ final class FloatingClockEngine {
                 timer.put("laps", laps);
             }
         } else if (!"start".equals(action) && !"pause".equals(action)
-            && !"stop".equals(action) && !"reset".equals(action) && !"lap".equals(action)) {
+            && !"stop".equals(action) && !"stopOrReset".equals(action) && !"reset".equals(action) && !"lap".equals(action)) {
             throw new IllegalArgumentException("Timer action is invalid.");
         }
     }
@@ -201,11 +208,18 @@ final class FloatingClockEngine {
             countdown.put("remainingMs", countdownRemaining(countdown, now));
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
-        } else if ("stop".equals(action)) {
-            countdown.put("remainingMs", 0L);
+        } else if ("stop".equals(action) || "stopOrReset".equals(action)) {
+            long remaining = countdownRemaining(countdown, now);
+            boolean resetAfterStop = "stopOrReset".equals(action) && !countdown.optBoolean("running", false) && remaining <= 0L;
+            if (resetAfterStop) {
+                countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
+                countdown.put("finished", false);
+            } else {
+                countdown.put("remainingMs", 0L);
+                countdown.put("finished", false);
+            }
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
-            countdown.put("finished", false);
         } else if ("reset".equals(action)) {
             countdown.put("running", false);
             countdown.put("endsAtMs", JSONObject.NULL);
@@ -226,7 +240,7 @@ final class FloatingClockEngine {
                 FloatingClockStore.saveSettings(context, settings);
             }
         } else if (!"start".equals(action) && !"pause".equals(action)
-            && !"stop".equals(action) && !"reset".equals(action) && !"add".equals(action)) {
+            && !"stop".equals(action) && !"stopOrReset".equals(action) && !"reset".equals(action) && !"add".equals(action)) {
             throw new IllegalArgumentException("Countdown action is invalid.");
         }
     }
