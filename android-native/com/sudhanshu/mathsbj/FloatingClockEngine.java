@@ -105,6 +105,7 @@ final class FloatingClockEngine {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("remainingMs", 0L);
             countdown.put("finished", true);
+            countdown.put("stopResetStage", "stopped");
             save();
             return getState();
         } catch (JSONException error) {
@@ -143,25 +144,36 @@ final class FloatingClockEngine {
             }
             timer.put("running", true);
             timer.put("stopped", false);
+            timer.put("resetReady", false);
             timer.put("startedAtMs", now);
         } else if ("pause".equals(action) && running) {
             timer.put("accumulatedMs", timerElapsed(timer, now));
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
             timer.put("stopped", false);
-        } else if ("stop".equals(action) || "stopOrReset".equals(action)) {
-            boolean resetAfterStop = "stopOrReset".equals(action) && timer.optBoolean("stopped", false);
-            if (resetAfterStop) {
-                timer.put("accumulatedMs", 0L);
-                timer.put("laps", new JSONArray());
-                timer.put("startedAtMs", JSONObject.NULL);
-                timer.put("running", false);
-                timer.put("stopped", false);
-            } else {
-                if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
-                timer.put("startedAtMs", JSONObject.NULL);
-                timer.put("running", false);
-                timer.put("stopped", true);
+            timer.put("resetReady", false);
+        } else if ("stop".equals(action)) {
+            if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
+            timer.put("startedAtMs", JSONObject.NULL);
+            timer.put("running", false);
+            timer.put("stopped", true);
+            timer.put("resetReady", false);
+        } else if ("stopOrReset".equals(action)) {
+            if (!timer.optBoolean("resetReady", false)) {
+                if (timer.optBoolean("stopped", false)) {
+                    timer.put("accumulatedMs", 0L);
+                    timer.put("laps", new JSONArray());
+                    timer.put("startedAtMs", JSONObject.NULL);
+                    timer.put("running", false);
+                    timer.put("stopped", false);
+                    timer.put("resetReady", true);
+                } else {
+                    if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
+                    timer.put("startedAtMs", JSONObject.NULL);
+                    timer.put("running", false);
+                    timer.put("stopped", true);
+                    timer.put("resetReady", false);
+                }
             }
         } else if ("reset".equals(action)) {
             timer.put("running", false);
@@ -169,6 +181,7 @@ final class FloatingClockEngine {
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("accumulatedMs", 0L);
             timer.put("laps", new JSONArray());
+            timer.put("resetReady", true);
         } else if ("lap".equals(action) && running) {
             JSONArray laps = timer.optJSONArray("laps");
             if (laps == null) laps = new JSONArray();
@@ -200,6 +213,7 @@ final class FloatingClockEngine {
                 settings.put("lastCountdownMs", duration);
                 FloatingClockStore.saveSettings(context, settings);
             }
+            countdown.put("stopResetStage", "idle");
             long remaining = countdown.optLong("remainingMs", 0L);
             if (remaining > 0L) {
                 countdown.put("endsAtMs", now + remaining);
@@ -210,15 +224,27 @@ final class FloatingClockEngine {
             countdown.put("remainingMs", countdownRemaining(countdown, now));
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
-        } else if ("stop".equals(action) || "stopOrReset".equals(action)) {
-            long remaining = countdownRemaining(countdown, now);
-            boolean resetAfterStop = "stopOrReset".equals(action) && !countdown.optBoolean("running", false) && remaining <= 0L;
-            if (resetAfterStop) {
-                countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
-                countdown.put("finished", false);
-            } else {
-                countdown.put("remainingMs", 0L);
-                countdown.put("finished", false);
+            countdown.put("stopResetStage", "idle");
+        } else if ("stop".equals(action)) {
+            countdown.put("remainingMs", 0L);
+            countdown.put("endsAtMs", JSONObject.NULL);
+            countdown.put("running", false);
+            countdown.put("finished", false);
+            countdown.put("stopResetStage", "stopped");
+        } else if ("stopOrReset".equals(action)) {
+            String stage = countdown.optString("stopResetStage", "idle");
+            if (!"reset".equals(stage)) {
+                if ("stopped".equals(stage) || countdown.optBoolean("finished", false)) {
+                    countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
+                    countdown.put("finished", false);
+                    countdown.put("stopResetStage", "reset");
+                } else {
+                    countdown.put("remainingMs", 0L);
+                    countdown.put("endsAtMs", JSONObject.NULL);
+                    countdown.put("running", false);
+                    countdown.put("finished", false);
+                    countdown.put("stopResetStage", "stopped");
+                }
             }
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
@@ -227,6 +253,7 @@ final class FloatingClockEngine {
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("finished", false);
             countdown.put("remainingMs", Math.max(0L, settings.optLong("lastCountdownMs", 0L)));
+            countdown.put("stopResetStage", "reset");
         } else if ("add".equals(action)) {
             long addMs = Math.max(0L, command.optLong("addMs", 0L));
             if (addMs > 0L) {
@@ -236,6 +263,7 @@ final class FloatingClockEngine {
                     countdown.put("remainingMs", countdown.optLong("remainingMs", 0L) + addMs);
                 }
                 countdown.put("finished", false);
+                countdown.put("stopResetStage", "idle");
                 settings.put("lastCountdownMs", countdown.optBoolean("running", false)
                     ? Math.max(0L, countdown.optLong("endsAtMs", now) - now)
                     : countdown.optLong("remainingMs", 0L));
