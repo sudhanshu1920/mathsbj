@@ -24,7 +24,7 @@ test("floating overlay routes completed header taps through actual clickable con
   assert.ok(drag.indexOf("if (suppressTapAfterPinch)") < drag.indexOf("timerAction.performClick()"), "A completed pinch must suppress the trailing tap");
   assert.ok(drag.indexOf("event.getActionMasked() == MotionEvent.ACTION_UP") < drag.indexOf("timerAction.performClick()"), "Only ACTION_UP may dispatch a tap");
   assert.match(drag, /if \(!dragging && Math\.hypot\(dx, dy\) > dp\(5\)\) dragging = true;/, "Movement must suppress taps even when position locking disables dragging");
-  assert.match(overlay, /timerAction\\.setClickable\\(true\\)/);
+  assert.match(overlay, /timerAction\.setClickable\(true\)/);
   assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
 });
@@ -56,8 +56,8 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.equal((compactHeader.match(/header\\.addView\\(timerAction,/g) ?? []).length, 1);
-  assert.match(compactHeader, /timerAction\\.setOnClickListener\\(view -> performTimerAction\\(\\)\\)/);
+  assert.equal((compactHeader.match(/header\.addView\(timerAction,/g) ?? []).length, 1);
+  assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
@@ -73,14 +73,14 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
-  assert.match(overlay, /panel\\.setMinimumWidth\\(scaledDimension\\(dp\\(248\\), scale\\)\\)/);
+  assert.match(overlay, /panel\.setMinimumWidth\(scaledDimension\(dp\(248\), scale\)\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
-  assert.match(overlay, /timerAction\\.setVisibility\\(!expanded \\? View\\.VISIBLE : View\\.GONE\\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
   assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : "\\u25b6");'));
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, "toggle"\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded/);
+  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
 });
 
 test("countdown formatter retains fixed-width minute and hour layouts", () => {
