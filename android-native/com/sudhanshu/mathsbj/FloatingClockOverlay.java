@@ -214,9 +214,9 @@ final class FloatingClockOverlay {
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean timerRunning = timerMode && timer.optBoolean("running", false);
         if (timerRunning && timerActionResetNext) setTimerActionResetNext(false);
-        timerAction.setVisibility(timerMode ? View.VISIBLE : View.GONE);
-        timerAction.setText(timerActionResetNext ? "\u21ba" : "\u25a0");
-        timerAction.setContentDescription(context.getString(timerActionResetNext
+        timerAction.setVisibility((timerMode || "countdown".equals(mode)) ? View.VISIBLE : View.GONE);
+        timerAction.setText(expanded ? "\u21ba" : "\u25a0");
+        timerAction.setContentDescription(context.getString(expanded
             ? R.string.floating_clock_reset_timer_description
             : R.string.floating_clock_stop_timer_description));
         long displayMs = 0L;
@@ -250,6 +250,8 @@ final class FloatingClockOverlay {
         applyScaleAndPalette(settings);
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
+            if (waveformLeft != null) waveformLeft.stop();
+            if (waveformRight != null) waveformRight.stop();
             rebuildPanelContent(mode, state, settings, displayMs);
         }
         if (expandedTime != null && expanded) {
