@@ -81,7 +81,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
-  assert.ok(overlay.includes('timerAction.setText(operationRunning ? "\\u25a0" : operationStopped ? "\\u21bb" : "\\u25b6");'));
+  assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
