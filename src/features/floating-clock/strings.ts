@@ -45,6 +45,8 @@ export const FLOATING_CLOCK_STRINGS = {
   seconds: 'Seconds',
   theme: 'Theme',
   size: 'Size',
+  sizePresets: 'Size presets',
+  resetAppearance: 'Reset appearance',
   opacity: 'Opacity',
   showSeconds: 'Show seconds',
   twentyFourHour: '24-hour time',
