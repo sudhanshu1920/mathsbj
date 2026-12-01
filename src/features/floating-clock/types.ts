@@ -8,6 +8,7 @@ export interface TimerLap {
 
 export interface TimerState {
   running: boolean;
+  stopped: boolean;
   startedAtMs: number | null;
   accumulatedMs: number;
   laps: TimerLap[];
@@ -73,7 +74,7 @@ export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
 
 export const DEFAULT_CLOCK_STATE = (nowMs = Date.now()): ClockState => ({
   mode: 'clock',
-  timer: { running: false, startedAtMs: null, accumulatedMs: 0, laps: [] },
+  timer: { running: false, stopped: false, startedAtMs: null, accumulatedMs: 0, laps: [] },
   countdown: { running: false, endsAtMs: null, remainingMs: 0, finished: false },
   nowMs,
   overlayVisible: false,
