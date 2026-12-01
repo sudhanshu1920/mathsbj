@@ -23,6 +23,7 @@
     <string name="floating_clock_countdown_mode">Countdown mode</string>
     <string name="floating_clock_open_app_description">Open Math Master</string>
     <string name="floating_clock_hide_description">Hide floating clock</string>
+    <string name="floating_clock_expand_description">Expand or collapse floating timer</string>
     <string name="floating_clock_pause_description">Pause</string>
     <string name="floating_clock_start_description">Start or resume</string>
     <string name="floating_clock_stop_timer_description">Stop timer</string>
