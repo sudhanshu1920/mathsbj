@@ -399,7 +399,7 @@ final class FloatingClockOverlay {
             if ("clock".equals(mode)) setMode("timer");
             command(target, "reset");
         }, false);
-        boolean canUseModeAction = !"clock".equals(mode);
+        boolean canUseModeAction = "timer".equals(mode) ? timerRunning : "countdown".equals(mode);
         addIconButton(actionRow, "timer".equals(mode) ? "\u25cf" : "+1",
             "timer".equals(mode) ? context.getString(R.string.floating_clock_lap_description)
                 : context.getString(R.string.floating_clock_add_minute_description),
@@ -410,7 +410,7 @@ final class FloatingClockOverlay {
         addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
             if ("countdown".equals(mode)) command("countdown", "stop");
             else command("timer", "stop");
-        }, false);
+        }, false, !"clock".equals(mode));
         panel.addView(actionRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         LinearLayout waveformRow = row();
