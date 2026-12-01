@@ -17,8 +17,12 @@ describe('Floating Clock engine', () => {
     state = applyClockCommand(state, { type: 'timer', action: 'start' }, 1000);
     state = applyClockCommand(state, { type: 'timer', action: 'stop' }, 6500);
     expect(state.timer.running).toBe(false);
+    expect(state.timer.stopped).toBe(true);
     expect(state.timer.startedAtMs).toBeNull();
     expect(elapsedTimerMs(state.timer, 9000)).toBe(5500);
+    state = applyClockCommand(state, { type: 'timer', action: 'start' }, 9000);
+    expect(state.timer.stopped).toBe(false);
+    expect(elapsedTimerMs(state.timer, 10_000)).toBe(1000);
   });
 
   it('resets a stopwatch to zero and leaves it stopped', () => {
@@ -37,7 +41,7 @@ describe('Floating Clock engine', () => {
     state = applyClockCommand(state, { type: 'countdown', action: 'stop' }, 4000);
     expect(state.countdown.running).toBe(false);
     expect(state.countdown.endsAtMs).toBeNull();
-    expect(remainingCountdownMs(state.countdown, 9000)).toBe(7000);
+    expect(remainingCountdownMs(state.countdown, 9000)).toBe(0);
   });
 
   it('records capped laps with split and total times', () => {
