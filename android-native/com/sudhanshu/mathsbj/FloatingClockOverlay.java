@@ -223,16 +223,19 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
-        boolean operationStopped = timerMode
-            ? timer != null && timer.optBoolean("stopped", false)
-            : countdownMode && countdown != null
-                && (countdown.optBoolean("stopped", false) || countdown.optBoolean("finished", false));
-        timerAction.setText(operationRunning ? "\u25a0" : operationStopped ? "\u21bb" : "\u25b6");
+        String actionGlyph = operationRunning ? "\u25a0" : "\u25b6";
+        if (!actionGlyph.contentEquals(timerAction.getText())) {
+            timerAction.animate().cancel();
+            timerAction.setScaleX(0.82f);
+            timerAction.setScaleY(0.82f);
+            timerAction.setAlpha(0.65f);
+            timerAction.setText(actionGlyph);
+            timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
+        }
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
-            : operationStopped ? R.string.floating_clock_reset_description
             : R.string.floating_clock_start_description));
-        timerAction.setTextColor(operationRunning || operationStopped
+        timerAction.setTextColor(operationRunning
             ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
@@ -326,7 +329,7 @@ final class FloatingClockOverlay {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
         modeIcon = iconText("\u23f1", context.getString(R.string.floating_clock_timer_mode));
-        timerAction = iconText("\u25a0", context.getString(R.string.floating_clock_stop_timer_description));
+        timerAction = iconText("\u25b6", context.getString(R.string.floating_clock_start_description));
         timerAction.setTextSize(12f);
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
