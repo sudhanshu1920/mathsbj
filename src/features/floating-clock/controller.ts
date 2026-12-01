@@ -143,7 +143,7 @@ class WebFloatingClockController implements FloatingClockController {
     return this.getState();
   }
   async stopAll(): Promise<ClockState> {
-    this.state.timer = { running: false, startedAtMs: null, accumulatedMs: 0, laps: [] };
+    this.state.timer = { running: false, stopped: false, startedAtMs: null, accumulatedMs: 0, laps: [] };
     this.state.countdown = { running: false, endsAtMs: null, remainingMs: 0, finished: false };
     this.state.overlayVisible = false;
     this.persist();
