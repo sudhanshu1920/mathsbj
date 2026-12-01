@@ -220,6 +220,7 @@ final class FloatingClockOverlay {
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
             : R.string.floating_clock_start_description));
+        timerAction.setTextColor(operationRunning ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -696,7 +697,6 @@ final class FloatingClockOverlay {
     }
 
     private boolean isTimerActionTap(MotionEvent event) {
-        String mode = engine.getState().optString("mode", "clock");
         return timerAction.getVisibility() == View.VISIBLE
             && event.getX() >= timerAction.getLeft()
             && event.getX() <= timerAction.getRight()
@@ -943,6 +943,9 @@ final class FloatingClockOverlay {
                 Math.round(base.paddingBottom * scale));
             if (base.textSize >= 0f && view instanceof TextView) {
                 ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+            }
+            if (view == panel) {
+                panel.setMinimumWidth(scaledDimension(dp(248), scale));
             }
             if (view == timerAction) {
                 android.graphics.drawable.Drawable background = timerAction.getBackground();
