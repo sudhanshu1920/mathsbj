@@ -86,6 +86,16 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
 });
 
+test("compact digit sizing is independent from widget scaling and expanded typography", () => {
+  assert.match(overlay, /compactDigitSizePct = Math\.max\(80, Math\.min\(180/);
+  assert.match(overlay, /int effectiveDigitPct = expanded \? 100 : compactDigitSizePct/);
+  assert.match(overlay, /applyCompactDigitScale\(sizePct\)/);
+  assert.match(overlay, /base\.textSize \* scale/);
+  assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
+  assert.match(store, /compactDigitSizePct/);
+  assert.match(engine, /"compactDigitSizePct"/);
+});
+
 test("floating timer header has no caret glyph but remains tappable", () => {
   assert.doesNotMatch(overlay, /expandChevron|\\\\u2303|\\\\u2304/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
@@ -250,6 +260,16 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(engine, /timerElapsed\(timer, now\)/);
 });
 
+
+test("Learning Mode does not poll native Floating Clock state while browsing other topics", () => {
+  const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
+  const indicator = readFileSync(new URL("../src/features/floating-clock/FloatingClockTopicIndicator.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(learning, /useFloatingClock/);
+  assert.match(learning, /FloatingClockTopicIndicator/);
+  assert.match(indicator, /controller\.addListener\('stateChanged'/);
+  assert.match(indicator, /controller\.addListener\('overlayVisibilityChanged'/);
+  assert.doesNotMatch(indicator, /setInterval/);
+});
 
 test("Learning Mode opens Floating Clock through its full-page topic route", () => {
   const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
