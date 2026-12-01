@@ -115,6 +115,10 @@ public final class FloatingClockService extends Service {
         } else if (ACTION_OPEN_APP.equals(action)) {
             openMathMaster();
         } else if (ACTION_COUNTDOWN_FINISHED.equals(action)) {
+            // AlarmManager may recreate this service solely to deliver the alert.
+            // Promote it before processing the finished countdown so onStartCommand
+            // cannot stop a background-started service before the alert is delivered.
+            startForegroundSafely();
             finishCountdown();
         } else if (ACTION_STOP_ALERT.equals(action)) {
             stopAlert();
