@@ -35,7 +35,7 @@ export function applyClockCommand(state: ClockState, command: ClockCommand, nowM
     if (command.action === 'start' && !timer.running) {
       timer.running = true;
       timer.startedAtMs = nowMs;
-    } else if (command.action === 'pause' && timer.running) {
+    } else if ((command.action === 'pause' || command.action === 'stop') && timer.running) {
       timer.accumulatedMs = elapsedTimerMs(timer, nowMs);
       timer.startedAtMs = null;
       timer.running = false;
@@ -57,7 +57,7 @@ export function applyClockCommand(state: ClockState, command: ClockCommand, nowM
     countdown.running = true;
     countdown.finished = false;
     countdown.endsAtMs = nowMs + countdown.remainingMs;
-  } else if (command.action === 'pause' && countdown.running) {
+  } else if ((command.action === 'pause' || command.action === 'stop') && countdown.running) {
     countdown.remainingMs = remainingCountdownMs(countdown, nowMs);
     countdown.running = false;
     countdown.endsAtMs = null;
