@@ -285,6 +285,10 @@ final class FloatingClockOverlay {
         catch (RuntimeException ignored) {
             // WindowManager may already have removed the overlay after permission revocation.
         }
+        baseMetrics.clear();
+        waveformLeft = null;
+        waveformRight = null;
+        expandedTime = null;
     }
 
     private void buildViews() {
