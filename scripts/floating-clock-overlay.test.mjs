@@ -6,6 +6,7 @@ const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Fl
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
+const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -93,6 +94,8 @@ test("compact digit sizing is independent from widget scaling and expanded typog
   assert.match(overlay, /base\.textSize \* scale/);
   assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
   assert.match(store, /compactDigitSizePct/);
+  assert.match(controller, /sizePct: Math.max/);
+  assert.match(controller, /Math.min(200/);
   assert.match(engine, /"compactDigitSizePct"/);
 });
 
@@ -279,7 +282,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.match(panel, /presentation\?: 'overlay' \| 'page'/);
-  assert.match(panel, /presentation === 'page'[\s\S]{0,100}<div className="space-y-4">\{content\}<\/div>/);
+  assert.match(panel, /floating-clock-page space-y-3/);
 });
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
