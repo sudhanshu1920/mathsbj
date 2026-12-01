@@ -152,7 +152,7 @@ test("position lock blocks drag and snap while preserving independent pinch resi
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
   assert.match(drag, /dragEnabled = !engine\.getSettings\(\)\.optBoolean\("lockPosition", false\)/);
   assert.match(drag, /if \(dragEnabled && dragging\)/);
-  assert.match(drag, /dragging && dragEnabled && engine\.getSettings\(\)\.optBoolean\("snapToEdge", true\)/);
+  assert.match(drag, /dragging && dragEnabled && !cancelled[\s\S]*snapToEdge/);
   assert.match(drag, /boolean cancelled = event\.getActionMasked\(\) == MotionEvent\.ACTION_CANCEL/);
   assert.match(drag, /dragging && dragEnabled && !cancelled/);
   const pinch = between(overlay, "private void beginPinch(", "private void finishPinch(");
