@@ -144,7 +144,7 @@ public final class FloatingClockService extends Service {
             if (overlay != null) overlay.reposition();
         }
 
-        if (engine.shouldRunService()) {
+        if (engine.shouldRunService() || alerting) {
             startForegroundSafely();
             handler.removeCallbacks(tick);
             handler.post(tick);
