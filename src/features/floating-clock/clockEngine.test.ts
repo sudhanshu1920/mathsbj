@@ -12,6 +12,25 @@ describe('Floating Clock engine', () => {
     expect(elapsedTimerMs(state.timer, 12_000)).toBe(8500);
   });
 
+  it('stops a running stopwatch without discarding elapsed time', () => {
+    let state = DEFAULT_CLOCK_STATE(1000);
+    state = applyClockCommand(state, { type: 'timer', action: 'start' }, 1000);
+    state = applyClockCommand(state, { type: 'timer', action: 'stop' }, 6500);
+    expect(state.timer.running).toBe(false);
+    expect(state.timer.startedAtMs).toBeNull();
+    expect(elapsedTimerMs(state.timer, 9000)).toBe(5500);
+  });
+
+  it('stops a countdown while preserving its remaining duration', () => {
+    let state = DEFAULT_CLOCK_STATE(1000);
+    state.countdown.remainingMs = 10_000;
+    state = applyClockCommand(state, { type: 'countdown', action: 'start' }, 1000);
+    state = applyClockCommand(state, { type: 'countdown', action: 'stop' }, 4000);
+    expect(state.countdown.running).toBe(false);
+    expect(state.countdown.endsAtMs).toBeNull();
+    expect(remainingCountdownMs(state.countdown, 9000)).toBe(7000);
+  });
+
   it('records capped laps with split and total times', () => {
     let state = DEFAULT_CLOCK_STATE(0);
     state = applyClockCommand(state, { type: 'timer', action: 'start' }, 0);
