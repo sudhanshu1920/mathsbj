@@ -208,14 +208,14 @@ final class FloatingClockOverlay {
         JSONObject countdown = state.optJSONObject("countdown");
         long now = android.os.SystemClock.elapsedRealtime();
         String mode = state.optString("mode", "clock");
-        String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
+        String icon = "countdown".equals(mode) ? "\u231b" : "\u23f1";
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean countdownMode = "countdown".equals(mode);
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
-        timerAction.setVisibility(!expanded && (timerMode || countdownMode) ? View.VISIBLE : View.GONE);
+        timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
         timerAction.setText(operationRunning ? "\u25a0" : "\u25b6");
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
@@ -698,7 +698,6 @@ final class FloatingClockOverlay {
     private boolean isTimerActionTap(MotionEvent event) {
         String mode = engine.getState().optString("mode", "clock");
         return timerAction.getVisibility() == View.VISIBLE
-            && ("timer".equals(mode) || "countdown".equals(mode))
             && event.getX() >= timerAction.getLeft()
             && event.getX() <= timerAction.getRight()
             && event.getY() >= timerAction.getTop()
@@ -707,7 +706,10 @@ final class FloatingClockOverlay {
 
     private void performTimerAction() {
         String mode = engine.getState().optString("mode", "clock");
-        if (!"timer".equals(mode) && !"countdown".equals(mode)) return;
+        if ("clock".equals(mode)) {
+            setMode("timer");
+            mode = "timer";
+        }
         command(mode, "toggle");
     }
 
