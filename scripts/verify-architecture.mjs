@@ -114,9 +114,11 @@ if (!icons.includes('LockKeyhole') ||
 }
 if (!icons.includes('floating-clock') ||
     !icons.includes('Clock3') ||
-    !learning.includes("if (topicId === 'floating-clock')") ||
-    !learning.includes('openFloatingClock()')) {
-  fail('Learning Mode Floating Clock entry must be a canonical topic tile and open the Floating Clock panel');
+    !learning.includes("if (activeTopic === 'floating-clock')") ||
+    !learning.includes('<FloatingClockPanel open onOpenChange={() => undefined} presentation="page" />') ||
+    !learning.includes('setActiveTopic(topicId)') ||
+    learning.includes('openFloatingClock()')) {
+  fail('Learning Mode Floating Clock entry must use the canonical topic state and render as a full-screen learning page');
 }
 if (practice.includes('sort(() => Math.random() - 0.5)')) {
   fail('biased random sort shuffle reintroduced');
