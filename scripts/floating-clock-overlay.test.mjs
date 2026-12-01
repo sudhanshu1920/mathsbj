@@ -19,6 +19,8 @@ test("floating overlay routes completed header taps through actual clickable con
   assert.ok(drag.includes("case MotionEvent.ACTION_UP:"));
   assert.match(drag, /else header\.performClick\(\)/);
   assert.match(drag, /event\.getActionMasked\(\) == MotionEvent\.ACTION_UP/);
+  assert.match(drag, /if \(!dragging && event\.getActionMasked\(\) == MotionEvent\.ACTION_UP\)/, "ACTION_CANCEL must never dispatch a click");
+  assert.ok(drag.indexOf("if (suppressTapAfterPinch)") < drag.indexOf("timerAction.performClick()"), "A completed pinch must suppress the trailing tap");
   assert.ok(drag.indexOf("event.getActionMasked() == MotionEvent.ACTION_UP") < drag.indexOf("timerAction.performClick()"), "Only ACTION_UP may dispatch a tap");
   assert.match(drag, /if \(!dragging && Math\.hypot\(dx, dy\) > dp\(5\)\) dragging = true;/, "Movement must suppress taps even when position locking disables dragging");
   assert.match(overlay, /timerAction\.setClickable\(true\)/);
