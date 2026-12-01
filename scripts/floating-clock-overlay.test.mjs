@@ -4,6 +4,7 @@ import test from "node:test";
 
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
+const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -102,6 +103,14 @@ test("compact stop action atomically stops first and resets on the next stop", (
   assert.match(countdown, /countdown\.put\("stopResetStage", "reset"\)/);
   assert.match(countdown, /if \(!"reset"\.equals\(stage\)\)/);
   assert.match(countdown, /!"stopOrReset"\.equals\(action\)/);
+});
+
+test("new and migrated timer state safely defaults to the idle stop-reset stage", () => {
+  const defaults = between(store, "static JSONObject defaultState()", "static JSONObject defaultSettings()");
+  assert.match(defaults, /timer\.put\("resetReady", false\)/);
+  assert.match(defaults, /countdown\.put\("stopResetStage", "idle"\)/);
+  assert.match(engine, /timer\.optBoolean\("resetReady", false\)/);
+  assert.match(engine, /countdown\.optString\("stopResetStage", "idle"\)/);
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
