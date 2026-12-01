@@ -137,14 +137,26 @@ final class FloatingClockEngine {
         JSONObject timer = state.getJSONObject("timer");
         boolean running = timer.optBoolean("running", false);
         if ("start".equals(action) && !running) {
+            if (timer.optBoolean("stopped", false)) {
+                timer.put("accumulatedMs", 0L);
+                timer.put("laps", new JSONArray());
+            }
             timer.put("running", true);
+            timer.put("stopped", false);
             timer.put("startedAtMs", now);
-        } else if (("pause".equals(action) || "stop".equals(action)) && running) {
+        } else if ("pause".equals(action) && running) {
             timer.put("accumulatedMs", timerElapsed(timer, now));
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
+            timer.put("stopped", false);
+        } else if ("stop".equals(action)) {
+            if (running) timer.put("accumulatedMs", timerElapsed(timer, now));
+            timer.put("startedAtMs", JSONObject.NULL);
+            timer.put("running", false);
+            timer.put("stopped", true);
         } else if ("reset".equals(action)) {
             timer.put("running", false);
+            timer.put("stopped", false);
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("accumulatedMs", 0L);
             timer.put("laps", new JSONArray());
@@ -185,10 +197,15 @@ final class FloatingClockEngine {
                 countdown.put("running", true);
                 countdown.put("finished", false);
             }
-        } else if (("pause".equals(action) || "stop".equals(action)) && countdown.optBoolean("running", false)) {
+        } else if ("pause".equals(action) && countdown.optBoolean("running", false)) {
             countdown.put("remainingMs", countdownRemaining(countdown, now));
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
+        } else if ("stop".equals(action)) {
+            countdown.put("remainingMs", 0L);
+            countdown.put("endsAtMs", JSONObject.NULL);
+            countdown.put("running", false);
+            countdown.put("finished", false);
         } else if ("reset".equals(action)) {
             countdown.put("running", false);
             countdown.put("endsAtMs", JSONObject.NULL);
