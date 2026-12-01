@@ -50,6 +50,7 @@ test("floating timer uses substantially larger digits and accessible minimum but
   assert.match(overlay, /expandedTime\.setTextSize\(29f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /button\.setMinHeight\(dp\(48\)\)/);
+  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(48\), dp\(48\)\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(50\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
