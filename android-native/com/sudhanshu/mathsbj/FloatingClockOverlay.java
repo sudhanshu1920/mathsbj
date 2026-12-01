@@ -66,6 +66,7 @@ final class FloatingClockOverlay {
     private int downTop;
     private boolean dragging;
     private boolean dragEnabled;
+    private boolean downOnTimerAction;
     private boolean pinching;
     private boolean suppressTapAfterPinch;
     private float pinchStartDistance;
@@ -587,6 +588,7 @@ final class FloatingClockOverlay {
                 downLeft = params.x;
                 downTop = params.y;
                 dragging = false;
+                downOnTimerAction = isTimerActionTap(event);
                 dragEnabled = !engine.getSettings().optBoolean("lockPosition", false);
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -620,6 +622,7 @@ final class FloatingClockOverlay {
                 if (suppressTapAfterPinch) {
                     suppressTapAfterPinch = false;
                     dragging = false;
+                    downOnTimerAction = false;
                     return true;
                 }
                 boolean cancelled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
@@ -631,11 +634,12 @@ final class FloatingClockOverlay {
                     // the completed tap through the real clickable view. This preserves
                     // normal click semantics without allowing ACTION_MOVE to be mistaken
                     // for a tap.
-                    if (isTimerActionTap(event)) timerAction.performClick();
+                    if (downOnTimerAction && isTimerActionTap(event)) timerAction.performClick();
                     else header.performClick();
                 }
                 else if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
                 dragging = false;
+                downOnTimerAction = false;
                 return true;
             default:
                 return true;
