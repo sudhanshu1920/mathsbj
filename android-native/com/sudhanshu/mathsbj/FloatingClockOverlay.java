@@ -290,6 +290,7 @@ final class FloatingClockOverlay {
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
         handler.removeCallbacks(morphFrame);
+        if (panel != null) panel.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
         try { windowManager.removeViewImmediate(root); }
