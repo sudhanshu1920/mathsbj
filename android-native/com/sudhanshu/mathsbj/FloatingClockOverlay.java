@@ -65,7 +65,6 @@ final class FloatingClockOverlay {
     private boolean dragEnabled;
     private boolean pinching;
     private boolean suppressTapAfterPinch;
-    private boolean timerActionResetNext;
     private float pinchStartDistance;
     private int pinchStartSizePct;
     private int pinchSizePct;
@@ -163,9 +162,6 @@ final class FloatingClockOverlay {
         service = owner;
         context = owner.getApplicationContext();
         engine = clockEngine;
-        timerActionResetNext = context.getSharedPreferences(
-            "math_master_floating_clock_v1", Context.MODE_PRIVATE)
-            .getBoolean("timer_action_reset_next", false);
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         if (windowManager == null) throw new IllegalStateException("WindowManager is unavailable.");
     }
@@ -213,7 +209,6 @@ final class FloatingClockOverlay {
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean timerRunning = timerMode && timer.optBoolean("running", false);
-        if (timerRunning && timerActionResetNext) setTimerActionResetNext(false);
         timerAction.setVisibility((timerMode || "countdown".equals(mode)) ? View.VISIBLE : View.GONE);
         timerAction.setText(expanded ? "\u21ba" : "\u25a0");
         timerAction.setContentDescription(context.getString(expanded
@@ -258,8 +253,9 @@ final class FloatingClockOverlay {
             if ("clock".equals(mode)) expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
             else expandedTime.setText(formatDuration(displayMs));
         }
-        if (waveformLeft != null) waveformLeft.setRunning(running);
-        if (waveformRight != null) waveformRight.setRunning(running);
+        boolean completed = countdown != null && countdown.optBoolean("finished", false);
+        if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
+        if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
         if (expandChevron != null) expandChevron.setText(expanded ? "\\u2303" : "\\u2304");
     }
 
@@ -485,10 +481,6 @@ final class FloatingClockOverlay {
             command.put("type", mode);
             command.put("action", action);
             engine.command(command);
-            if ("timer".equals(mode)) {
-                if ("pause".equals(action)) setTimerActionResetNext(true);
-                else if ("start".equals(action) || "reset".equals(action)) setTimerActionResetNext(false);
-            }
             service.refreshCountdownAlarm();
             refresh();
             FloatingClockPlugin.emitState(engine.getState());
@@ -661,12 +653,6 @@ final class FloatingClockOverlay {
     private void performTimerAction() {
         String mode = engine.getState().optString("mode", "clock");
         command(mode, expanded ? "reset" : "stop");
-    }
-
-    private void setTimerActionResetNext(boolean resetNext) {
-        timerActionResetNext = resetNext;
-        context.getSharedPreferences("math_master_floating_clock_v1", Context.MODE_PRIVATE)
-            .edit().putBoolean("timer_action_reset_next", resetNext).apply();
     }
 
     private void snapToNearestEdge() {
@@ -1000,6 +986,8 @@ final class FloatingClockOverlay {
         private final ValueAnimator animator;
         private float phase;
         private boolean running;
+        private boolean completed;
+        private long lastFrameAt;
 
         WaveformView(Context source) {
             super(source);
@@ -1007,13 +995,14 @@ final class FloatingClockOverlay {
             paint.setStrokeWidth(dp(1.7f));
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setShadowLayer(dp(4), 0f, 0f, Color.argb(170, 28, 240, 142));
-            setLayerType(View.LAYER_TYPE_SOFTWARE, paint);
             animator = ValueAnimator.ofFloat(0f, (float) (Math.PI * 2));
-            animator.setDuration(1700L);
+            animator.setDuration(1900L);
             animator.setRepeatCount(ValueAnimator.INFINITE);
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(value -> {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastFrameAt < 48L) return;
+                lastFrameAt = now;
                 phase = (float) value.getAnimatedValue();
                 invalidate();
             });
@@ -1030,6 +1019,13 @@ final class FloatingClockOverlay {
             }
         }
 
+        void setCompleted(boolean value) {
+            if (completed == value) return;
+            completed = value;
+            paint.setColor(value ? Color.rgb(111, 255, 185) : Color.rgb(48, 235, 153));
+            invalidate();
+        }
+
         void stop() {
             animator.cancel();
             running = false;
@@ -1042,7 +1038,7 @@ final class FloatingClockOverlay {
             if (width <= 0f || height <= 0f) return;
             Path path = new Path();
             float center = height / 2f;
-            float amplitude = running ? height * 0.27f : height * 0.08f;
+            float amplitude = running ? height * 0.27f : height * (completed ? 0.16f : 0.08f);
             path.moveTo(0f, center);
             for (int x = 0; x <= width; x += Math.max(2, dp(3))) {
                 float envelope = (float) (0.35 + 0.65 * Math.sin(Math.PI * x / width));
