@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
@@ -43,6 +44,7 @@ final class FloatingClockOverlay {
     private final FloatingClockEngine engine;
     private final WindowManager windowManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final int touchSlop;
     private LinearLayout root;
     private LinearLayout panel;
     private LinearLayout header;
@@ -64,6 +66,7 @@ final class FloatingClockOverlay {
     private int downTop;
     private boolean dragging;
     private boolean dragEnabled;
+    private boolean downOnTimerAction;
     private boolean pinching;
     private boolean suppressTapAfterPinch;
     private float pinchStartDistance;
@@ -165,6 +168,7 @@ final class FloatingClockOverlay {
         service = owner;
         context = owner.getApplicationContext();
         engine = clockEngine;
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         if (windowManager == null) throw new IllegalStateException("WindowManager is unavailable.");
     }
@@ -208,14 +212,19 @@ final class FloatingClockOverlay {
         JSONObject countdown = state.optJSONObject("countdown");
         long now = android.os.SystemClock.elapsedRealtime();
         String mode = state.optString("mode", "clock");
-        String icon = "clock".equals(mode) ? "\u25f7" : ("timer".equals(mode) ? "\u23f1" : "\u231b");
+        String icon = "countdown".equals(mode) ? "\u231b" : "\u23f1";
         modeIcon.setText(icon);
         boolean timerMode = "timer".equals(mode) && timer != null;
-        timerAction.setVisibility((timerMode || "countdown".equals(mode)) ? View.VISIBLE : View.GONE);
-        timerAction.setText(expanded ? "\u21ba" : "\u25a0");
-        timerAction.setContentDescription(context.getString(expanded
-            ? R.string.floating_clock_reset_timer_description
-            : R.string.floating_clock_stop_timer_description));
+        boolean countdownMode = "countdown".equals(mode);
+        boolean timerRunning = timer != null && timer.optBoolean("running", false);
+        boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
+        boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
+        timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
+        timerAction.setText(operationRunning ? "\u25a0" : "\u25b6");
+        timerAction.setContentDescription(context.getString(operationRunning
+            ? R.string.floating_clock_stop_timer_description
+            : R.string.floating_clock_start_description));
+        timerAction.setTextColor(operationRunning ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -285,6 +294,7 @@ final class FloatingClockOverlay {
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
         handler.removeCallbacks(morphFrame);
+        if (panel != null) panel.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
         try { windowManager.removeViewImmediate(root); }
@@ -377,9 +387,9 @@ final class FloatingClockOverlay {
         panelLocked = settings.optBoolean("lockPosition", false);
 
         LinearLayout modeRow = row();
-        addIconButton(modeRow, "\u23f1", context.getString(R.string.floating_clock_timer_mode),
+        addIconButton(modeRow, "\u23f1\uFE0E", context.getString(R.string.floating_clock_timer_mode),
             () -> setMode("timer"), "timer".equals(mode));
-        addIconButton(modeRow, "\u231b", context.getString(R.string.floating_clock_countdown_mode),
+        addIconButton(modeRow, "\u231b\uFE0E", context.getString(R.string.floating_clock_countdown_mode),
             () -> setMode("countdown"), "countdown".equals(mode));
         addIconButton(modeRow, "\u2302", context.getString(R.string.floating_clock_open_app_description),
             () -> service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP)), false);
@@ -392,30 +402,21 @@ final class FloatingClockOverlay {
             ? context.getString(R.string.floating_clock_pause_description)
             : context.getString(R.string.floating_clock_start_description);
         addIconButton(actionRow, active ? "\u275a\u275a" : "\u25b6", toggleDescription, () -> {
-            if ("clock".equals(mode)) {
-                setMode("timer");
-                command("timer", "start");
-            } else {
-                command(mode, active ? "pause" : "start");
-            }
+            String target = "clock".equals(mode) ? "timer" : mode;
+            if ("clock".equals(mode)) setMode(target);
+            command(target, active ? "pause" : "start");
         }, active);
         addIconButton(actionRow, "\u21ba", context.getString(R.string.floating_clock_reset_description), () -> {
             String target = "countdown".equals(mode) ? "countdown" : "timer";
-            if ("clock".equals(mode)) setMode("timer");
+            if ("clock".equals(mode)) setMode(target);
             command(target, "reset");
         }, false);
-        boolean canUseModeAction = "timer".equals(mode) ? timerRunning : "countdown".equals(mode);
-        addIconButton(actionRow, "timer".equals(mode) ? "\u25cf" : "+1",
-            "timer".equals(mode) ? context.getString(R.string.floating_clock_lap_description)
-                : context.getString(R.string.floating_clock_add_minute_description),
-            () -> {
-                if ("timer".equals(mode)) command("timer", "lap");
-                else if ("countdown".equals(mode)) addMinute();
-            }, false, canUseModeAction);
-        addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
-            if ("countdown".equals(mode)) command("countdown", "stop");
-            else command("timer", "stop");
-        }, false, !"clock".equals(mode));
+        addIconButton(actionRow, "\u25cf", context.getString(R.string.floating_clock_snap_to_edge_description),
+            this::snapToNearestEdge, false);
+        boolean locked = settings.optBoolean("lockPosition", false);
+        addIconButton(actionRow, locked ? "\u25a3" : "\u25a1",
+            context.getString(locked ? R.string.floating_clock_unlock_description : R.string.floating_clock_lock_description),
+            () -> toggleLock(settings), locked);
         panel.addView(actionRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
         LinearLayout waveformRow = row();
@@ -587,6 +588,7 @@ final class FloatingClockOverlay {
                 downLeft = params.x;
                 downTop = params.y;
                 dragging = false;
+                downOnTimerAction = isTimerActionTap(event);
                 dragEnabled = !engine.getSettings().optBoolean("lockPosition", false);
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -603,7 +605,7 @@ final class FloatingClockOverlay {
                 float dx = event.getRawX() - downX;
                 float dy = event.getRawY() - downY;
                 // Track movement even while position is locked so a swipe is never dispatched as a tap.
-                if (!dragging && Math.hypot(dx, dy) > dp(5)) dragging = true;
+                if (!dragging && Math.hypot(dx, dy) > touchSlop) dragging = true;
                 if (dragEnabled && dragging) {
                     params.x = downLeft + Math.round(dx);
                     params.y = downTop + Math.round(dy);
@@ -620,20 +622,27 @@ final class FloatingClockOverlay {
                 if (suppressTapAfterPinch) {
                     suppressTapAfterPinch = false;
                     dragging = false;
+                    downOnTimerAction = false;
                     return true;
                 }
-                if (dragging && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
-                else savePosition();
+                boolean cancelled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                if (dragging && dragEnabled && !cancelled
+                    && engine.getSettings().optBoolean("snapToEdge", true)) snapToNearestEdge();
+                else if (!dragging || dragEnabled) savePosition();
                 if (!dragging && event.getActionMasked() == MotionEvent.ACTION_UP) {
                     // The drag listener owns the gesture stream, so explicitly dispatch
                     // the completed tap through the real clickable view. This preserves
                     // normal click semantics without allowing ACTION_MOVE to be mistaken
                     // for a tap.
-                    if (isTimerActionTap(event)) timerAction.performClick();
-                    else header.performClick();
+                    if (downOnTimerAction) {
+                        if (isTimerActionTap(event)) timerAction.performClick();
+                    } else {
+                        header.performClick();
+                    }
                 }
                 else if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
                 dragging = false;
+                downOnTimerAction = false;
                 return true;
             default:
                 return true;
@@ -701,9 +710,7 @@ final class FloatingClockOverlay {
     }
 
     private boolean isTimerActionTap(MotionEvent event) {
-        String mode = engine.getState().optString("mode", "clock");
         return timerAction.getVisibility() == View.VISIBLE
-            && ("timer".equals(mode) || "countdown".equals(mode))
             && event.getX() >= timerAction.getLeft()
             && event.getX() <= timerAction.getRight()
             && event.getY() >= timerAction.getTop()
@@ -712,7 +719,11 @@ final class FloatingClockOverlay {
 
     private void performTimerAction() {
         String mode = engine.getState().optString("mode", "clock");
-        command(mode, expanded ? "reset" : "stopOrReset");
+        if ("clock".equals(mode)) {
+            setMode("timer");
+            mode = "timer";
+        }
+        command(mode, "toggle");
     }
 
     private void snapToNearestEdge() {
@@ -945,6 +956,9 @@ final class FloatingClockOverlay {
                 Math.round(base.paddingBottom * scale));
             if (base.textSize >= 0f && view instanceof TextView) {
                 ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+            }
+            if (view == panel) {
+                panel.setMinimumWidth(scaledDimension(dp(248), scale));
             }
             if (view == timerAction) {
                 android.graphics.drawable.Drawable background = timerAction.getBackground();
