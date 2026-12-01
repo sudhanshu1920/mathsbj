@@ -137,6 +137,17 @@ test("expanded overlay exposes exactly the eight required controls", () => {
   assert.match(panel, /\(\) -> toggleLock\(settings\)/);
 });
 
+test("Floating Off cancels overlay animations and waveform work before removing the window", () => {
+  const dismiss = between(overlay, "void dismiss()", "private void buildViews()");
+  assert.match(dismiss, /handler\.removeCallbacks\(collapse\)/);
+  assert.match(dismiss, /handler\.removeCallbacks\(snapFrame\)/);
+  assert.match(dismiss, /handler\.removeCallbacks\(morphFrame\)/);
+  assert.match(dismiss, /panel\.animate\(\)\.cancel\(\)/);
+  assert.match(dismiss, /waveformLeft\.stop\(\)/);
+  assert.match(dismiss, /waveformRight\.stop\(\)/);
+  assert.match(dismiss, /windowManager\.removeViewImmediate\(root\)/);
+});
+
 test("position lock blocks drag and snap while preserving independent pinch resizing", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
   assert.match(drag, /dragEnabled = !engine\.getSettings\(\)\.optBoolean\("lockPosition", false\)/);
