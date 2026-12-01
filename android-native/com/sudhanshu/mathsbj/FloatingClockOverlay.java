@@ -477,8 +477,11 @@ final class FloatingClockOverlay {
         ViewMetrics dateBase = baseMetrics.get(date);
         if (headerBase != null) headerBase.width = dp(value ? 264 : 184);
         if (dateBase != null) dateBase.width = dp(value ? 264 : 184);
-        applyScaledMetrics(root, appliedSizePct > 0 ? appliedSizePct / 100f : 1f);
-        applyCompactDigitScale(appliedSizePct > 0 ? appliedSizePct : 100);
+        int requestedSizePct = engine.getSettings().optInt("sizePct", 100);
+        int nextSizePct = Math.min(maxAllowedSizePct(), requestedSizePct);
+        appliedSizePct = nextSizePct;
+        applyScaledMetrics(root, nextSizePct / 100f);
+        applyCompactDigitScale(nextSizePct);
         root.setBackground(background(false));
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
