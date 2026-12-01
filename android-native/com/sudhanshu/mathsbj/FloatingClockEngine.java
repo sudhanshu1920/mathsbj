@@ -139,7 +139,7 @@ final class FloatingClockEngine {
         if ("start".equals(action) && !running) {
             timer.put("running", true);
             timer.put("startedAtMs", now);
-        } else if ("pause".equals(action) && running) {
+        } else if (("pause".equals(action) || "stop".equals(action)) && running) {
             timer.put("accumulatedMs", timerElapsed(timer, now));
             timer.put("startedAtMs", JSONObject.NULL);
             timer.put("running", false);
@@ -163,7 +163,7 @@ final class FloatingClockEngine {
                 timer.put("laps", laps);
             }
         } else if (!"start".equals(action) && !"pause".equals(action)
-            && !"reset".equals(action) && !"lap".equals(action)) {
+            && !"stop".equals(action) && !"reset".equals(action) && !"lap".equals(action)) {
             throw new IllegalArgumentException("Timer action is invalid.");
         }
     }
@@ -185,7 +185,7 @@ final class FloatingClockEngine {
                 countdown.put("running", true);
                 countdown.put("finished", false);
             }
-        } else if ("pause".equals(action) && countdown.optBoolean("running", false)) {
+        } else if (("pause".equals(action) || "stop".equals(action)) && countdown.optBoolean("running", false)) {
             countdown.put("remainingMs", countdownRemaining(countdown, now));
             countdown.put("endsAtMs", JSONObject.NULL);
             countdown.put("running", false);
@@ -209,7 +209,7 @@ final class FloatingClockEngine {
                 FloatingClockStore.saveSettings(context, settings);
             }
         } else if (!"start".equals(action) && !"pause".equals(action)
-            && !"reset".equals(action) && !"add".equals(action)) {
+            && !"stop".equals(action) && !"reset".equals(action) && !"add".equals(action)) {
             throw new IllegalArgumentException("Countdown action is invalid.");
         }
     }
