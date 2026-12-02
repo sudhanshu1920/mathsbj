@@ -24,6 +24,7 @@ import android.view.animation.LinearInterpolator;
 import android.view.WindowMetrics;
 import android.content.res.Configuration;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -47,7 +48,7 @@ final class FloatingClockOverlay {
     private final int touchSlop;
     private LinearLayout root;
     private LinearLayout panel;
-    private LinearLayout header;
+    private FrameLayout header;
     private TextView value;
     private TextView date;
     private TextView runningDot;
@@ -104,7 +105,6 @@ final class FloatingClockOverlay {
             float scale = morphFrom + (morphTo - morphFrom) * progress;
             root.setScaleX(scale);
             root.setScaleY(scale);
-            updateLayout();
             if (progress < 0.999f) {
                 handler.postDelayed(this, 16L);
             } else {
@@ -270,6 +270,7 @@ final class FloatingClockOverlay {
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
         applyScaleAndPalette(settings);
+        fitCompactDigitsToSafeWidth();
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
             if (waveformLeft != null) waveformLeft.stop();
@@ -325,9 +326,9 @@ final class FloatingClockOverlay {
         root.setBackground(background(false));
         root.setElevation(dp(14));
 
-        header = new LinearLayout(context);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setOrientation(LinearLayout.HORIZONTAL);
+        header = new FrameLayout(context);
+        header.setClipChildren(false);
+        header.setClipToPadding(false);
         modeIcon = iconText("\u23f1", context.getString(R.string.floating_clock_timer_mode));
         timerAction = iconText("\u25b6", context.getString(R.string.floating_clock_start_description));
         timerAction.setTextSize(12f);
@@ -351,13 +352,29 @@ final class FloatingClockOverlay {
         value.setIncludeFontPadding(false);
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(76));
+        value.setPadding(dp(56), 0, dp(56), 0);
         value.setFontFeatureSettings("tnum");
         runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
-        header.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
-        header.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
-        header.addView(value, new LinearLayout.LayoutParams(0, dp(34), 1f));
-        header.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
+        // The time view spans the entire capsule and owns the true center anchor.
+        // Side controls are overlaid at the edges, never used to calculate the
+        // available text width; changing digit size therefore cannot move center.
+        FrameLayout.LayoutParams valueParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        header.addView(value, valueParams);
+
+        LinearLayout headerControls = new LinearLayout(context);
+        headerControls.setOrientation(LinearLayout.HORIZONTAL);
+        headerControls.setGravity(Gravity.CENTER_VERTICAL);
+        headerControls.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
+        headerControls.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
+        FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
+        header.addView(headerControls, controlsParams);
+
+        FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(
+            dp(12), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
+        header.addView(runningDot, dotParams);
         root.addView(header, new LinearLayout.LayoutParams(dp(184), dp(38)));
 
         date = new TextView(context);
@@ -853,7 +870,8 @@ final class FloatingClockOverlay {
     private void updateLayout() {
         if (!attached) return;
         try {
-            root.requestLayout();
+            // updateViewLayout is sufficient for window-position/size changes.
+            // Do not force a full child re-measure on every drag or animation frame.
             windowManager.updateViewLayout(root, params);
         }
         catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
@@ -946,13 +964,34 @@ final class FloatingClockOverlay {
         if (value == null) return;
         int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
         int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
-        if (effectiveDigitPct == appliedCompactDigitSizePct && safeWidgetSize == appliedCompactBaseSizePct) return;
         ViewMetrics base = baseMetrics.get(value);
         if (base == null || base.textSize < 0f) return;
         float scale = safeWidgetSize / 100f * effectiveDigitPct / 100f;
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+        int symmetricInset = Math.round(dp(56) * safeWidgetSize / 100f);
+        value.setPadding(symmetricInset, 0, symmetricInset, 0);
+        fitCompactDigitsToSafeWidth();
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = safeWidgetSize;
+    }
+
+    private void fitCompactDigitsToSafeWidth() {
+        if (value == null || header == null || value.getText().length() == 0) return;
+        int headerWidth = header.getWidth();
+        if (headerWidth <= 0) {
+            ViewGroup.LayoutParams layout = header.getLayoutParams();
+            if (layout == null || layout.width <= 0) return;
+            headerWidth = layout.width;
+        }
+        int availableWidth = headerWidth - value.getPaddingLeft() - value.getPaddingRight();
+        if (availableWidth <= 0) return;
+        float measuredWidth = value.getPaint().measureText(value.getText().toString());
+        if (measuredWidth <= availableWidth || measuredWidth <= 0f) return;
+        float minimumTextSize = android.util.TypedValue.applyDimension(
+            android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
+        float fittedSize = Math.max(minimumTextSize,
+            value.getTextSize() * availableWidth / measuredWidth * 0.96f);
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fittedSize);
     }
 
     private void applyScaledMetrics(View view, float scale) {
