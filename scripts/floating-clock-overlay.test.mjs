@@ -60,7 +60,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.equal((compactHeader.match(/header\.addView\(timerAction,/g) ?? []).length, 1);
+  assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
@@ -159,7 +159,7 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   assert.match(overlay, /timerAction\.animate\(\)\.scaleX\(1f\)\.scaleY\(1f\)\.alpha\(1f\)\.setDuration\(150L\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.equal((compactHeader.match(/header\.addView\(timerAction,/g) ?? []).length, 1);
+  assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
 });
 
