@@ -198,6 +198,17 @@ test("compact countdown resumes the preserved remaining duration after Stop", ()
   }
 });
 
+test("expanded Start after Stop resets to zero while Pause remains resumable", () => {
+  const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
+  const start = timer.slice(timer.indexOf('} else if ((toggle || "start".equals(action)) && !running)'), timer.indexOf('} else if ("pause".equals(action)'));
+  assert.match(start, /timer\.optBoolean\("stopped", false\)/);
+  assert.match(start, /timer\.put\("accumulatedMs", 0L\)/);
+  assert.match(start, /timer\.put\("laps", new JSONArray\(\)\)/);
+  const pause = timer.slice(timer.indexOf('} else if ("pause".equals(action)'), timer.indexOf('} else if ("stop".equals(action)'));
+  assert.match(pause, /timer\.put\("stopped", false\)/);
+  assert.doesNotMatch(pause, /accumulatedMs", 0L/);
+});
+
 test("rapid compact taps remain a deterministic two-state toggle", () => {
   let running = false;
   for (let tap = 0; tap < 300; tap += 1) {
