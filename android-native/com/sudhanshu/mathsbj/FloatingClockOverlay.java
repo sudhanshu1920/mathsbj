@@ -325,7 +325,6 @@ final class FloatingClockOverlay {
     private void buildViews() {
         root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(8), dp(5), dp(8), dp(5));
         root.setBackground(background(false));
         root.setElevation(dp(14));
 
@@ -976,11 +975,11 @@ final class FloatingClockOverlay {
         int measuredHeight = root == null ? 0 : root.getHeight();
         if (measuredWidth <= 0) {
             int widthDp = expanded ? 264 : effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
-            measuredWidth = dp(widthDp) + (root == null ? 0 : root.getPaddingLeft() + root.getPaddingRight());
+            measuredWidth = dp(widthDp);
         }
         if (measuredHeight <= 0) {
             int heightDp = expanded ? 38 : Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
-            measuredHeight = dp(heightDp) + (root == null ? 0 : root.getPaddingTop() + root.getPaddingBottom());
+            measuredHeight = dp(heightDp);
         }
         float maximumRadius = Math.max(0f, Math.min(measuredWidth, measuredHeight) / 2f);
         drawable.setCornerRadius(Math.min(radiusPx, maximumRadius));
