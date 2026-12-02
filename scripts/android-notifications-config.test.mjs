@@ -74,7 +74,7 @@ test('configures local notification permissions, plugin and reboot/time-change r
   assert.match(plugin, /formatter\.setLenient\(false\)/);
   assert.match(plugin, /MathMasterHomeWidgetProvider\.syncProgressSnapshot\(/);
   assert.match(plugin, /requestPermission/);
-  const reminders = read('src/lib/dailyTargetReminders.ts');
+  const reminders = await readFile(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../src/lib/dailyTargetReminders.ts'), 'utf8');
   assert.match(reminders, /const queueNativeWidgetSync = \(\): void =>/);
   assert.match(reminders, /else queueNativeWidgetSync\(\)/);
   assert.doesNotMatch(reminders, /const onProgressPersisted = \(\) => \{\s+if \(!getBackgroundNotificationsEnabled\(\)\) return;/);
