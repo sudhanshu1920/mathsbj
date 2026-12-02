@@ -62,6 +62,36 @@ public class DailyTargetReminderPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void syncWidgetProgress(PluginCall call) {
+        try {
+            Integer targetValue = call.getInt("targetMinutes");
+            Double elapsedValue = call.getDouble("elapsedSeconds");
+            Integer currentStreak = call.getInt("currentStreak");
+            String dayKey = call.getString("dayKey");
+            String completedDaysJson = call.getString("completedDaysJson");
+
+            if (targetValue == null || targetValue < 1 || targetValue > 1440
+                || elapsedValue == null || Double.isNaN(elapsedValue) || Double.isInfinite(elapsedValue)
+                || elapsedValue < 0d || elapsedValue > 86400d
+                || currentStreak == null || currentStreak < 0 || currentStreak > 1000000
+                || dayKey == null || !dayKey.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                call.reject("Invalid local study progress snapshot.");
+                return;
+            }
+
+            MathMasterHomeWidgetProvider.syncProgressSnapshot(
+                getContext(), targetValue, (long) Math.floor(elapsedValue),
+                currentStreak, dayKey, sanitizeCompletedDaysJson(completedDaysJson)
+            );
+            JSObject result = new JSObject();
+            result.put("synced", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Unable to sync local study widget progress.", error);
+        }
+    }
+
+    @PluginMethod
     public void syncDailyTarget(PluginCall call) {
         try {
             Boolean enabledValue = call.getBoolean("enabled");
