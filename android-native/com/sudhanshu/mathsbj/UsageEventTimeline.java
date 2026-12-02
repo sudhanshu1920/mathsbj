@@ -36,7 +36,15 @@ final class UsageEventTimeline {
         }
     }
 
+    private static final long CONSERVATIVE_EVENT_HISTORY_WINDOW_MILLIS = 3L * 24L * 60L * 60L * 1000L;
+
     private UsageEventTimeline() {}
+
+    /** Android retains UsageEvents for only a few days; avoid presenting older partial event timelines as complete. */
+    static boolean isWithinConservativeEventHistoryWindow(long eventStartMillis, long nowMillis) {
+        return eventStartMillis >= 0L && eventStartMillis <= nowMillis
+            && nowMillis - eventStartMillis <= CONSERVATIVE_EVENT_HISTORY_WINDOW_MILLIS;
+    }
 
     static long measure(List<Event> source, long startMillis, long endMillis, String excludedPackage) {
         if (source == null || startMillis >= endMillis) return 0L;
