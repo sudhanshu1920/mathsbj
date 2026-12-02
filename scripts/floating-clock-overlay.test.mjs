@@ -7,6 +7,8 @@ const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Flo
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
 const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
+const types = readFileSync(new URL("../src/features/floating-clock/types.ts", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -74,8 +76,9 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /root\.addView\(header, new LinearLayout\.LayoutParams\(dp\(184\), dp\(38\)\)\)/);
   assert.match(overlay, /root\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
   assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
-  assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
-  assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerLayout\.height = dp\(value \? 38 : compactHeightDp\)/);
+  assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : compactWidthDp\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(scaledDimension\(dp\(248\), scale\)\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
@@ -91,7 +94,8 @@ test("compact digit sizing is independent from widget scaling and expanded typog
   assert.match(overlay, /compactDigitSizePct = Math\.max\(80, Math\.min\(180/);
   assert.match(overlay, /int effectiveDigitPct = expanded \? 100 : compactDigitSizePct/);
   assert.match(overlay, /applyCompactDigitScale\(sizePct\)/);
-  assert.match(overlay, /base\.textSize \* scale/);
+  assert.match(overlay, /float textScale = expanded \? safeWidgetSize \/ 100f : effectiveDigitPct \/ 100f/);
+  assert.match(overlay, /base\.textSize \* textScale/);
   assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
   assert.match(store, /compactDigitSizePct/);
   assert.match(controller, /sizePct: Math.max/);
@@ -138,6 +142,25 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
   assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d:%02d"/);
   assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d"/);
   assert.match(formatter, /Math\.max\(0L, durationMs\)/);
+});
+
+test("compact clock width, height, corner radius, and timer digits are independent persisted settings", () => {
+  for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct"]) {
+    assert.match(types, new RegExp(key));
+    assert.match(store, new RegExp(key));
+    assert.match(engine, new RegExp('"'+key+'"'));
+  }
+  assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 184, 176, 320\)/);
+  assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 38, 34, 88\)/);
+  assert.match(controller, /boundedInteger\(settings\.cornerRadiusDp, 32, 4, 48\)/);
+  assert.match(panel, /aria-label="Compact clock width"/);
+  assert.match(panel, /aria-label="Compact clock height"/);
+  assert.match(panel, /aria-label="Compact clock corner radius"/);
+  assert.match(panel, /aria-label="Compact timer digit size"/);
+  assert.match(panel, /Reset compact size/);
+  assert.match(overlay, /effectiveCompactWidthDp\(/);
+  assert.match(overlay, /Keep the overlay's visual center fixed when its bounds change/);
+  assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
 });
 
 test("compact control is exactly one binary Start/Stop toggle", () => {
@@ -314,8 +337,9 @@ test("timer transitions no longer depend on obsolete two-stage stop-reset metada
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
   assert.match(overlay, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : 184\)/);
-  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
+  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : compactWidthDp\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
@@ -350,8 +374,9 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
   assert.match(overlay, /int width;\s+int height;/);
-  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : 184\)/);
-  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : 184\)/);
+  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
+  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : compactWidthDp\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);

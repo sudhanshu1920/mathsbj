@@ -27,12 +27,23 @@ final class FloatingClockStore {
     }
 
     static JSONObject readSettings(Context context) {
-        JSONObject defaults = defaultSettings();
         try {
-            JSONObject stored = new JSONObject(prefs(context).getString(KEY_SETTINGS, ""));
+            return normalizeSettings(new JSONObject(prefs(context).getString(KEY_SETTINGS, "")));
+        } catch (JSONException | RuntimeException error) {
+            return defaultSettings();
+        }
+    }
+
+    static JSONObject normalizeSettings(JSONObject stored) {
+        JSONObject defaults = defaultSettings();
+        if (stored == null) return defaults;
+        try {
             JSONArray presets = stored.optJSONArray("presetsMs");
             defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 80, 200));
             defaults.put("compactDigitSizePct", clamp(stored.optInt("compactDigitSizePct", 100), 80, 180));
+            defaults.put("compactWidthDp", clamp(stored.optInt("compactWidthDp", 184), 176, 320));
+            defaults.put("compactHeightDp", clamp(stored.optInt("compactHeightDp", 38), 34, 88));
+            defaults.put("cornerRadiusDp", clamp(stored.optInt("cornerRadiusDp", 32), 4, 48));
             defaults.put("opacityPct", clamp(stored.optInt("opacityPct", 100), 30, 100));
             defaults.put("theme", validTheme(stored.optString("theme", "auto")));
             defaults.put("showSeconds", stored.optBoolean("showSeconds", true));
@@ -52,10 +63,10 @@ final class FloatingClockStore {
                 }
             }
             defaults.put("presetsMs", safePresets);
-            return defaults;
         } catch (JSONException | RuntimeException error) {
-            return defaults;
+            return defaultSettings();
         }
+        return defaults;
     }
 
     static void saveState(Context context, JSONObject state) {
@@ -65,9 +76,8 @@ final class FloatingClockStore {
     }
 
     static void saveSettings(Context context, JSONObject settings) {
-        if (!prefs(context).edit().putString(KEY_SETTINGS, settings.toString()).commit()) {
-            throw new IllegalStateException("Floating Clock settings could not be saved.");
-        }
+        JSONObject safeSettings = normalizeSettings(settings);
+        prefs(context).edit().putString(KEY_SETTINGS, safeSettings.toString()).apply();
     }
 
     static JSONObject defaultState() {
@@ -101,6 +111,9 @@ final class FloatingClockStore {
         try {
             settings.put("sizePct", 100);
             settings.put("compactDigitSizePct", 100);
+            settings.put("compactWidthDp", 184);
+            settings.put("compactHeightDp", 38);
+            settings.put("cornerRadiusDp", 32);
             settings.put("opacityPct", 100);
             settings.put("theme", "auto");
             settings.put("showSeconds", true);

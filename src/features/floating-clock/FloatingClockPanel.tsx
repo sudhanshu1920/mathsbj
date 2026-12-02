@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
-import { Clock3, LockKeyhole, Minus, Pause, Play, Plus, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
+import { Clock3, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
 import { useDesktopMode } from '@/hooks/use-desktop-mode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { elapsedTimerMs, formatClockDate, formatClockTime, formatDuration, remainingCountdownMs } from './clockEngine';
 import { FLOATING_CLOCK_STRINGS as strings } from './strings';
 import { useFloatingClock } from './useFloatingClock';
-import type { ClockMode, ClockSettings } from './types';
+import { DEFAULT_CLOCK_SETTINGS, type ClockMode, type ClockSettings } from './types';
 
 interface FloatingClockPanelProps {
   open: boolean;
@@ -192,7 +192,21 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
           {state.mode === 'clock' ? <Clock3 size={14} /> : <Timer size={14} />}
           {state.mode}
         </div>
-        <p className="mt-2 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground" aria-live="polite">{preview}</p>
+        <div
+          className="mx-auto mt-2 flex max-w-full items-center justify-center overflow-visible border border-emerald-300/30 bg-emerald-950/80 px-2 text-white shadow-lg"
+          style={{
+            width: `${settings.compactWidthDp}px`,
+            maxWidth: '100%',
+            minHeight: `${settings.compactHeightDp}px`,
+            borderRadius: `${settings.cornerRadiusDp}px`,
+          }}
+        >
+          <p
+            className="whitespace-nowrap font-mono font-bold tabular-nums tracking-tight"
+            style={{ fontSize: `${23 * settings.compactDigitSizePct / 100}px` }}
+            aria-live="polite"
+          >{preview}</p>
+        </div>
         {state.mode === 'clock' && settings.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
           <div className="mt-3 flex justify-center gap-2">
@@ -273,18 +287,43 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               {strings.resetAppearance}
             </Button>
           </div>
-          <div className="floating-clock-digit-control col-span-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-400/15 bg-emerald-500/[0.045] px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-foreground">Compact timer digits</p>
-              <p className="text-[11px] text-muted-foreground">Number size only · {settings.compactDigitSizePct}%</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button size="icon" variant="outline" className="h-9 w-9 rounded-xl" disabled={settings.compactDigitSizePct <= 80}
-                onClick={() => changeSetting('compactDigitSizePct', Math.max(80, settings.compactDigitSizePct - 5))}
-                aria-label="Decrease compact timer number size"><Minus size={15} /></Button>
-              <Button size="icon" variant="outline" className="h-9 w-9 rounded-xl" disabled={settings.compactDigitSizePct >= 180}
-                onClick={() => changeSetting('compactDigitSizePct', Math.min(180, settings.compactDigitSizePct + 5))}
-                aria-label="Increase compact timer number size"><Plus size={15} /></Button>
+          <div className="col-span-2 grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
+            <label className="space-y-1 text-xs">
+              Compact clock width · {settings.compactWidthDp} dp
+              <input className="w-full accent-primary" type="range" min="176" max="320" step="2"
+                value={settings.compactWidthDp}
+                onChange={(event) => changeSetting('compactWidthDp', Number(event.target.value))}
+                aria-label="Compact clock width" />
+            </label>
+            <label className="space-y-1 text-xs">
+              Compact clock height · {settings.compactHeightDp} dp
+              <input className="w-full accent-primary" type="range" min="34" max="88" step="1"
+                value={settings.compactHeightDp}
+                onChange={(event) => changeSetting('compactHeightDp', Number(event.target.value))}
+                aria-label="Compact clock height" />
+            </label>
+            <label className="col-span-2 space-y-1 text-xs">
+              Compact timer digits · {settings.compactDigitSizePct}%
+              <input className="w-full accent-primary" type="range" min="80" max="180" step="5"
+                value={settings.compactDigitSizePct}
+                onChange={(event) => changeSetting('compactDigitSizePct', Number(event.target.value))}
+                aria-label="Compact timer digit size" />
+            </label>
+            <label className="col-span-2 space-y-1 text-xs">
+              Compact clock corner radius · {settings.cornerRadiusDp} dp
+              <input className="w-full accent-primary" type="range" min="4" max="48" step="1"
+                value={settings.cornerRadiusDp}
+                onChange={(event) => changeSetting('cornerRadiusDp', Number(event.target.value))}
+                aria-label="Compact clock corner radius" />
+            </label>
+            <div className="col-span-2 flex justify-end">
+              <Button size="sm" variant="outline" onClick={() => void saveSettings({
+                ...settings,
+                compactWidthDp: DEFAULT_CLOCK_SETTINGS.compactWidthDp,
+                compactHeightDp: DEFAULT_CLOCK_SETTINGS.compactHeightDp,
+                cornerRadiusDp: DEFAULT_CLOCK_SETTINGS.cornerRadiusDp,
+                compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct,
+              })}>Reset compact size</Button>
             </div>
           </div>
           <label className="space-y-1 text-xs">{strings.opacity} · {settings.opacityPct}%

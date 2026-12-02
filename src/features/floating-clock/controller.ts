@@ -51,15 +51,28 @@ export interface FloatingClockController {
   addListener(event: FloatingClockEvent, listener: FloatingClockEventListener): Promise<PluginListenerHandle | { remove: () => void }>;
 }
 
-const clampSettings = (settings: ClockSettings): ClockSettings => ({
+const boundedInteger = (value: unknown, fallback: number, minimum: number, maximum: number): number => {
+  const numeric = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(numeric)
+    ? Math.max(minimum, Math.min(maximum, Math.round(numeric)))
+    : fallback;
+};
+
+const clampSettings = (settings: Partial<ClockSettings>): ClockSettings => ({
   ...DEFAULT_CLOCK_SETTINGS,
   ...settings,
-  sizePct: Math.max(80, Math.min(200, Math.round(settings.sizePct))),
-  compactDigitSizePct: Math.max(80, Math.min(180, Math.round(settings.compactDigitSizePct ?? 100))),
-  opacityPct: Math.max(30, Math.min(100, Math.round(settings.opacityPct))),
-  ringSeconds: Math.max(5, Math.min(120, Math.round(settings.ringSeconds))),
-  lastCountdownMs: Math.max(0, Math.floor(settings.lastCountdownMs)),
-  presetsMs: settings.presetsMs.filter((value) => Number.isFinite(value) && value > 0).slice(0, 6),
+  sizePct: boundedInteger(settings.sizePct, 100, 80, 200),
+  compactDigitSizePct: boundedInteger(settings.compactDigitSizePct, 100, 80, 180),
+  compactWidthDp: boundedInteger(settings.compactWidthDp, 184, 176, 320),
+  compactHeightDp: boundedInteger(settings.compactHeightDp, 38, 34, 88),
+  cornerRadiusDp: boundedInteger(settings.cornerRadiusDp, 32, 4, 48),
+  opacityPct: boundedInteger(settings.opacityPct, 100, 30, 100),
+  ringSeconds: boundedInteger(settings.ringSeconds, 20, 5, 120),
+  lastCountdownMs: Number.isFinite(Number(settings.lastCountdownMs))
+    ? Math.max(0, Math.floor(Number(settings.lastCountdownMs))) : 0,
+  presetsMs: Array.isArray(settings.presetsMs)
+    ? settings.presetsMs.filter((value) => Number.isFinite(value) && value > 0).slice(0, 6)
+    : [],
 });
 
 function readSaved(): { state: ClockState; settings: ClockSettings } {
