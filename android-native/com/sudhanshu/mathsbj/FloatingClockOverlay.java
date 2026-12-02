@@ -273,7 +273,7 @@ final class FloatingClockOverlay {
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
         applyScaleAndPalette(settings);
-        fitCompactDigitsToSafeWidth();
+        fitCompactDigitsToContainer();
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
             if (waveformLeft != null) waveformLeft.stop();
@@ -932,7 +932,7 @@ final class FloatingClockOverlay {
                 }
                 clampPosition();
                 root.setBackground(background(false, settings));
-                fitCompactDigitsToSafeWidth();
+                fitCompactDigitsToContainer();
                 updateLayout();
                 savePosition();
             });
@@ -1026,28 +1026,43 @@ final class FloatingClockOverlay {
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * textScale);
         int symmetricInset = Math.round(dp(56) * safeWidgetSize / 100f);
         value.setPadding(symmetricInset, 0, symmetricInset, 0);
-        fitCompactDigitsToSafeWidth();
+        fitCompactDigitsToContainer();
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = expanded ? safeWidgetSize : 100;
     }
 
-    private void fitCompactDigitsToSafeWidth() {
+    private void fitCompactDigitsToContainer() {
         if (value == null || header == null || value.getText().length() == 0) return;
-        int headerWidth = header.getWidth();
-        if (headerWidth <= 0) {
-            ViewGroup.LayoutParams layout = header.getLayoutParams();
-            if (layout == null || layout.width <= 0) return;
-            headerWidth = layout.width;
-        }
+        ViewGroup.LayoutParams layout = header.getLayoutParams();
+        int headerWidth = header.getWidth() > 0 ? header.getWidth()
+            : layout == null ? 0 : layout.width;
+        int headerHeight = header.getHeight() > 0 ? header.getHeight()
+            : layout == null ? 0 : layout.height;
         int availableWidth = headerWidth - value.getPaddingLeft() - value.getPaddingRight();
-        if (availableWidth <= 0) return;
+        int availableHeight = headerHeight - value.getPaddingTop() - value.getPaddingBottom();
+        if (availableWidth <= 0 || availableHeight <= 0) return;
+
+        float currentSize = value.getTextSize();
+        float fittedSize = currentSize;
         float measuredWidth = value.getPaint().measureText(value.getText().toString());
-        if (measuredWidth <= availableWidth || measuredWidth <= 0f) return;
+        if (measuredWidth > availableWidth && measuredWidth > 0f) {
+            fittedSize = Math.min(fittedSize, currentSize * availableWidth / measuredWidth * 0.96f);
+        }
+        android.graphics.Paint.FontMetrics metrics = value.getPaint().getFontMetrics();
+        float measuredHeight = metrics.descent - metrics.ascent;
+        if (measuredHeight > availableHeight && measuredHeight > 0f) {
+            fittedSize = Math.min(fittedSize, currentSize * availableHeight / measuredHeight * 0.92f);
+        }
         float minimumTextSize = android.util.TypedValue.applyDimension(
             android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
-        float fittedSize = Math.max(minimumTextSize,
-            value.getTextSize() * availableWidth / measuredWidth * 0.96f);
-        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fittedSize);
+        // Honor the minimum readable size unless the actual container cannot fit it.
+        float widthFloor = availableWidth * currentSize / Math.max(1f, measuredWidth);
+        float heightFloor = availableHeight * currentSize / Math.max(1f, measuredHeight);
+        float safeMinimum = Math.min(minimumTextSize, Math.min(widthFloor, heightFloor));
+        fittedSize = Math.max(safeMinimum, fittedSize);
+        if (fittedSize < currentSize) {
+            value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fittedSize);
+        }
     }
 
     private void applyScaledMetrics(View view, float scale) {

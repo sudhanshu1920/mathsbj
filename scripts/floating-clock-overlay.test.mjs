@@ -118,7 +118,9 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
   assert.match(compactHeader, /value\.setPadding\(dp\(56\), 0, dp\(56\), 0\)/);
   assert.match(overlay, /int symmetricInset = Math\.round\(dp\(56\) \* safeWidgetSize \/ 100f\)/);
-  assert.match(overlay, /private void fitCompactDigitsToSafeWidth\(\)/);
+  assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
+  assert.match(overlay, /int availableHeight = headerHeight - value\.getPaddingTop\(\) - value\.getPaddingBottom\(\)/);
+  assert.match(overlay, /metrics\.descent - metrics\.ascent/);
   assert.match(overlay, /value\.getPaint\(\)\.measureText/);
   assert.match(overlay, /value\.setTextSize\(android\.util\.TypedValue\.COMPLEX_UNIT_PX, fittedSize\)/);
 });
@@ -160,7 +162,7 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(panel, /Reset compact size/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
-  assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+fitCompactDigitsToSafeWidth\(\)/);
+  assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+fitCompactDigitsToContainer\(\)/);
   assert.match(overlay, /Keep the overlay's visual center fixed when its bounds change/);
   assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
 });
