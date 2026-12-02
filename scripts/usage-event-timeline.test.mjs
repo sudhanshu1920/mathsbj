@@ -6,7 +6,7 @@ test("native usage aggregation handles lifecycle boundaries and percentages", ()
   const output = execFileSync("sh", ["tools/usage-event-timeline/run-tests.sh"], {
     encoding: "utf8",
   });
-  assert.match(output, /Usage aggregation: 9 scenarios passed/);
+  assert.match(output, /Usage aggregation: 10 scenarios passed/);
   assert.match(output, /UsageStats day buckets: 12 scenarios passed/);
   assert.match(output, /Widget cache policy: 5 scenarios passed/);
 });
