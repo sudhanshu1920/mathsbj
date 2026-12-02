@@ -20,7 +20,16 @@ public final class UsageEventTimelineTest {
         closesMissingEndEventsAtTheQueryBoundary();
         excludesMathMasterFromDeviceUsage();
         computesSharePercentagesAgainstTheFullTotal();
-        System.out.println("Usage aggregation: 9 scenarios passed");
+        rejectsEventWindowsOlderThanConservativeRetention();
+        System.out.println("Usage aggregation: 10 scenarios passed");
+    }
+
+    private static void rejectsEventWindowsOlderThanConservativeRetention() {
+        long now = 1_800_000_000_000L;
+        long threeDays = 3L * 24L * 60L * 60L * 1000L;
+        truth(UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays, now));
+        truth(!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays - 1L, now));
+        truth(!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now + 1L, now));
     }
 
     private static void sumsSequentialSessionsWithoutDoubleCounting() {
