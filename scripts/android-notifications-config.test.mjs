@@ -68,7 +68,14 @@ test('configures local notification permissions, plugin and reboot/time-change r
   assert.match(activity, /registerPlugin\(DailyTargetReminderPlugin\.class\)/);
   assert.match(activity, /void onNewIntent\(Intent intent\)/);
   assert.match(plugin, /syncDailyTarget/);
+  assert.match(plugin, /public void syncWidgetProgress\\(PluginCall call\\)/);
+  assert.match(plugin, /Invalid local study progress snapshot/);
+  assert.match(plugin, /MathMasterHomeWidgetProvider\\.syncProgressSnapshot\\(/);
   assert.match(plugin, /requestPermission/);
+  const reminders = read('src/lib/dailyTargetReminders.ts');
+  assert.match(reminders, /const queueNativeWidgetSync = \\(\\): void =>/);
+  assert.match(reminders, /else queueNativeWidgetSync\\(\\)/);
+  assert.doesNotMatch(reminders, /const onProgressPersisted = \\(\\) => \\{\\s+if \\(!getBackgroundNotificationsEnabled\\(\\)\\) return;/);
   assert.ok(activity.includes('registerPlugin(BackupRestorePlugin.class);'));
   assert.ok(activity.includes('registerPlugin(MathMasterWidgetsPlugin.class);'));
   assert.ok(widgetsPlugin.includes('@CapacitorPlugin(name = "MathMasterWidgets")'));
