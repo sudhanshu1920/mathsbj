@@ -309,6 +309,25 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
                 onChange={(event) => changeSetting('compactDigitSizePct', Number(event.target.value))}
                 aria-label="Compact timer digit size" />
             </label>
+            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+              <h4 className="text-xs font-semibold">{strings.compactDigitPosition}</h4>
+              <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.compactDigitOffsetXDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetXDp} onChange={(event) => changeSetting('compactDigitOffsetXDp', Number(event.target.value))} aria-label="Compact timer digits horizontal position" />
+              </label>
+              <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.compactDigitOffsetYDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetYDp} onChange={(event) => changeSetting('compactDigitOffsetYDp', Number(event.target.value))} aria-label="Compact timer digits vertical position" />
+              </label>
+              <h4 className="pt-1 text-xs font-semibold">{strings.expandedDigitPosition}</h4>
+              <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.expandedDigitOffsetXDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.expandedDigitOffsetXDp} onChange={(event) => changeSetting('expandedDigitOffsetXDp', Number(event.target.value))} aria-label="Expanded timer digits horizontal position" />
+              </label>
+              <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.expandedDigitOffsetYDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.expandedDigitOffsetYDp} onChange={(event) => changeSetting('expandedDigitOffsetYDp', Number(event.target.value))} aria-label="Expanded timer digits vertical position" />
+              </label>
+              <div className="flex justify-end">
+                <Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0, expandedDigitOffsetXDp: 0, expandedDigitOffsetYDp: 0 })}>{strings.resetDigitPosition}</Button>
+              </div>
+            </div>
             <label className="col-span-2 space-y-1 text-xs">
               Compact clock corner radius · {settings.cornerRadiusDp} dp
               <input className="w-full accent-primary" type="range" min="4" max="48" step="1"
