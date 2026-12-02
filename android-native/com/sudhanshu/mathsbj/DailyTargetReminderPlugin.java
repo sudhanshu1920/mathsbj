@@ -62,6 +62,36 @@ public class DailyTargetReminderPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void syncWidgetProgress(PluginCall call) {
+        try {
+            Integer targetValue = call.getInt("targetMinutes");
+            Double elapsedValue = call.getDouble("elapsedSeconds");
+            Integer currentStreak = call.getInt("currentStreak");
+            String dayKey = call.getString("dayKey");
+            String completedDaysJson = call.getString("completedDaysJson");
+
+            if (targetValue == null || targetValue < 1 || targetValue > 1440
+                || elapsedValue == null || Double.isNaN(elapsedValue) || Double.isInfinite(elapsedValue)
+                || elapsedValue < 0d || elapsedValue > 86400d
+                || currentStreak == null || currentStreak < 0 || currentStreak > 1000000
+                || !isValidLocalDateKey(dayKey)) {
+                call.reject("Invalid local study progress snapshot.");
+                return;
+            }
+
+            MathMasterHomeWidgetProvider.syncProgressSnapshot(
+                getContext(), targetValue, (long) Math.floor(elapsedValue),
+                currentStreak, dayKey, sanitizeCompletedDaysJson(completedDaysJson)
+            );
+            JSObject result = new JSObject();
+            result.put("synced", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Unable to sync local study widget progress.", error);
+        }
+    }
+
+    @PluginMethod
     public void syncDailyTarget(PluginCall call) {
         try {
             Boolean enabledValue = call.getBoolean("enabled");
@@ -176,6 +206,18 @@ public class DailyTargetReminderPlugin extends Plugin {
             result.put("subscribed", false);
             result.put("message", "Firebase topic subscription could not be confirmed.");
             call.resolve(result);
+        }
+    }
+
+    private static boolean isValidLocalDateKey(String value) {
+        if (value == null || !value.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+        SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        formatter.setLenient(false);
+        try {
+            Date parsed = formatter.parse(value);
+            return parsed != null && value.equals(formatter.format(parsed));
+        } catch (ParseException invalidDate) {
+            return false;
         }
     }
 

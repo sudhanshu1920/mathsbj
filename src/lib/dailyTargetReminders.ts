@@ -222,6 +222,13 @@ export const isDailyTargetComplete = (targetMinutes: number, elapsedSeconds: num
 
 interface MathMasterNotificationsPlugin {
   requestPermission(): Promise<{ granted: boolean }>;
+  syncWidgetProgress(options: {
+    targetMinutes: number;
+    elapsedSeconds: number;
+    currentStreak: number;
+    completedDaysJson: string;
+    dayKey: string;
+  }): Promise<{ synced: boolean }>;
   syncDailyTarget(options: {
     enabled: boolean;
     targetMinutes: number;
@@ -247,6 +254,7 @@ const NativeNotifications = registerPlugin<MathMasterNotificationsPlugin>('MathM
 const ENABLED_KEY = 'math-app-background-notifications-enabled-v1';
 let listenersStarted = false;
 let lastPayloadSignature = '';
+let lastWidgetProgressSignature = '';
 let lastUpdateAlertsSetting: boolean | null = null;
 let syncQueue: Promise<void> = Promise.resolve();
 let updateAlertsSyncPromise: Promise<void> | null = null;
@@ -300,39 +308,78 @@ export const getBackgroundNotificationsEnabled = (): boolean => {
   }
 };
 
-const getNativeState = (enabled = getBackgroundNotificationsEnabled()) => {
+const getWidgetProgressState = () => {
   const streak = getStreak();
   const date = todayStr();
   const record = streak.days[date];
   const elapsedSeconds = Math.max(0, Math.floor(record?.seconds ?? 0));
-  const completed = isDailyTargetComplete(streak.targetMinutes, elapsedSeconds);
   const completedDaysJson = JSON.stringify(
     Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setHours(12, 0, 0, 0);
-      date.setDate(date.getDate() - (6 - index));
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const dayOfMonth = String(date.getDate()).padStart(2, '0');
+      const day = new Date();
+      day.setHours(12, 0, 0, 0);
+      day.setDate(day.getDate() - (6 - index));
+      const year = day.getFullYear();
+      const month = String(day.getMonth() + 1).padStart(2, '0');
+      const dayOfMonth = String(day.getDate()).padStart(2, '0');
       const dateKey = `${year}-${month}-${dayOfMonth}`;
       return streak.days[dateKey]?.completed === true ? dateKey : null;
     }).filter((date): date is string => date !== null),
   );
 
   return {
-    // Preserve the user's opt-in separately from today's completion state so
-    // Android can cancel today's alarms and still retain tomorrow's noon alarm.
-    enabled: enabled && streak.enabled,
     targetMinutes: streak.targetMinutes,
     elapsedSeconds,
     currentStreak: streak.current,
     completedDaysJson,
-    completed,
     dayKey: date,
+    streakEnabled: streak.enabled,
+  };
+};
+
+const getNativeState = (enabled = getBackgroundNotificationsEnabled()) => {
+  const progress = getWidgetProgressState();
+  return {
+    // Preserve the user's opt-in separately from today's completion state so
+    // Android can cancel today's alarms and still retain tomorrow's noon alarm.
+    enabled: enabled && progress.streakEnabled,
+    targetMinutes: progress.targetMinutes,
+    elapsedSeconds: progress.elapsedSeconds,
+    currentStreak: progress.currentStreak,
+    completedDaysJson: progress.completedDaysJson,
+    completed: isDailyTargetComplete(progress.targetMinutes, progress.elapsedSeconds),
+    dayKey: progress.dayKey,
     scheduleMinutesJson: JSON.stringify(DAILY_REMINDER_MINUTES),
     marathiMessagesJson: JSON.stringify(MARATHI_REMINDER_MESSAGES),
     hindiMessagesJson: JSON.stringify(HINDI_REMINDER_MESSAGES),
   };
+};
+
+const queueNativeWidgetSync = (): void => {
+  if (!Capacitor.isNativePlatform()) return;
+  const progress = getWidgetProgressState();
+  const state = {
+    targetMinutes: progress.targetMinutes,
+    elapsedSeconds: progress.elapsedSeconds,
+    currentStreak: progress.currentStreak,
+    completedDaysJson: progress.completedDaysJson,
+    dayKey: progress.dayKey,
+  };
+  const signature = JSON.stringify(state);
+  if (signature === lastWidgetProgressSignature) return;
+  lastWidgetProgressSignature = signature;
+
+  syncQueue = syncQueue
+    .catch(() => undefined)
+    .then(async () => {
+      const result = await NativeNotifications.syncWidgetProgress(state);
+      if (result.synced !== true) {
+        throw new Error('Native study widget progress sync was not confirmed.');
+      }
+    })
+    .catch(() => {
+      // A later persisted minute or app resume retries the local-only widget sync.
+      lastWidgetProgressSignature = '';
+    });
 };
 
 const queueNativeSync = (force = false): Promise<boolean> => {
@@ -413,16 +460,16 @@ export const initializeBackgroundNotifications = (): (() => void) => {
   let lastMinuteBucket = -1;
 
   const onProgressPersisted = () => {
-    if (!getBackgroundNotificationsEnabled()) return;
+    const notificationsEnabled = getBackgroundNotificationsEnabled();
     const now = Date.now();
     const currentDayKey = todayStr();
     if (currentDayKey !== lastPersistedDayKey) {
       lastPersistedDayKey = currentDayKey;
       lastMinuteBucket = -1;
     }
-    // streak.ts persists every second. Sync the native preference only when the
-    // completed-minute value changes; target completion also dispatches streak-updated.
-    if (now - lastPersistedSyncAt < 900 && getBackgroundNotificationsEnabled()) return;
+    // streak.ts persists every second. Mirror only completed-minute changes to Android.
+    // Widget progress is independent of the user's optional notification preference.
+    if (notificationsEnabled && now - lastPersistedSyncAt < 900) return;
     const streak = getStreak();
     const date = todayStr();
     const seconds = Math.max(0, Math.floor(streak.days[date]?.seconds ?? 0));
@@ -430,10 +477,12 @@ export const initializeBackgroundNotifications = (): (() => void) => {
     if (minuteBucket === lastMinuteBucket) return;
     lastMinuteBucket = minuteBucket;
     lastPersistedSyncAt = now;
-    void queueNativeSync();
+    if (notificationsEnabled) void queueNativeSync();
+    else queueNativeWidgetSync();
   };
   const onStreakUpdated = () => {
-    void queueNativeSync(true);
+    if (getBackgroundNotificationsEnabled()) void queueNativeSync(true);
+    else queueNativeWidgetSync();
   };
   const dispatchNotificationAction = async () => {
     if (!Capacitor.isNativePlatform()) return;
