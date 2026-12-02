@@ -931,6 +931,8 @@ final class FloatingClockOverlay {
                     params.y += Math.round((previousHeight - nextHeight) / 2f);
                 }
                 clampPosition();
+                root.setBackground(background(false, settings));
+                fitCompactDigitsToSafeWidth();
                 updateLayout();
                 savePosition();
             });
@@ -1131,9 +1133,12 @@ final class FloatingClockOverlay {
 
     private int effectiveCompactWidthDp(int requestedWidthDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        int availableWidthDp = (int) Math.floor(screenBounds()[0] / Math.max(0.1f, density) - 24f);
-        int deviceMaximum = Math.max(144, Math.min(320, availableWidthDp));
-        return Math.max(144, Math.min(deviceMaximum, Math.max(176, Math.min(320, requestedWidthDp))));
+        int availableWidthDp = Math.max(1,
+            (int) Math.floor(screenBounds()[0] / Math.max(0.1f, density) - 24f));
+        int deviceMaximum = Math.max(1, Math.min(320, availableWidthDp));
+        int deviceMinimum = Math.min(176, deviceMaximum);
+        int normalizedRequest = Math.max(176, Math.min(320, requestedWidthDp));
+        return Math.max(deviceMinimum, Math.min(deviceMaximum, normalizedRequest));
     }
 
     private int dpSize(float value) {
