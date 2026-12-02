@@ -27,9 +27,15 @@ public final class UsageEventTimelineTest {
     private static void rejectsEventWindowsOlderThanConservativeRetention() {
         long now = 1_800_000_000_000L;
         long threeDays = 3L * 24L * 60L * 60L * 1000L;
-        truth(UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays, now));
-        truth(!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays - 1L, now));
-        truth(!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now + 1L, now));
+        if (!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays, now)) {
+            throw new AssertionError("The conservative event-history boundary should be inclusive");
+        }
+        if (UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays - 1L, now)) {
+            throw new AssertionError("Expired event history must not be treated as complete");
+        }
+        if (UsageEventTimeline.isWithinConservativeEventHistoryWindow(now + 1L, now)) {
+            throw new AssertionError("Future event windows must be rejected");
+        }
     }
 
     private static void sumsSequentialSessionsWithoutDoubleCounting() {
