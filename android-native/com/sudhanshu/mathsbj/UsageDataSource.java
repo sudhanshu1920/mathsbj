@@ -17,7 +17,6 @@ import java.util.TimeZone;
 
 /** Shared local-only source and aggregation rules for app and widget usage. */
 final class UsageDataSource {
-    private static final long EVENT_HISTORY_LIMIT_MILLIS = 7L * 24L * 60L * 60L * 1000L;
     private static final long EVENT_STATE_LOOKBACK_MILLIS = 24L * 60L * 60L * 1000L;
 
     static final class Result {
@@ -79,9 +78,11 @@ final class UsageDataSource {
         }
 
         long now = System.currentTimeMillis();
-        if (startMillis < now - EVENT_HISTORY_LIMIT_MILLIS) return result;
+        long eventStart = Math.max(0L, startMillis - EVENT_STATE_LOOKBACK_MILLIS);
+        // queryEvents history is retained for only a few days. Older app-wise
+        // UsageStats remain valid, but a reconstructed device total would be partial.
+        if (!UsageEventTimeline.isWithinConservativeEventHistoryWindow(eventStart, now)) return result;
         try {
-            long eventStart = Math.max(0L, startMillis - EVENT_STATE_LOOKBACK_MILLIS);
             UsageEvents source = manager.queryEvents(eventStart, endMillis);
             if (source == null) return result;
             List<UsageEventTimeline.Event> events = new ArrayList<>();
