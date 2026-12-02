@@ -116,9 +116,10 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
   assert.match(timer, /"compactCycle"\.equals\(action\)/);
   assert.match(timer, /if \(running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("stopped", true\)/);
-  assert.match(timer, /else \{\s*timer\.put\("running", true\)[\s\S]*?timer\.put\("startedAtMs", now\)/);
+  assert.match(timer, /else \{\s*\/\/ Every Compact Start begins a fresh stopwatch run\.[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("laps", new JSONArray\(\)\)/);
   const timerCompact = timer.slice(timer.indexOf('if ("compactCycle".equals(action))'), timer.indexOf('} else if (toggle && running)'));
-  assert.doesNotMatch(timerCompact, /accumulatedMs", 0L|new JSONArray\(\)/, "compact Start/Stop must never reset elapsed time or laps");
+  assert.match(timerCompact, /accumulatedMs", 0L/, "each Compact Start must reset elapsed time to zero");
+  assert.match(timerCompact, /new JSONArray\(\)/, "a fresh stopwatch run must not retain stale laps");
   assert.match(countdown, /"compactCycle"\.equals\(action\)/);
   assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
   assert.match(countdown, /countdown\.put\("stopped", true\)/);
@@ -139,25 +140,34 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
 });
 
-test("compact stopwatch preserves elapsed time through 50 alternating Start/Stop actions", () => {
-  const state = { running: false, elapsed: 0, startedAt: null };
+test("compact stopwatch preserves stopped display but every new Start begins at zero", () => {
+  const state = { running: false, elapsed: 0, startedAt: null, laps: [1] };
   let now = 10_000;
-  for (let action = 0; action < 100; action += 1) {
-    if (state.running) {
-      state.elapsed += now - state.startedAt;
-      state.startedAt = null;
-      state.running = false;
-    } else {
-      state.startedAt = now;
-      state.running = true;
-    }
-    now += action % 3 === 0 ? 1 : 375;
-    if (action % 2 === 1) {
-      const frozen = state.elapsed;
-      now += 900;
-      assert.equal(state.elapsed, frozen, "STOP must preserve the displayed elapsed time");
-      assert.equal(state.running, false);
-    }
+  for (let cycle = 0; cycle < 50; cycle += 1) {
+    // START from zero.
+    state.elapsed = 0;
+    state.laps = [];
+    state.startedAt = now;
+    state.running = true;
+    assert.equal(state.elapsed, 0, "every new Compact Start must begin at 00:00");
+    now += 375 + cycle;
+    // STOP freezes the exact displayed elapsed value.
+    state.elapsed += now - state.startedAt;
+    state.startedAt = null;
+    state.running = false;
+    const stoppedDisplay = state.elapsed;
+    now += 900;
+    assert.equal(state.elapsed, stoppedDisplay, "STOP must preserve the displayed elapsed time");
+    assert.equal(state.running, false);
+    // Next START resets elapsed without an intermediate display reset.
+    state.elapsed = 0;
+    state.startedAt = now;
+    state.running = true;
+    assert.equal(state.elapsed, 0, "the next START must not resume the previous stopped value");
+    now += 12;
+    state.elapsed += now - state.startedAt;
+    state.startedAt = null;
+    state.running = false;
   }
   assert.equal(state.running, false);
   assert.ok(state.elapsed > 0);
@@ -186,6 +196,17 @@ test("compact countdown resumes the preserved remaining duration after Stop", ()
     state.remaining = Math.max(0, state.endsAt - (now + 1));
     now += 1;
   }
+});
+
+test("expanded Start after Stop resets to zero while Pause remains resumable", () => {
+  const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
+  const start = timer.slice(timer.indexOf('} else if ((toggle || "start".equals(action)) && !running)'), timer.indexOf('} else if ("pause".equals(action)'));
+  assert.match(start, /timer\.optBoolean\("stopped", false\)/);
+  assert.match(start, /timer\.put\("accumulatedMs", 0L\)/);
+  assert.match(start, /timer\.put\("laps", new JSONArray\(\)\)/);
+  const pause = timer.slice(timer.indexOf('} else if ("pause".equals(action)'), timer.indexOf('} else if ("stop".equals(action)'));
+  assert.match(pause, /timer\.put\("stopped", false\)/);
+  assert.doesNotMatch(pause, /accumulatedMs", 0L/);
 });
 
 test("rapid compact taps remain a deterministic two-state toggle", () => {

@@ -141,15 +141,19 @@ final class FloatingClockEngine {
 
         if ("compactCycle".equals(action)) {
             if (running) {
-                // Compact Stop freezes elapsed time; the next tap resumes from it.
+                // Compact Stop freezes elapsed time for display until the next Start.
                 timer.put("accumulatedMs", timerElapsed(timer, now));
                 timer.put("startedAtMs", JSONObject.NULL);
                 timer.put("running", false);
                 timer.put("stopped", true);
             } else {
+                // Every Compact Start begins a fresh stopwatch run.
+                // Keep the frozen value visible until this explicit Start action.
+                timer.put("accumulatedMs", 0L);
+                timer.put("startedAtMs", now);
                 timer.put("running", true);
                 timer.put("stopped", false);
-                timer.put("startedAtMs", now);
+                timer.put("laps", new JSONArray());
             }
         } else if (toggle && running) {
             timer.put("accumulatedMs", timerElapsed(timer, now));
@@ -157,8 +161,12 @@ final class FloatingClockEngine {
             timer.put("running", false);
             timer.put("stopped", true);
         } else if ((toggle || "start".equals(action)) && !running) {
-            // A Start after Stop resumes from the preserved elapsed time.
-            // Only the explicit Reset action is allowed to clear the stopwatch.
+            // A completed Stop ends the run; a fresh Start always begins at zero.
+            // Pause remains resumable because it does not set the stopped flag.
+            if (timer.optBoolean("stopped", false)) {
+                timer.put("accumulatedMs", 0L);
+                timer.put("laps", new JSONArray());
+            }
             timer.put("running", true);
             timer.put("stopped", false);
             timer.put("startedAtMs", now);
