@@ -356,7 +356,14 @@ const getNativeState = (enabled = getBackgroundNotificationsEnabled()) => {
 
 const queueNativeWidgetSync = (): void => {
   if (!Capacitor.isNativePlatform()) return;
-  const { streakEnabled: _streakEnabled, ...state } = getWidgetProgressState();
+  const progress = getWidgetProgressState();
+  const state = {
+    targetMinutes: progress.targetMinutes,
+    elapsedSeconds: progress.elapsedSeconds,
+    currentStreak: progress.currentStreak,
+    completedDaysJson: progress.completedDaysJson,
+    dayKey: progress.dayKey,
+  };
   const signature = JSON.stringify(state);
   if (signature === lastWidgetProgressSignature) return;
   lastWidgetProgressSignature = signature;
