@@ -58,7 +58,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
-  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+  assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/header\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
@@ -73,7 +73,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /root\.addView\(header, new LinearLayout\.LayoutParams\(dp\(184\), dp\(38\)\)\)/);
   assert.match(overlay, /root\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
-  assert.match(overlay, /header\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+  assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : 184\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
@@ -97,6 +97,29 @@ test("compact digit sizing is independent from widget scaling and expanded typog
   assert.match(controller, /sizePct: Math.max/);
   assert.ok(controller.includes('Math.min(200'), 'web settings must accept the expanded size range');
   assert.match(engine, /"compactDigitSizePct"/);
+});
+
+test("compact timer digits use the full capsule as a stable mathematical center anchor", () => {
+  const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
+  assert.match(overlay, /private FrameLayout header;/);
+  assert.match(compactHeader, /header = new FrameLayout\(context\)/);
+  assert.match(compactHeader, /new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
+  assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
+  assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
+  assert.match(compactHeader, /header\.addView\(runningDot, dotParams\)/);
+  assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
+  assert.match(compactHeader, /Gravity\.END \| Gravity\.CENTER_VERTICAL/);
+  assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
+  assert.match(compactHeader, /value\.setSingleLine\(true\)/);
+});
+
+test("window movement and morph animation avoid redundant forced child layout passes", () => {
+  const update = between(overlay, "private void updateLayout()", "private void applyScaleAndPalette(");
+  const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
+  assert.match(update, /windowManager\.updateViewLayout\(root, params\)/);
+  assert.doesNotMatch(update, /root\.requestLayout\(\)/);
+  assert.doesNotMatch(morph, /updateLayout\(\)/);
 });
 
 test("floating timer header has no caret glyph but remains tappable", () => {
