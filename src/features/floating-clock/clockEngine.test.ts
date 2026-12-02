@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { applyClockCommand, elapsedTimerMs, formatDuration, normalizeClockState, remainingCountdownMs } from './clockEngine';
-import { DEFAULT_CLOCK_STATE } from './types';
+import { DEFAULT_CLOCK_STATE, normalizeDigitOffsetDp } from './types';
 
 describe('Floating Clock engine', () => {
+  it('clamps persisted digit offsets to safe integer dp bounds', () => {
+    expect(normalizeDigitOffsetDp(-100)).toBe(-24);
+    expect(normalizeDigitOffsetDp(100)).toBe(24);
+    expect(normalizeDigitOffsetDp(7.6)).toBe(8);
+    expect(normalizeDigitOffsetDp('not-a-number')).toBe(0);
+    expect(normalizeDigitOffsetDp(null)).toBe(0);
+  });
+
   it('keeps elapsed time timestamp-based across pause and resume', () => {
     let state = DEFAULT_CLOCK_STATE(1000);
     state = applyClockCommand(state, { type: 'timer', action: 'start' }, 1000);

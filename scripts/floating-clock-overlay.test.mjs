@@ -168,6 +168,36 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
 });
 
+test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
+  const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
+  for (const key of ["compactDigitOffsetXDp", "compactDigitOffsetYDp", "expandedDigitOffsetXDp", "expandedDigitOffsetYDp"]) {
+    assert.match(types, new RegExp(key));
+    assert.match(store, new RegExp(key));
+    assert.match(engine, new RegExp('"'+key+'"'));
+    assert.match(controller, new RegExp(key));
+    assert.match(panel, new RegExp(key));
+  }
+  assert.match(store, /clamp\(stored\.optInt\("compactDigitOffsetXDp", 0\), -24, 24\)/);
+  assert.match(store, /clamp\(stored\.optInt\("expandedDigitOffsetYDp", 0\), -24, 24\)/);
+  assert.match(controller, /normalizeDigitOffsetDp\(settings\.compactDigitOffsetXDp\)/);
+  assert.match(position, /value\.setTranslationX/);
+  assert.match(position, /value\.setTranslationY/);
+  assert.match(position, /expandedTime\.setTranslationX/);
+  assert.match(position, /expandedTime\.setTranslationY/);
+  assert.match(position, /Math\.max\(-maxY, Math\.min\(maxY, requestedY\)\)/);
+  assert.match(position, /leftLimit = dp\(52\)/);
+  assert.match(position, /rightLimit = width - dp\(14\)/);
+  assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
+    "digit positioning must never move the WindowManager overlay");
+  assert.match(overlay, /expandedTimeCapsule\.setBackground\(timeCapsule\)/);
+  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, capsuleParams\)/);
+  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTime, expandedDigitsParams\)/);
+  assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
+  assert.match(panel, /strings\.resetDigitPosition/);
+  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
+  assert.match(panel, /aria-label="Expanded timer digits vertical position"/);
+});
+
 test("compact control is exactly one binary Start/Stop toggle", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");

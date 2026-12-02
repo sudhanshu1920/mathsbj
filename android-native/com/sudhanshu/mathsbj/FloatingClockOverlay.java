@@ -55,6 +55,8 @@ final class FloatingClockOverlay {
     private TextView modeIcon;
     private TextView timerAction;
     private TextView expandedTime;
+    private FrameLayout expandedTimeContainer;
+    private FrameLayout expandedTimeCapsule;
     private WaveformView waveformLeft;
     private WaveformView waveformRight;
     private WindowManager.LayoutParams params;
@@ -284,6 +286,7 @@ final class FloatingClockOverlay {
             if ("clock".equals(mode)) expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
             else expandedTime.setText(formatDuration(displayMs));
         }
+        applyDigitPosition(settings, timerMode || countdownMode);
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
         if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
         if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
@@ -320,6 +323,8 @@ final class FloatingClockOverlay {
         waveformLeft = null;
         waveformRight = null;
         expandedTime = null;
+        expandedTimeContainer = null;
+        expandedTimeCapsule = null;
     }
 
     private void buildViews() {
@@ -449,26 +454,37 @@ final class FloatingClockOverlay {
         LinearLayout waveformRow = row();
         waveformLeft = new WaveformView(context);
         waveformRight = new WaveformView(context);
+        expandedTimeContainer = new FrameLayout(context);
+        GradientDrawable timeCapsule = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{Color.argb(210, 5, 48, 39), Color.argb(224, 4, 29, 27)});
+        timeCapsule.setCornerRadius(dp(20));
+        timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
+        expandedTimeCapsule = new FrameLayout(context);
+        expandedTimeCapsule.setBackground(timeCapsule);
+        expandedTimeCapsule.setMinimumHeight(dp(38));
         expandedTime = new TextView(context);
         expandedTime.setTextColor(Color.WHITE);
         expandedTime.setTextSize(21f);
         expandedTime.setGravity(Gravity.CENTER);
         expandedTime.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         expandedTime.setFontFeatureSettings("tnum");
+        expandedTime.setIncludeFontPadding(false);
         expandedTime.setPadding(dp(12), dp(5), dp(12), dp(5));
-        GradientDrawable timeCapsule = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{Color.argb(210, 5, 48, 39), Color.argb(224, 4, 29, 27)});
-        timeCapsule.setCornerRadius(dp(20));
-        timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
-        expandedTime.setBackground(timeCapsule);
+        expandedTimeCapsule.setMinimumWidth(Math.round(expandedTime.getPaint().measureText("00:00:00")) + dp(24));
+        FrameLayout.LayoutParams capsuleParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        expandedTimeContainer.addView(expandedTimeCapsule, capsuleParams);
+        FrameLayout.LayoutParams expandedDigitsParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        expandedTimeContainer.addView(expandedTime, expandedDigitsParams);
         if ("clock".equals(mode)) {
             expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
         } else {
             expandedTime.setText(formatDuration(displayMs));
         }
         waveformRow.addView(waveformLeft, new LinearLayout.LayoutParams(0, dp(32), 1f));
-        waveformRow.addView(expandedTime, new LinearLayout.LayoutParams(-2, dp(38)));
+        waveformRow.addView(expandedTimeContainer, new LinearLayout.LayoutParams(dp(156), dp(38)));
         waveformRow.addView(waveformRight, new LinearLayout.LayoutParams(0, dp(32), 1f));
         LinearLayout.LayoutParams waveformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
         waveformParams.topMargin = dp(7);
@@ -1030,6 +1046,53 @@ final class FloatingClockOverlay {
         appliedCompactBaseSizePct = expanded ? safeWidgetSize : 100;
     }
 
+    private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
+        if (value != null) {
+            if (!timerDigits || expanded) {
+                value.setTranslationX(0f);
+                value.setTranslationY(0f);
+            } else {
+                int requestedX = settings.optInt("compactDigitOffsetXDp", 0);
+                int requestedY = settings.optInt("compactDigitOffsetYDp", 0);
+                int width = header.getWidth() > 0 ? header.getWidth() : dp(settings.optInt("compactWidthDp", 184));
+                int height = header.getHeight() > 0 ? header.getHeight() : dp(settings.optInt("compactHeightDp", 38));
+                float textHalf = value.getPaint().measureText(value.getText().toString()) / 2f;
+                float centerX = width / 2f;
+                int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
+                float leftLimit = dp(52) * safeWidgetSize / 100f;
+                float rightLimit = width - dp(14) * safeWidgetSize / 100f;
+                float minX = Math.max(-dp(24), leftLimit - (centerX - textHalf));
+                float maxX = Math.min(dp(24), rightLimit - (centerX + textHalf));
+                float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
+                float maxY = Math.min(dp(24), Math.max(0f, (height - fontHeight) / 2f - dp(1)));
+                value.setTranslationX(dp(Math.max(minX, Math.min(maxX, requestedX))));
+                value.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
+            }
+        }
+        if (expandedTime != null && expandedTimeContainer != null) {
+            if (!timerDigits || !expanded) {
+                expandedTime.setTranslationX(0f);
+                expandedTime.setTranslationY(0f);
+            } else {
+                int requestedX = settings.optInt("expandedDigitOffsetXDp", 0);
+                int requestedY = settings.optInt("expandedDigitOffsetYDp", 0);
+                int width = expandedTimeContainer.getWidth() > 0 ? expandedTimeContainer.getWidth() : dp(156);
+                int height = expandedTimeContainer.getHeight() > 0 ? expandedTimeContainer.getHeight() : dp(38);
+                float textWidth = expandedTime.getPaint().measureText(expandedTime.getText().toString());
+                float maxX = Math.min(dp(24), Math.max(0f, (width - textWidth) / 2f - dp(1)));
+                android.graphics.Paint.FontMetrics metrics = expandedTime.getPaint().getFontMetrics();
+                float textHeight = metrics.descent - metrics.ascent;
+                float maxY = Math.min(dp(24), Math.max(0f, (height - textHeight) / 2f - dp(1)));
+                expandedTime.setTranslationX(dp(Math.max(-maxX, Math.min(maxX, requestedX))));
+                expandedTime.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
+            }
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
     private void fitCompactDigitsToContainer() {
         if (value == null || header == null || value.getText().length() == 0) return;
         ViewGroup.LayoutParams layout = header.getLayoutParams();
@@ -1105,8 +1168,11 @@ final class FloatingClockOverlay {
                     }
                 }
             }
-            if (view == expandedTime && expandedTime.getBackground() instanceof GradientDrawable) {
-                GradientDrawable capsule = (GradientDrawable) expandedTime.getBackground();
+            if (view == expandedTimeCapsule && expandedTimeCapsule.getBackground() instanceof GradientDrawable) {
+                GradientDrawable capsule = (GradientDrawable) expandedTimeCapsule.getBackground();
+                float textWidth = expandedTime == null ? 0f : expandedTime.getPaint().measureText(expandedTime.getText().toString());
+                expandedTimeCapsule.setMinimumWidth(Math.round(textWidth + dp(24) * scale));
+                expandedTimeCapsule.setMinimumHeight(scaledDimension(dp(38), scale));
                 capsule.setCornerRadius(dp(20) * scale);
                 capsule.setStroke(Math.max(1, Math.round(dp(1) * scale)), Color.argb(220, 50, 225, 157));
             }

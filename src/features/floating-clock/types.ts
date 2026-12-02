@@ -24,6 +24,10 @@ export interface CountdownState {
 export interface ClockSettings {
   sizePct: number;
   compactDigitSizePct: number;
+  compactDigitOffsetXDp: number;
+  compactDigitOffsetYDp: number;
+  expandedDigitOffsetXDp: number;
+  expandedDigitOffsetYDp: number;
   compactWidthDp: number;
   compactHeightDp: number;
   cornerRadiusDp: number;
@@ -60,9 +64,18 @@ export type ClockCommand =
   | { type: 'timer'; action: 'start' | 'pause' | 'stop' | 'reset' | 'lap' }
   | { type: 'countdown'; action: 'start' | 'pause' | 'stop' | 'reset' | 'add'; durationMs?: number; addMs?: number };
 
+export const normalizeDigitOffsetDp = (value: unknown): number => {
+  const numeric = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(numeric) ? Math.max(-24, Math.min(24, Math.round(numeric))) : 0;
+};
+
 export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   sizePct: 100,
   compactDigitSizePct: 100,
+  compactDigitOffsetXDp: 0,
+  compactDigitOffsetYDp: 0,
+  expandedDigitOffsetXDp: 0,
+  expandedDigitOffsetYDp: 0,
   compactWidthDp: 184,
   compactHeightDp: 38,
   cornerRadiusDp: 32,
