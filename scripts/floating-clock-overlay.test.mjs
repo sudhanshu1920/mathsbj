@@ -112,6 +112,11 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
+  assert.match(compactHeader, /value\.setPadding\(dp\(56\), 0, dp\(56\), 0\)/);
+  assert.match(overlay, /int symmetricInset = Math\.round\(dp\(56\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /private void fitCompactDigitsToSafeWidth\(\)/);
+  assert.match(overlay, /value\.getPaint\(\)\.measureText/);
+  assert.match(overlay, /value\.setTextSize\(android\.util\.TypedValue\.COMPLEX_UNIT_PX, fittedSize\)/);
 });
 
 test("window movement and morph animation avoid redundant forced child layout passes", () => {
