@@ -119,7 +119,8 @@ test("window movement and morph animation avoid redundant forced child layout pa
   const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
   assert.match(update, /windowManager\.updateViewLayout\(root, params\)/);
   assert.doesNotMatch(update, /root\.requestLayout\(\)/);
-  assert.doesNotMatch(morph, /updateLayout\(\)/);
+  assert.equal((morph.match(/updateLayout\(\)/g) ?? []).length, 1, "window layout may update once after the morph finishes, never on each animation frame");
+  assert.match(morph, /if \(progress < 0\.999f\)[\s\S]*?handler\.postDelayed\(this, 16L\)[\s\S]*?else[\s\S]*?updateLayout\(\)/);
 });
 
 test("floating timer header has no caret glyph but remains tappable", () => {
