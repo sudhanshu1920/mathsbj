@@ -5,6 +5,7 @@ import { FLOATING_CLOCK_STRINGS } from './strings';
 import { applyClockCommand, normalizeClockState } from './clockEngine';
 import {
   DEFAULT_CLOCK_SETTINGS,
+  normalizeDigitOffsetDp,
   DEFAULT_CLOCK_STATE,
   type ClockCommand,
   type ClockSettings,
@@ -63,10 +64,10 @@ const clampSettings = (settings: Partial<ClockSettings>): ClockSettings => ({
   ...settings,
   sizePct: boundedInteger(settings.sizePct, 100, 80, 200),
   compactDigitSizePct: boundedInteger(settings.compactDigitSizePct, 100, 80, 180),
-  compactDigitOffsetXDp: boundedInteger(settings.compactDigitOffsetXDp, 0, -24, 24),
-  compactDigitOffsetYDp: boundedInteger(settings.compactDigitOffsetYDp, 0, -24, 24),
-  expandedDigitOffsetXDp: boundedInteger(settings.expandedDigitOffsetXDp, 0, -24, 24),
-  expandedDigitOffsetYDp: boundedInteger(settings.expandedDigitOffsetYDp, 0, -24, 24),
+  compactDigitOffsetXDp: normalizeDigitOffsetDp(settings.compactDigitOffsetXDp),
+  compactDigitOffsetYDp: normalizeDigitOffsetDp(settings.compactDigitOffsetYDp),
+  expandedDigitOffsetXDp: normalizeDigitOffsetDp(settings.expandedDigitOffsetXDp),
+  expandedDigitOffsetYDp: normalizeDigitOffsetDp(settings.expandedDigitOffsetYDp),
   compactWidthDp: boundedInteger(settings.compactWidthDp, 184, 176, 320),
   compactHeightDp: boundedInteger(settings.compactHeightDp, 38, 34, 88),
   cornerRadiusDp: boundedInteger(settings.cornerRadiusDp, 32, 4, 48),
