@@ -275,7 +275,6 @@ final class FloatingClockOverlay {
         root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
         applyScaleAndPalette(settings);
         fitCompactDigitsToContainer();
-        applyDigitPosition(settings, timerMode || countdownMode);
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
             if (waveformLeft != null) waveformLeft.stop();
@@ -1053,8 +1052,9 @@ final class FloatingClockOverlay {
                 int height = header.getHeight() > 0 ? header.getHeight() : dp(settings.optInt("compactHeightDp", 38));
                 float textHalf = value.getPaint().measureText(value.getText().toString()) / 2f;
                 float centerX = width / 2f;
-                float leftLimit = dp(52);
-                float rightLimit = width - dp(14);
+                int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
+                float leftLimit = dp(52) * safeWidgetSize / 100f;
+                float rightLimit = width - dp(14) * safeWidgetSize / 100f;
                 float minX = Math.max(-dp(24), leftLimit - (centerX - textHalf));
                 float maxX = Math.min(dp(24), rightLimit - (centerX + textHalf));
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
