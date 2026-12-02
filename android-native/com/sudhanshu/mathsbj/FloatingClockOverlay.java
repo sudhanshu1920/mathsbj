@@ -270,6 +270,7 @@ final class FloatingClockOverlay {
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
         applyScaleAndPalette(settings);
+        fitCompactDigitsToSafeWidth();
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
             if (waveformLeft != null) waveformLeft.stop();
@@ -351,6 +352,7 @@ final class FloatingClockOverlay {
         value.setIncludeFontPadding(false);
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(76));
+        value.setPadding(dp(56), 0, dp(56), 0);
         value.setFontFeatureSettings("tnum");
         runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
@@ -962,13 +964,34 @@ final class FloatingClockOverlay {
         if (value == null) return;
         int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
         int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
-        if (effectiveDigitPct == appliedCompactDigitSizePct && safeWidgetSize == appliedCompactBaseSizePct) return;
         ViewMetrics base = baseMetrics.get(value);
         if (base == null || base.textSize < 0f) return;
         float scale = safeWidgetSize / 100f * effectiveDigitPct / 100f;
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+        int symmetricInset = Math.round(dp(56) * safeWidgetSize / 100f);
+        value.setPadding(symmetricInset, 0, symmetricInset, 0);
+        fitCompactDigitsToSafeWidth();
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = safeWidgetSize;
+    }
+
+    private void fitCompactDigitsToSafeWidth() {
+        if (value == null || header == null || value.getText().length() == 0) return;
+        int headerWidth = header.getWidth();
+        if (headerWidth <= 0) {
+            ViewGroup.LayoutParams layout = header.getLayoutParams();
+            if (layout == null || layout.width <= 0) return;
+            headerWidth = layout.width;
+        }
+        int availableWidth = headerWidth - value.getPaddingLeft() - value.getPaddingRight();
+        if (availableWidth <= 0) return;
+        float measuredWidth = value.getPaint().measureText(value.getText().toString());
+        if (measuredWidth <= availableWidth || measuredWidth <= 0f) return;
+        float minimumTextSize = android.util.TypedValue.applyDimension(
+            android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
+        float fittedSize = Math.max(minimumTextSize,
+            value.getTextSize() * availableWidth / measuredWidth * 0.96f);
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fittedSize);
     }
 
     private void applyScaledMetrics(View view, float scale) {
