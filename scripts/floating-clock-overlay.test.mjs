@@ -192,7 +192,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /expandedTimeContainer\.setBackground\(timeCapsule\)/);
   assert.match(overlay, /expandedTimeContainer\.addView\(expandedTime, expandedDigitsParams\)/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
-  assert.match(panel, /Reset digit position/);
+  assert.match(panel, /strings\.resetDigitPosition/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
   assert.match(panel, /aria-label="Expanded timer digits vertical position"/);
 });
