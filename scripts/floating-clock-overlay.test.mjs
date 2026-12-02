@@ -99,7 +99,8 @@ test("compact digit sizing is independent from widget scaling and expanded typog
   assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
   assert.match(store, /compactDigitSizePct/);
   assert.match(controller, /sizePct: boundedInteger\(settings\.sizePct, 100, 80, 200\)/);
-  assert.ok(controller.includes('Math.min(200'), 'web settings must accept the expanded size range');
+  assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 80, 180\)/);
+  assert.ok(controller.includes('100, 80, 200'), 'web settings must accept the expanded size range');
   assert.match(engine, /"compactDigitSizePct"/);
 });
 
