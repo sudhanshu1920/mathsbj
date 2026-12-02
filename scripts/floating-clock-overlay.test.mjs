@@ -189,8 +189,8 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(position, /rightLimit = width - dp\(14\)/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
-  assert.match(overlay, /capsuleSurface\.setBackground\(timeCapsule\)/);
-  assert.match(overlay, /expandedTimeContainer\.addView\(capsuleSurface, capsuleParams\)/);
+  assert.match(overlay, /expandedTimeCapsule\\.setBackground\\(timeCapsule\\)/);
+  assert.match(overlay, /expandedTimeContainer\\.addView\\(expandedTimeCapsule, capsuleParams\\)/);
   assert.match(overlay, /expandedTimeContainer\.addView\(expandedTime, expandedDigitsParams\)/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
   assert.match(panel, /strings\.resetDigitPosition/);
