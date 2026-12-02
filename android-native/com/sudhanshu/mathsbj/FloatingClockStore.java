@@ -41,6 +41,10 @@ final class FloatingClockStore {
             JSONArray presets = stored.optJSONArray("presetsMs");
             defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 80, 200));
             defaults.put("compactDigitSizePct", clamp(stored.optInt("compactDigitSizePct", 100), 80, 180));
+            defaults.put("compactDigitOffsetXDp", clamp(stored.optInt("compactDigitOffsetXDp", 0), -24, 24));
+            defaults.put("compactDigitOffsetYDp", clamp(stored.optInt("compactDigitOffsetYDp", 0), -24, 24));
+            defaults.put("expandedDigitOffsetXDp", clamp(stored.optInt("expandedDigitOffsetXDp", 0), -24, 24));
+            defaults.put("expandedDigitOffsetYDp", clamp(stored.optInt("expandedDigitOffsetYDp", 0), -24, 24));
             defaults.put("compactWidthDp", clamp(stored.optInt("compactWidthDp", 184), 176, 320));
             defaults.put("compactHeightDp", clamp(stored.optInt("compactHeightDp", 38), 34, 88));
             defaults.put("cornerRadiusDp", clamp(stored.optInt("cornerRadiusDp", 32), 4, 48));
@@ -111,6 +115,10 @@ final class FloatingClockStore {
         try {
             settings.put("sizePct", 100);
             settings.put("compactDigitSizePct", 100);
+            settings.put("compactDigitOffsetXDp", 0);
+            settings.put("compactDigitOffsetYDp", 0);
+            settings.put("expandedDigitOffsetXDp", 0);
+            settings.put("expandedDigitOffsetYDp", 0);
             settings.put("compactWidthDp", 184);
             settings.put("compactHeightDp", 38);
             settings.put("cornerRadiusDp", 32);
