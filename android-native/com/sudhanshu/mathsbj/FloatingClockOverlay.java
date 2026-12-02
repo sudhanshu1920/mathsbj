@@ -284,10 +284,8 @@ final class FloatingClockOverlay {
         if (expandedTime != null && expanded) {
             if ("clock".equals(mode)) expandedTime.setText(new SimpleDateFormat(timePattern(settings), Locale.getDefault()).format(new Date()));
             else expandedTime.setText(formatDuration(displayMs));
-            applyDigitPosition(settings, timerMode || countdownMode);
-        } else {
-            applyDigitPosition(settings, timerMode || countdownMode);
         }
+        applyDigitPosition(settings, timerMode || countdownMode);
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
         if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
         if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
@@ -460,7 +458,9 @@ final class FloatingClockOverlay {
             new int[]{Color.argb(210, 5, 48, 39), Color.argb(224, 4, 29, 27)});
         timeCapsule.setCornerRadius(dp(20));
         timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
-        expandedTimeContainer.setBackground(timeCapsule);
+        FrameLayout capsuleSurface = new FrameLayout(context);
+        capsuleSurface.setBackground(timeCapsule);
+        capsuleSurface.setMinimumHeight(dp(38));
         expandedTime = new TextView(context);
         expandedTime.setTextColor(Color.WHITE);
         expandedTime.setTextSize(21f);
@@ -469,6 +469,10 @@ final class FloatingClockOverlay {
         expandedTime.setFontFeatureSettings("tnum");
         expandedTime.setIncludeFontPadding(false);
         expandedTime.setPadding(dp(12), dp(5), dp(12), dp(5));
+        capsuleSurface.setMinimumWidth(Math.round(expandedTime.getPaint().measureText("00:00:00")) + dp(24));
+        FrameLayout.LayoutParams capsuleParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        expandedTimeContainer.addView(capsuleSurface, capsuleParams);
         FrameLayout.LayoutParams expandedDigitsParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
         expandedTimeContainer.addView(expandedTime, expandedDigitsParams);
@@ -1073,7 +1077,7 @@ final class FloatingClockOverlay {
                 int width = expandedTimeContainer.getWidth() > 0 ? expandedTimeContainer.getWidth() : dp(156);
                 int height = expandedTimeContainer.getHeight() > 0 ? expandedTimeContainer.getHeight() : dp(38);
                 float textWidth = expandedTime.getPaint().measureText(expandedTime.getText().toString());
-                float maxX = Math.min(dp(24), Math.max(0f, (width - textWidth) / 2f - dp(12)));
+                float maxX = Math.min(dp(24), Math.max(0f, (width - textWidth) / 2f - dp(1)));
                 android.graphics.Paint.FontMetrics metrics = expandedTime.getPaint().getFontMetrics();
                 float textHeight = metrics.descent - metrics.ascent;
                 float maxY = Math.min(dp(24), Math.max(0f, (height - textHeight) / 2f - dp(1)));
@@ -1162,8 +1166,9 @@ final class FloatingClockOverlay {
                     }
                 }
             }
-            if (view == expandedTimeContainer && expandedTimeContainer.getBackground() instanceof GradientDrawable) {
-                GradientDrawable capsule = (GradientDrawable) expandedTimeContainer.getBackground();
+            if (view instanceof FrameLayout && view.getBackground() instanceof GradientDrawable
+                && view.getParent() == expandedTimeContainer) {
+                GradientDrawable capsule = (GradientDrawable) view.getBackground();
                 capsule.setCornerRadius(dp(20) * scale);
                 capsule.setStroke(Math.max(1, Math.round(dp(1) * scale)), Color.argb(220, 50, 225, 157));
             }
