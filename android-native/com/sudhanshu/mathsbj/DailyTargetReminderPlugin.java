@@ -74,7 +74,7 @@ public class DailyTargetReminderPlugin extends Plugin {
                 || elapsedValue == null || Double.isNaN(elapsedValue) || Double.isInfinite(elapsedValue)
                 || elapsedValue < 0d || elapsedValue > 86400d
                 || currentStreak == null || currentStreak < 0 || currentStreak > 1000000
-                || dayKey == null || !dayKey.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                || !isValidLocalDateKey(dayKey)) {
                 call.reject("Invalid local study progress snapshot.");
                 return;
             }
@@ -206,6 +206,18 @@ public class DailyTargetReminderPlugin extends Plugin {
             result.put("subscribed", false);
             result.put("message", "Firebase topic subscription could not be confirmed.");
             call.resolve(result);
+        }
+    }
+
+    private static boolean isValidLocalDateKey(String value) {
+        if (value == null || !value.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+        SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        formatter.setLenient(false);
+        try {
+            Date parsed = formatter.parse(value);
+            return parsed != null && value.equals(formatter.format(parsed));
+        } catch (ParseException invalidDate) {
+            return false;
         }
     }
 
