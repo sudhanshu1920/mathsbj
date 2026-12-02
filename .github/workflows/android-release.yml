@@ -1190,7 +1190,7 @@ jobs:
 
           echo "MATHMASTER_RELEASE_CERT_SHA256=$actual_fp" >> "$GITHUB_ENV"
           echo "Universal APK package/version/signature/alignment verified."
-          echo "v1, v2 and v3 signatures: true"
+          grep -E "^Verified using (v1|v2|v3) scheme" <<< "$signature_report"
           echo "Certificate SHA-256: $actual_fp"
 
           rm -f "$aligned_apk" "$MATHMASTER_RELEASE_KEYSTORE_PATH"
