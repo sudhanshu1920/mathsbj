@@ -77,7 +77,7 @@ test('configures local notification permissions, plugin and reboot/time-change r
   const reminders = read('src/lib/dailyTargetReminders.ts');
   assert.match(reminders, /const queueNativeWidgetSync = \(\): void =>/);
   assert.match(reminders, /else queueNativeWidgetSync\(\)/);
-  assert.doesNotMatch(reminders, /const onProgressPersisted = \\(\\) => \\{\\s+if \\(!getBackgroundNotificationsEnabled\\(\\)\\) return;/);
+  assert.doesNotMatch(reminders, /const onProgressPersisted = \(\) => \{\s+if \(!getBackgroundNotificationsEnabled\(\)\) return;/);
   assert.ok(activity.includes('registerPlugin(BackupRestorePlugin.class);'));
   assert.ok(activity.includes('registerPlugin(MathMasterWidgetsPlugin.class);'));
   assert.ok(widgetsPlugin.includes('@CapacitorPlugin(name = "MathMasterWidgets")'));
