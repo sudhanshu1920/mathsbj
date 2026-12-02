@@ -24,6 +24,9 @@ export interface CountdownState {
 export interface ClockSettings {
   sizePct: number;
   compactDigitSizePct: number;
+  compactWidthDp: number;
+  compactHeightDp: number;
+  cornerRadiusDp: number;
   opacityPct: number;
   theme: 'auto' | 'dark' | 'light' | 'accent';
   showSeconds: boolean;
@@ -60,6 +63,9 @@ export type ClockCommand =
 export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   sizePct: 100,
   compactDigitSizePct: 100,
+  compactWidthDp: 184,
+  compactHeightDp: 38,
+  cornerRadiusDp: 32,
   opacityPct: 100,
   theme: 'auto',
   showSeconds: true,
