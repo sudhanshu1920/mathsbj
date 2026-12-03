@@ -137,8 +137,12 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   assert.match(morph, /root\.setScaleY\(scaleY\)/);
   assert.match(morph, /root\.setTranslationY\(translationY\)/);
   assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);
-  assert.match(transition, /morphFromY = Math\.min\(currentScaleY, 0\.92f\)/);
-  assert.match(transition, /morphToY = 0\.92f/);
+  assert.match(transition, /morphFromY = reversingCollapse \? currentScaleY : 0\.92f/);
+  assert.match(transition, /morphToY = 1f/);
+  assert.match(transition, /morphFrom = reversingCollapse \? currentScaleX : 0\.88f/);
+  assert.match(transition, /morphTranslationFromY = reversingCollapse \? currentTranslationY : dp\(5\)/);
+  assert.match(transition, /panel\.setAlpha\(panelWasVisible \? currentPanelAlpha : 0f\)/);
+  assert.match(transition, /panel\.setTranslationY\(panelWasVisible \? currentPanelTranslationY : dp\(10\)\)/);
   assert.match(transition, /if \(reducedMotion\)/);
 });
 
@@ -512,4 +516,41 @@ test("compact child customization never changes the outer overlay bounds or posi
   assert.doesNotMatch(controls, /params\.x|params\.y|root\.setLayoutParams|updateLayout\(/);
   assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
   assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
+});
+
+
+test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
+  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+  assert.match(panel, /floating-clock-content space-y-4/);
+  assert.match(panel, /floating-clock-settings-grid space-y-4/);
+  assert.match(panel, /floating-clock-modes space-y-3/);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
+  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.1fr\)/);
+  assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
+  assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
+});
+
+test("native settings updates preserve compact logo and action button size and position fields", () => {
+  const updateSettings = between(engine, "synchronized JSONObject updateSettings(", "synchronized JSONObject setVisible(");
+  for (const key of [
+    "compactLogoSizePct", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
+    "compactButtonSizePct", "compactButtonOffsetXDp", "compactButtonOffsetYDp",
+  ]) {
+    assert.match(updateSettings, new RegExp('"'+key+'"'), `Native settings allowlist must persist ${key}`);
+    assert.match(store, new RegExp('"'+key+'"'), `Store normalization must retain ${key}`);
+  }
+});
+
+test("reversing a collapse preserves the current panel opacity and morph transform", () => {
+  const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
+  assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
+  assert.match(transition, /float currentPanelAlpha = panel\.getAlpha\(\)/);
+  assert.match(transition, /float currentPanelTranslationY = panel\.getTranslationY\(\)/);
+  assert.match(transition, /boolean reversingCollapse = value && panelWasVisible/);
+  assert.match(transition, /panel\.setAlpha\(panelWasVisible \? currentPanelAlpha : 0f\)/);
+  assert.match(transition, /panel\.setTranslationY\(panelWasVisible \? currentPanelTranslationY : dp\(10\)\)/);
+  assert.match(transition, /morphFrom = reversingCollapse \? currentScaleX : 0\.88f/);
+  assert.match(transition, /morphFromY = reversingCollapse \? currentScaleY : 0\.92f/);
+  assert.match(transition, /morphTranslationFromY = reversingCollapse \? currentTranslationY : dp\(5\)/);
 });

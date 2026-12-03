@@ -519,6 +519,10 @@ final class FloatingClockOverlay {
         float currentScaleX = root.getScaleX();
         float currentScaleY = root.getScaleY();
         float currentTranslationY = root.getTranslationY();
+        boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
+        float currentPanelAlpha = panel.getAlpha();
+        float currentPanelTranslationY = panel.getTranslationY();
+        boolean reversingCollapse = value && panelWasVisible;
         expanded = value;
         JSONObject dimensionSettings = engine.getSettings();
         int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
@@ -552,8 +556,10 @@ final class FloatingClockOverlay {
 
         if (value) {
             panel.setVisibility(View.VISIBLE);
-            panel.setAlpha(0f);
-            panel.setTranslationY(dp(10));
+            // When reversing a collapse, continue from the currently rendered
+            // panel properties instead of restarting from an invisible state.
+            panel.setAlpha(panelWasVisible ? currentPanelAlpha : 0f);
+            panel.setTranslationY(panelWasVisible ? currentPanelTranslationY : dp(10));
             if (reducedMotion) {
                 panel.setAlpha(1f);
                 panel.setTranslationY(0f);
@@ -563,11 +569,11 @@ final class FloatingClockOverlay {
             } else {
                 panel.animate().alpha(1f).translationY(0f).setStartDelay(28L)
                     .setDuration(270L).start();
-                morphFrom = Math.min(currentScaleX, 0.88f);
+                morphFrom = reversingCollapse ? currentScaleX : 0.88f;
                 morphTo = 1f;
-                morphFromY = Math.min(currentScaleY, 0.92f);
+                morphFromY = reversingCollapse ? currentScaleY : 0.92f;
                 morphToY = 1f;
-                morphTranslationFromY = Math.max(currentTranslationY, dp(5));
+                morphTranslationFromY = reversingCollapse ? currentTranslationY : dp(5);
                 morphTranslationToY = 0f;
                 root.setScaleX(morphFrom);
                 root.setScaleY(morphFromY);
