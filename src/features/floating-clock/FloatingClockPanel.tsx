@@ -23,7 +23,7 @@ interface FloatingClockPanelProps {
 
 const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: FloatingClockPanelProps) => {
   const desktop = useDesktopMode();
-  const { state, settings, permissions, native, controller, command, saveSettings, refresh } = useFloatingClock();
+  const { state, settings, permissions, permissionsLoading, stateLoading, native, controller, command, saveSettings, refresh } = useFloatingClock();
   const [permissionExplainer, setPermissionExplainer] = useState(false);
   const [duration, setDuration] = useState(settings.lastCountdownMs);
   const [hours, setHours] = useState('00');
@@ -153,34 +153,44 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
         <Switch id="floating-clock-enabled" checked={state.overlayVisible} onCheckedChange={(value) => void toggleOverlay(value)} />
       </div>
       {native ? (
-        <div className="space-y-2 border-t border-border/60 pt-2">
-          {([
-            ['overlay', strings.overlayRequired, true],
-            ['notifications', strings.notifications, false],
-            ['exactAlarm', strings.exactAlarms, false],
-          ] as const).map(([key, label, required]) => (
-            <div key={key} className="flex items-center justify-between gap-3 text-xs">
-              <span>{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
-              <div className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'}`}>
-                  {permissions[key] ? strings.on : strings.off}
-                </span>
-                {!permissions[key] && <Button size="sm" variant="outline" onClick={() => {
-                  if (key === 'overlay') void openOverlayPermission();
-                  else if (key === 'notifications') void fixNotification();
-                  else void fixExactAlarm();
-                }}>{strings.fix}</Button>}
+        permissionsLoading ? (
+          <div className="border-t border-border/60 pt-2">
+            <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Checking Android permissions…</span>
+          </div>
+        ) : (
+          <div className="space-y-2 border-t border-border/60 pt-2">
+            {([
+              ['overlay', strings.overlayRequired, true],
+              ['notifications', strings.notifications, false],
+              ['exactAlarm', strings.exactAlarms, false],
+            ] as const).map(([key, label, required]) => (
+              <div key={key} className="flex items-center justify-between gap-3 text-xs">
+                <span className="min-w-0">{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'}`}>
+                    {permissions[key] ? strings.on : strings.off}
+                  </span>
+                  {!permissions[key] && <Button size="sm" variant="outline" onClick={() => {
+                    if (key === 'overlay') void openOverlayPermission();
+                    else if (key === 'notifications') void fixNotification();
+                    else void fixExactAlarm();
+                  }}>{strings.fix}</Button>}
+                </div>
               </div>
-            </div>
-          ))}
-          {!permissions.notifications && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.notificationHint}</p>}
-          {!permissions.exactAlarm && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.exactAlarmHint}</p>}
-        </div>
+            ))}
+            {!permissions.notifications && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.notificationHint}</p>}
+            {!permissions.exactAlarm && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.exactAlarmHint}</p>}
+          </div>
+        )
       ) : <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">{strings.overlayFallback}</p>}
     </section>
   );
 
-  const modesBlock = (
+  const modesBlock = stateLoading ? (
+    <section className="floating-clock-modes rounded-xl border border-border/70 bg-card/30 p-4">
+      <span className="inline-flex rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">Syncing native clock state…</span>
+    </section>
+  ) : (
     <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-modes space-y-3">
       <TabsList className="grid w-full grid-cols-3">
         <TabsTrigger value="clock">{strings.clock}</TabsTrigger>
@@ -267,140 +277,97 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
     </Tabs>
   );
 
+  const resetDigits = () => void saveSettings({ ...settings, compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 });
+  const resetLogo = () => void saveSettings({ ...settings, compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 });
+  const resetButton = () => void saveSettings({ ...settings, compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 });
+  const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp') => (
+    <label className="block min-w-0 space-y-2 text-xs">
+      <span className="flex items-center justify-between gap-2 whitespace-nowrap">
+        <span className="min-w-0 truncate text-muted-foreground">{label}</span>
+        <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums">{value}{suffix === '%' ? '%' : ` ${suffix}`}</span>
+      </span>
+      <input className="w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>
+  );
+
   const settingsBlock = (
-    <div className="floating-clock-settings-grid space-y-4">
-      <section className="floating-clock-section space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
-        <h3 className="text-sm font-semibold">{strings.display}</h3>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
-            <input className="w-full accent-primary" type="range" min="80" max="200" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
-          </label>
-          <div className="col-span-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">{strings.sizePresets}</span>
-            {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
-              <Button key={preset.value} size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'}
-                onClick={() => changeSetting('sizePct', preset.value)} aria-label={`${strings.size} ${preset.label}`}>
-                {preset.label}
-              </Button>
-            ))}
-            <Button size="sm" variant="ghost" onClick={() => void saveSettings({ ...settings, sizePct: 100, compactDigitSizePct: 100, opacityPct: 100, theme: 'auto' })}>
-              {strings.resetAppearance}
-            </Button>
-          </div>
-          <div className="col-span-2 grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
-            <label className="space-y-1 text-xs">
-              Compact clock width · {settings.compactWidthDp} dp
-              <input className="w-full accent-primary" type="range" min="176" max="320" step="2"
-                value={settings.compactWidthDp}
-                onChange={(event) => changeSetting('compactWidthDp', Number(event.target.value))}
-                aria-label="Compact clock width" />
-            </label>
-            <label className="space-y-1 text-xs">
-              Compact clock height · {settings.compactHeightDp} dp
-              <input className="w-full accent-primary" type="range" min="34" max="88" step="1"
-                value={settings.compactHeightDp}
-                onChange={(event) => changeSetting('compactHeightDp', Number(event.target.value))}
-                aria-label="Compact clock height" />
-            </label>
-            <label className="col-span-2 space-y-1 text-xs">
-              Compact timer digits · {settings.compactDigitSizePct}%
-              <input className="w-full accent-primary" type="range" min="80" max="180" step="5"
-                value={settings.compactDigitSizePct}
-                onChange={(event) => changeSetting('compactDigitSizePct', Number(event.target.value))}
-                aria-label="Compact timer digit size" />
-            </label>
-            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
-              <h4 className="text-xs font-semibold">{strings.compactDigitPosition}</h4>
-              <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.compactDigitOffsetXDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetXDp} onChange={(event) => changeSetting('compactDigitOffsetXDp', Number(event.target.value))} aria-label="Compact timer digits horizontal position" />
-              </label>
-              <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.compactDigitOffsetYDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetYDp} onChange={(event) => changeSetting('compactDigitOffsetYDp', Number(event.target.value))} aria-label="Compact timer digits vertical position" />
-              </label>
-              <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
-              <h4 className="text-xs font-semibold">Timer Logo · independent controls</h4>
-              <label className="block space-y-1 text-xs">Logo size · {settings.compactLogoSizePct}%
-                <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactLogoSizePct} onChange={(event) => changeSetting('compactLogoSizePct', Number(event.target.value))} aria-label="Compact timer logo size" />
-              </label>
-              <label className="block space-y-1 text-xs">Logo horizontal position · {settings.compactLogoOffsetXDp} dp
-                <input className="w-full accent-primary" type="range" min="-48" max="48" step="1" value={settings.compactLogoOffsetXDp} onChange={(event) => changeSetting('compactLogoOffsetXDp', Number(event.target.value))} aria-label="Compact timer logo horizontal position" />
-              </label>
-              <label className="block space-y-1 text-xs">Logo vertical position · {settings.compactLogoOffsetYDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactLogoOffsetYDp} onChange={(event) => changeSetting('compactLogoOffsetYDp', Number(event.target.value))} aria-label="Compact timer logo vertical position" />
-              </label>
-              <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 })}>Reset Logo Position</Button></div>
-            </div>
-            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
-              <h4 className="text-xs font-semibold">Operation Button · independent controls</h4>
-              <label className="block space-y-1 text-xs">Button size · {settings.compactButtonSizePct}%
-                <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactButtonSizePct} onChange={(event) => changeSetting('compactButtonSizePct', Number(event.target.value))} aria-label="Compact timer operation button size" />
-              </label>
-              <label className="block space-y-1 text-xs">Button horizontal position · {settings.compactButtonOffsetXDp} dp
-                <input className="w-full accent-primary" type="range" min="-48" max="48" step="1" value={settings.compactButtonOffsetXDp} onChange={(event) => changeSetting('compactButtonOffsetXDp', Number(event.target.value))} aria-label="Compact timer operation button horizontal position" />
-              </label>
-              <label className="block space-y-1 text-xs">Button vertical position · {settings.compactButtonOffsetYDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactButtonOffsetYDp} onChange={(event) => changeSetting('compactButtonOffsetYDp', Number(event.target.value))} aria-label="Compact timer operation button vertical position" />
-              </label>
-              <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 })}>Reset Button Position</Button></div>
-            </div>
-              <div className="flex justify-end">
-                <Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 })}>{strings.resetDigitPosition}</Button>
-              </div>
-            </div>
-            <label className="col-span-2 space-y-1 text-xs">
-              Compact clock corner radius · {settings.cornerRadiusDp} dp
-              <input className="w-full accent-primary" type="range" min="4" max="48" step="1"
-                value={settings.cornerRadiusDp}
-                onChange={(event) => changeSetting('cornerRadiusDp', Number(event.target.value))}
-                aria-label="Compact clock corner radius" />
-            </label>
-            <div className="col-span-2 flex justify-end">
-              <Button size="sm" variant="outline" onClick={() => void saveSettings({
-                ...settings,
-                compactWidthDp: DEFAULT_CLOCK_SETTINGS.compactWidthDp,
-                compactHeightDp: DEFAULT_CLOCK_SETTINGS.compactHeightDp,
-                cornerRadiusDp: DEFAULT_CLOCK_SETTINGS.cornerRadiusDp,
-                compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct,
-                compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct,
-                compactLogoOffsetXDp: 0,
-                compactLogoOffsetYDp: 0,
-                compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct,
-                compactButtonOffsetXDp: 0,
-                compactButtonOffsetYDp: 0,
-              })}>Reset compact size</Button>
-            </div>
-          </div>
-          <label className="space-y-1 text-xs">{strings.opacity} · {settings.opacityPct}%
-            <input className="w-full accent-primary" type="range" min="30" max="100" value={settings.opacityPct} onChange={(event) => changeSetting('opacityPct', Number(event.target.value))} />
-          </label>
+    <div className="floating-clock-settings-grid">
+      <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">{strings.display}</h3>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => void saveSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] })}>
+            <RotateCcw size={13} />Reset All
+          </Button>
         </div>
-        <label className="flex items-center justify-between text-sm">{strings.theme}
-          <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.theme} onChange={(event) => changeSetting('theme', event.target.value as ClockSettings['theme'])}>
-            <option value="auto">{strings.autoTheme}</option><option value="dark">{strings.darkTheme}</option><option value="light">{strings.lightTheme}</option><option value="accent">{strings.accentTheme}</option>
-          </select>
-        </label>
-        {([
-          ['showSeconds', strings.showSeconds],
-          ['use24h', strings.twentyFourHour],
-          ['showDate', strings.showDate],
-        ] as const).map(([key, label]) => <div key={key} className="flex items-center justify-between text-sm">{label}<Switch checked={settings[key]} onCheckedChange={(value) => changeSetting(key, value)} /></div>)}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-3">
+            {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%')}
+            <div className="flex items-center gap-1.5">
+              <span className="mr-1 shrink-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
+              {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
+                <Button key={preset.value} className="h-8 min-w-0 flex-1 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
+              ))}
+            </div>
+            {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {rangeControl('Corner radius', settings.cornerRadiusDp, 4, 48, 1, (v) => changeSetting('cornerRadiusDp', v))}
+            {rangeControl('Compact width', settings.compactWidthDp, 176, 320, 2, (v) => changeSetting('compactWidthDp', v))}
+            {rangeControl('Compact height', settings.compactHeightDp, 34, 88, 1, (v) => changeSetting('compactHeightDp', v))}
+          </div>
+        </div>
+        <div className="border-t border-border/60 pt-4">
+          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
+              <h4 className="text-xs font-semibold">Timer Digits</h4>
+              {rangeControl('Digit size', settings.compactDigitSizePct, 80, 180, 5, (v) => changeSetting('compactDigitSizePct', v), '%')}
+              {rangeControl('Horizontal (X)', settings.compactDigitOffsetXDp, -24, 24, 1, (v) => changeSetting('compactDigitOffsetXDp', v))}
+              {rangeControl('Vertical (Y)', settings.compactDigitOffsetYDp, -24, 24, 1, (v) => changeSetting('compactDigitOffsetYDp', v))}
+              <Button className="mt-auto w-full rounded-xl py-2 text-xs font-medium" size="sm" variant="outline" onClick={resetDigits}>Reset Digits</Button>
+            </div>
+            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
+              <h4 className="text-xs font-semibold">Timer Logo</h4>
+              {rangeControl('Logo size', settings.compactLogoSizePct, 60, 180, 5, (v) => changeSetting('compactLogoSizePct', v), '%')}
+              {rangeControl('Horizontal (X)', settings.compactLogoOffsetXDp, -48, 48, 1, (v) => changeSetting('compactLogoOffsetXDp', v))}
+              {rangeControl('Vertical (Y)', settings.compactLogoOffsetYDp, -24, 24, 1, (v) => changeSetting('compactLogoOffsetYDp', v))}
+              <Button className="mt-auto w-full rounded-xl py-2 text-xs font-medium" size="sm" variant="outline" onClick={resetLogo}>Reset Logo</Button>
+            </div>
+            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
+              <h4 className="text-xs font-semibold">Operation Button</h4>
+              {rangeControl('Button size', settings.compactButtonSizePct, 60, 180, 5, (v) => changeSetting('compactButtonSizePct', v), '%')}
+              {rangeControl('Horizontal (X)', settings.compactButtonOffsetXDp, -48, 48, 1, (v) => changeSetting('compactButtonOffsetXDp', v))}
+              {rangeControl('Vertical (Y)', settings.compactButtonOffsetYDp, -24, 24, 1, (v) => changeSetting('compactButtonOffsetYDp', v))}
+              <Button className="mt-auto w-full rounded-xl py-2 text-xs font-medium" size="sm" variant="outline" onClick={resetButton}>Reset Button</Button>
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-border/60 pt-4 md:grid-cols-2">
+          <label className="flex items-center justify-between gap-3 text-sm">{strings.theme}
+            <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.theme} onChange={(event) => changeSetting('theme', event.target.value as ClockSettings['theme'])}>
+              <option value="auto">{strings.autoTheme}</option><option value="dark">{strings.darkTheme}</option><option value="light">{strings.lightTheme}</option><option value="accent">{strings.accentTheme}</option>
+            </select>
+          </label>
+          {([['showSeconds', strings.showSeconds], ['use24h', strings.twentyFourHour], ['showDate', strings.showDate]] as const).map(([key, label]) => (
+            <div key={key} className="flex items-center justify-between gap-3 text-sm">{label}<Switch checked={settings[key]} onCheckedChange={(value) => changeSetting(key, value)} /></div>
+          ))}
+        </div>
       </section>
-      <section className="space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
+      <section className="floating-clock-section flex flex-col space-y-3 rounded-xl border border-border/70 bg-card/30 p-4">
         <h3 className="text-sm font-semibold">{strings.behavior}</h3>
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><LockKeyhole size={15} />{strings.lockPosition}</span><Switch checked={settings.lockPosition} onCheckedChange={(value) => changeSetting('lockPosition', value)} /></div>
         <div className="flex items-center justify-between text-sm"><span>{strings.snapToEdge}</span><Switch checked={settings.snapToEdge} onCheckedChange={(value) => changeSetting('snapToEdge', value)} /></div>
       </section>
-      <section className="space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
+      <section className="floating-clock-section flex flex-col space-y-3 rounded-xl border border-border/70 bg-card/30 p-4">
         <h3 className="text-sm font-semibold">{strings.alerts}</h3>
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Volume2 size={15} />{strings.alertSound}</span><Switch checked={settings.alertSound} onCheckedChange={(value) => changeSetting('alertSound', value)} /></div>
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Vibrate size={15} />{strings.alertVibration}</span><Switch checked={settings.alertVibrate} onCheckedChange={(value) => changeSetting('alertVibrate', value)} /></div>
-        <label className="flex items-center justify-between text-sm">{strings.ringDuration}
+        <label className="flex items-center justify-between gap-3 text-sm">{strings.ringDuration}
           <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.ringSeconds} onChange={(event) => changeSetting('ringSeconds', Number(event.target.value))}>
             {[10, 20, 30, 60, 120].map((value) => <option key={value} value={value}>{value}{strings.secondsShort}</option>)}
           </select>
         </label>
       </section>
-      <section className="rounded-xl border border-border/70 bg-card/30 p-3">
+      <section className="floating-clock-section col-span-full rounded-xl border border-border/70 bg-card/30 p-4">
         <button type="button" className="w-full text-left text-sm font-semibold" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>{strings.overlayHelp}</button>
         {helpOpen && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{strings.overlayHelpText} {strings.rebootHint}</p>}
       </section>
@@ -408,7 +375,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const content = (
-    <div className="floating-clock-content space-y-4">
+    <div className="floating-clock-content">
       {permissionsBlock}
       {modesBlock}
       {settingsBlock}
