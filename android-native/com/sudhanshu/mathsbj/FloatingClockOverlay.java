@@ -332,6 +332,9 @@ final class FloatingClockOverlay {
     private void buildViews() {
         root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
+        // Inner controls may be independently enlarged/repositioned without being clipped.
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         root.setBackground(background(false));
         root.setElevation(dp(14));
 
@@ -1082,44 +1085,41 @@ final class FloatingClockOverlay {
                                             int minimumWidthDp, int minimumHeightDp, float widgetScale,
                                             int logicalLeft) {
         ViewMetrics base = baseMetrics.get(element);
-        ViewMetrics headerBase = baseMetrics.get(header);
         if (base == null) return;
-        float elementScale = sizePct / 100f;
-        if (headerBase != null && base.width > 0 && base.height > 0) {
-            float fitWidth = headerBase.width / (float) base.width;
-            float fitHeight = headerBase.height / (float) base.height;
-            elementScale = Math.min(elementScale, Math.min(fitWidth, fitHeight));
-        }
-        float scale = widgetScale * elementScale;
+
+        // Do not cap an element against the capsule height: that made the logo
+        // and action button appear stuck at almost their original size.
+        float scale = widgetScale * (sizePct / 100f);
         ViewGroup.LayoutParams layout = element.getLayoutParams();
-        if (layout != null) {
-            int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
-            int targetHeight = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
-            if (layout.width != targetWidth || layout.height != targetHeight) {
-                layout.width = targetWidth;
-                layout.height = targetHeight;
-                element.setLayoutParams(layout);
-            }
+        int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
+        int targetHeight = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
+        if (layout != null && (layout.width != targetWidth || layout.height != targetHeight)) {
+            layout.width = targetWidth;
+            layout.height = targetHeight;
+            element.setLayoutParams(layout);
         }
+
         if (base.textSize > 0f) {
             float targetTextSize = base.textSize * scale;
             if (Math.abs(element.getTextSize() - targetTextSize) > 0.5f) {
                 element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
             }
         }
-        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
-        int containerWidth = headerLayout != null && headerLayout.width > 0 ? headerLayout.width : dp(184);
-        int containerHeight = headerLayout != null && headerLayout.height > 0 ? headerLayout.height : dp(38);
-        int elementLeft = Math.max(0, logicalLeft);
-        int elementWidth = layout == null ? element.getWidth() : layout.width;
-        int elementHeight = layout == null ? element.getHeight() : layout.height;
-        int elementTop = Math.max(0, (containerHeight - Math.max(0, elementHeight)) / 2);
-        int requestedX = dp(offsetXDp);
-        int requestedY = dp(offsetYDp);
-        int safeX = Math.max(-elementLeft, Math.min(containerWidth - elementLeft - Math.max(0, elementWidth), requestedX));
-        int safeY = Math.max(-elementTop, Math.min(containerHeight - elementTop - Math.max(0, elementHeight), requestedY));
-        if (Math.abs(element.getTranslationX() - safeX) > 0.5f) element.setTranslationX(safeX);
-        if (Math.abs(element.getTranslationY() - safeY) > 0.5f) element.setTranslationY(safeY);
+
+        // Position controls are deliberately independent of their measured
+        // baseline and of each other's size. Keep the requested fine-grained
+        // dp offsets instead of collapsing them to the few pixels left by
+        // the 34dp-high header. Parent clipping is disabled for this purpose.
+        int safeX = Math.max(-48, Math.min(48, offsetXDp));
+        int safeY = Math.max(-24, Math.min(24, offsetYDp));
+        float translationX = dp(safeX);
+        float translationY = dp(safeY);
+        if (Math.abs(element.getTranslationX() - translationX) > 0.5f) {
+            element.setTranslationX(translationX);
+        }
+        if (Math.abs(element.getTranslationY() - translationY) > 0.5f) {
+            element.setTranslationY(translationY);
+        }
     }
 
     private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
