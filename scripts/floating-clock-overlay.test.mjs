@@ -65,7 +65,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
 
@@ -78,7 +78,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /root\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
   assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   assert.match(overlay, /headerLayout\.width = targetWidth/);
-  assert.match(overlay, /headerLayout\.height = dp\(value \? 38 : compactHeightDp\)/);
+  assert.match(overlay, /headerLayout\.height = dp\(value \? 44 : compactHeightDp\)/);
   assert.match(overlay, /dateLayout\.width = targetWidth/);
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
@@ -408,7 +408,7 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(overlay, /applyScaledMetrics\(panel, 1f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
   assert.match(overlay, /headerBase\.width = targetWidth/);
-  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 44 : compactHeightDp\)/);
   assert.match(overlay, /dateBase\.width = targetWidth/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
