@@ -112,7 +112,8 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
   assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
   assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
-  assert.match(compactHeader, /header\.addView\(runningDot, dotParams\)/);
+  assert.match(compactHeader, /headerEndControls\.addView\(runningDot, new LinearLayout\.LayoutParams\(dp\(12\), dp\(30\)\)\)/);
+  assert.match(compactHeader, /header\.addView\(headerEndControls, endParams\)/);
   assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
   assert.match(compactHeader, /Gravity\.END \| Gravity\.CENTER_VERTICAL/);
   assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
