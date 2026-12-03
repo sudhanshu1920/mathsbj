@@ -268,10 +268,10 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const settingsBlock = (
-    <div className="space-y-4">
+    <div className="floating-clock-settings space-y-3">
       <section className="floating-clock-section space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
         <h3 className="text-sm font-semibold">{strings.display}</h3>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="floating-clock-display-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
             <input className="w-full accent-primary" type="range" min="80" max="200" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
           </label>
@@ -408,7 +408,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const content = (
-    <div className="space-y-4">
+    <div className="floating-clock-content space-y-3">
       {permissionsBlock}
       {modesBlock}
       {settingsBlock}
