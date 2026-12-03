@@ -521,8 +521,8 @@ test("compact child customization never changes the outer overlay bounds or posi
 
 test("Floating Clock settings grid avoids spanning implicit columns on narrow screens", () => {
   const settings = between(panel, "  const settingsBlock = (", "\\n  const content = (");
-  assert.match(settings, /floating-clock-display-grid grid grid-cols-1 gap-3 sm:grid-cols-2/);
-  assert.match(settings, /grid grid-cols-1 gap-3 rounded-xl border border-border\\/60 bg-background\\/35 p-3 sm:grid-cols-2/);
+  assert.ok(settings.includes("floating-clock-display-grid grid grid-cols-1 gap-3 sm:grid-cols-2"));
+  assert.ok(settings.includes("grid grid-cols-1 gap-3 rounded-xl border border-border/60 bg-background/35 p-3 sm:grid-cols-2"));
   assert.doesNotMatch(settings, /className="col-span-2/);
   assert.match(settings, /className="col-span-1 sm:col-span-2/);
 });
