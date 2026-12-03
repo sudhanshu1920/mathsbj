@@ -181,7 +181,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const modesBlock = (
-    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="space-y-3">
+    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-modes space-y-3">
       <TabsList className="grid w-full grid-cols-3">
         <TabsTrigger value="clock">{strings.clock}</TabsTrigger>
         <TabsTrigger value="timer">{strings.timer}</TabsTrigger>
@@ -268,7 +268,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const settingsBlock = (
-    <div className="space-y-4">
+    <div className="floating-clock-settings-grid space-y-4">
       <section className="floating-clock-section space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
         <h3 className="text-sm font-semibold">{strings.display}</h3>
         <div className="grid grid-cols-2 gap-3">
@@ -408,7 +408,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   );
 
   const content = (
-    <div className="space-y-4">
+    <div className="floating-clock-content space-y-4">
       {permissionsBlock}
       {modesBlock}
       {settingsBlock}
