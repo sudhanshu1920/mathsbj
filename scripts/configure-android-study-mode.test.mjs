@@ -180,3 +180,24 @@ test('production signed APK workflow generates native Study Mode sources before 
     'Study Mode native sources must be generated before the release APK compilation step',
   );
 });
+
+
+test('Floating Clock Android generation sets singleTask and forwards warm deep links', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'floating-clock-intent-'));
+  try {
+    const packageDir = path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj');
+    await mkdir(packageDir, { recursive: true });
+    await writeFile(path.join(root, 'app/src/main/AndroidManifest.xml'), `<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter></activity></application></manifest>`);
+    await writeFile(path.join(packageDir, 'MainActivity.java'), `package com.sudhanshu.mathsbj; import com.getcapacitor.BridgeActivity; public class MainActivity extends BridgeActivity { public void onCreate(android.os.Bundle state) { super.onCreate(state); } }`);
+    await writeFile(path.join(root, 'app/build.gradle'), 'plugins { id "com.android.application" }');
+    await configureAndroidStudyMode(root);
+    const manifest = await readFile(path.join(root, 'app/src/main/AndroidManifest.xml'), 'utf8');
+    const activity = await readFile(path.join(packageDir, 'MainActivity.java'), 'utf8');
+    assert.match(manifest, /android:launchMode="singleTask"/);
+    assert.match(activity, /onNewIntent\(android\.content\.Intent intent\)/);
+    assert.match(activity, /FloatingClockPlugin\.emitOpenFloatingClock\(\)/);
+    assert.match(activity, /setIntent\(intent\)/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
