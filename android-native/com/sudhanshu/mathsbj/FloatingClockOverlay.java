@@ -494,6 +494,7 @@ final class FloatingClockOverlay {
         waveformRight.setRunning(active);
 
         captureBaseMetrics(panel);
+        applyScaledMetrics(panel, 1f);
         applyCompactScaledMetrics(1f);
     }
 
@@ -527,6 +528,7 @@ final class FloatingClockOverlay {
         applyCompactScaledMetrics(nextSizePct / 100f);
         applyCompactDigitScale(nextSizePct);
         root.setBackground(background(false));
+        if (panel != null) panel.setBackground(panelBackground());
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
         panel.animate().cancel();
@@ -948,6 +950,7 @@ final class FloatingClockOverlay {
                 }
                 clampPosition();
                 root.setBackground(background(false, settings));
+                applyCompactOpacity(settings);
                 fitCompactDigitsToContainer();
                 updateLayout();
                 savePosition();
