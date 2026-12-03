@@ -191,7 +191,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
       <span className="inline-flex rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">Syncing native clock state…</span>
     </section>
   ) : (
-    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-modes space-y-3">
+    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-modes space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
       <TabsList className="grid w-full grid-cols-3">
         <TabsTrigger value="clock">{strings.clock}</TabsTrigger>
         <TabsTrigger value="timer">{strings.timer}</TabsTrigger>
