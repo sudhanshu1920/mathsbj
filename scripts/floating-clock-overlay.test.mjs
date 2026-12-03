@@ -454,4 +454,6 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(overlay, /captureBaseMetrics\(panel\);\s+applyScaledMetrics\(panel, 1f\)/);
   const pinch = between(overlay, "private void updatePinch(", "private void finishPinch(");
   assert.match(pinch, /event.getPointerCount\(\) < 2 \|\| expanded/);
+  const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
+  assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
 });
