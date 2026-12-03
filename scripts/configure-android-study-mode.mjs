@@ -247,7 +247,7 @@ function registerFloatingClockPlugin(mainActivity) {
 }
 
 function registerFloatingClockIntentHandling(mainActivity) {
-  if (/public void onNewIntent\\((?:android\\.content\\.)?Intent intent\\)/.test(mainActivity)) return mainActivity;
+  if (/public void onNewIntent\((?:android\.content\.)?Intent intent\)/.test(mainActivity)) return mainActivity;
   const closingBrace = mainActivity.lastIndexOf('}');
   if (closingBrace < 0) throw new Error('MainActivity.java has no class closing brace.');
   const handler = `
