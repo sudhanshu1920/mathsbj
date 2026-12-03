@@ -246,6 +246,26 @@ function registerFloatingClockPlugin(mainActivity) {
   return mainActivity.replace(anchor, `${anchor}\n        ${registration}`);
 }
 
+function registerFloatingClockIntentHandling(mainActivity) {
+  if (mainActivity.includes('public void onNewIntent(Intent intent)')) return mainActivity;
+  const closingBrace = mainActivity.lastIndexOf('}');
+  if (closingBrace < 0) throw new Error('MainActivity.java has no class closing brace.');
+  const handler = `
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null || intent.getData() == null) return;
+        android.net.Uri data = intent.getData();
+        if ("mathmaster".equals(data.getScheme())
+            && "learn".equals(data.getHost())
+            && "1".equals(data.getQueryParameter("floatingClock"))) {
+            FloatingClockPlugin.emitOpenFloatingClock();
+        }
+    }
+`;
+  return mainActivity.slice(0, closingBrace) + handler + mainActivity.slice(closingBrace);
+}
+
 function ensureFloatingClockComponents(manifest) {
   const components = [
     {
@@ -283,7 +303,18 @@ function ensureFloatingClockComponents(manifest) {
   const activityStart = manifest.lastIndexOf('<activity', mainActivityIndex);
   const activityEnd = manifest.indexOf('</activity>', mainActivityIndex);
   if (activityStart < 0 || activityEnd < 0) throw new Error('MainActivity manifest entry is malformed.');
-  const activity = manifest.slice(activityStart, activityEnd);
+  const activityOpenEnd = manifest.indexOf('>', activityStart);
+  if (activityOpenEnd < 0 || activityOpenEnd > activityEnd) throw new Error('MainActivity opening tag is malformed.');
+  let activityTag = manifest.slice(activityStart, activityOpenEnd + 1);
+  if (/android:launchMode="[^"]*"/.test(activityTag)) {
+    activityTag = activityTag.replace(/android:launchMode="[^"]*"/, 'android:launchMode="singleTask"');
+  } else {
+    activityTag = activityTag.replace(/>$/, ' android:launchMode="singleTask">');
+  }
+  manifest = manifest.slice(0, activityStart) + activityTag + manifest.slice(activityOpenEnd + 1);
+  const updatedIndex = manifest.indexOf('android:name=".MainActivity"');
+  const updatedEnd = manifest.indexOf('</activity>', updatedIndex);
+  const activity = manifest.slice(updatedIndex, updatedEnd);
   if (activity.includes('android:scheme="mathmaster"')) return manifest;
   const deepLink = `
             <intent-filter>
@@ -397,6 +428,7 @@ export async function configureAndroidStudyMode(androidRoot) {
   );
 
   let mainActivity = await readFile(activityPath, 'utf8');
+  mainActivity = registerFloatingClockIntentHandling(mainActivity);
   mainActivity = registerStudyModePlugin(mainActivity);
   mainActivity = registerAppUsageAnalyticsPlugin(mainActivity);
   mainActivity = registerFloatingClockPlugin(mainActivity);
