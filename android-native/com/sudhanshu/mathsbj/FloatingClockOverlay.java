@@ -1086,14 +1086,25 @@ final class FloatingClockOverlay {
             element.setLayoutParams(layout);
         }
         if (base.textSize > 0f) element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
-        element.setTranslationX(dp(offsetXDp));
-        element.setTranslationY(dp(offsetYDp));
+        int containerWidth = header.getWidth() > 0 ? header.getWidth() : dp(184);
+        int containerHeight = header.getHeight() > 0 ? header.getHeight() : dp(38);
+        int elementLeft = Math.max(0, element.getLeft());
+        int elementTop = Math.max(0, element.getTop());
+        int elementWidth = layout == null ? element.getWidth() : layout.width;
+        int elementHeight = layout == null ? element.getHeight() : layout.height;
+        int requestedX = dp(offsetXDp);
+        int requestedY = dp(offsetYDp);
+        int safeX = Math.max(-elementLeft, Math.min(containerWidth - elementLeft - Math.max(0, elementWidth), requestedX));
+        int safeY = Math.max(-elementTop, Math.min(containerHeight - elementTop - Math.max(0, elementHeight), requestedY));
+        element.setTranslationX(safeX);
+        element.setTranslationY(safeY);
     }
 
     private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
         if (value != null) {
             if (!timerDigits || expanded) {
-                value.setTranslationX(0f);
+                float centerCorrection = expanded ? 0f : (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
+                value.setTranslationX(centerCorrection);
                 value.setTranslationY(0f);
             } else {
                 int requestedX = settings.optInt("compactDigitOffsetXDp", 0);
@@ -1109,7 +1120,8 @@ final class FloatingClockOverlay {
                 float maxX = Math.min(dp(24), rightLimit - (centerX + textHalf));
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
                 float maxY = Math.min(dp(24), Math.max(0f, (height - fontHeight) / 2f - dp(1)));
-                value.setTranslationX(dp(Math.max(minX, Math.min(maxX, requestedX))));
+                float centerCorrection = (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
+                value.setTranslationX(centerCorrection + dp(Math.max(minX, Math.min(maxX, requestedX))));
                 value.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
             }
         }
