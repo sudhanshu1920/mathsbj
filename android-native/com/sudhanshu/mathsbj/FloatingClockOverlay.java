@@ -749,6 +749,10 @@ final class FloatingClockOverlay {
     private void finishPinch() {
         if (!pinching) return;
         pinching = false;
+        if (expanded) {
+            handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+            return;
+        }
         try {
             JSONObject settings = engine.getSettings();
             settings.put("sizePct", pinchSizePct);
