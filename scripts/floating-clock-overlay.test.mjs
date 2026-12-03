@@ -221,8 +221,8 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
   assert.match(overlay, /expandedTimeCapsule\.setBackground\(statusSurface\)/);
-  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, capsuleParams\)/);
-  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTime, expandedDigitsParams\)/);
+  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, statusParams\)/);
+  assert.match(overlay, /expandedTimeCapsule\.addView\(expandedTime, new FrameLayout\.LayoutParams\(/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT, dp\(34\)\)\)/);
   assert.match(panel, /strings\.resetDigitPosition/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
