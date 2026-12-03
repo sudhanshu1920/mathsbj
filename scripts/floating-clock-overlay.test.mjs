@@ -215,7 +215,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(position, /value\.setTranslationY/);
   assert.match(position, /expandedTime\.setTranslationX\(0f\)/);
   assert.match(position, /expandedTime\.setTranslationY\(0f\)/);
-  assert.match(position, /Math\.max\(-maxY, Math\.min\(maxY, requestedY\)\)/);
+  assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
   assert.match(position, /leftLimit = dp\(52\)/);
   assert.match(position, /rightLimit = width - dp\(14\)/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
