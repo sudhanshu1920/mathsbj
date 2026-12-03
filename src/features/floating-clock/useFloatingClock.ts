@@ -23,11 +23,10 @@ export function useFloatingClock() {
       setState(nextState);
       setPermissions(nextPermissions);
       setSettings(nextSettings);
-    } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.refreshError);
-    } finally {
       setPermissionsLoading(false);
       setStateLoading(false);
+    } catch {
+      toast.error(FLOATING_CLOCK_STRINGS.refreshError);
     }
   }, [controller]);
 
