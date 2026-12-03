@@ -200,7 +200,8 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
     assert.match(store, new RegExp(key));
     assert.match(engine, new RegExp('"'+key+'"'));
     assert.match(controller, new RegExp(key));
-    assert.match(panel, new RegExp(key));
+    if (key.startsWith("compact")) assert.match(panel, new RegExp(key));
+    else assert.doesNotMatch(panel, new RegExp(key), "expanded digit offsets remain internal and are not exposed on the Floating Clock page");
   }
   assert.match(store, /clamp\(stored\.optInt\("compactDigitOffsetXDp", 0\), -24, 24\)/);
   assert.match(store, /clamp\(stored\.optInt\("expandedDigitOffsetYDp", 0\), -24, 24\)/);
@@ -220,7 +221,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
   assert.match(panel, /strings\.resetDigitPosition/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
-  assert.match(panel, /aria-label="Expanded timer digits vertical position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
 test("compact control is exactly one binary Start/Stop toggle", () => {
