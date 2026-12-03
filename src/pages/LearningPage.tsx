@@ -662,14 +662,11 @@ const LearningPage = ({
   // The actual system overlay remains an explicit setting inside this page.
   if (activeTopic === 'floating-clock') {
     return (
-      <SwipeBack onBack={() => {
-        if (onBack) onBack();
-        else setActiveTopic(null);
-      }}>
+      <SwipeBack onBack={() => setActiveTopic(null)}>
         <div>
-          {renderHeader('Floating Clock', () => setActiveTopic(null), false)}
+          {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
           <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
-            <FloatingClockPanel open onOpenChange={() => undefined} presentation="page" />
+            <FloatingClockPanel />
           </Suspense>
         </div>
       </SwipeBack>

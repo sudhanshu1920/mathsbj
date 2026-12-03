@@ -9,9 +9,13 @@ export function useFloatingClock() {
   const controller = getFloatingClockController();
   const [state, setState] = useState<ClockState>(() => DEFAULT_CLOCK_STATE());
   const [permissions, setPermissions] = useState({ overlay: false, notifications: false, exactAlarm: false });
+  const [permissionsLoading, setPermissionsLoading] = useState(controller.native);
+  const [stateLoading, setStateLoading] = useState(controller.native);
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
 
   const refresh = useCallback(async () => {
+    setPermissionsLoading(controller.native);
+    setStateLoading(controller.native);
     try {
       const [nextState, nextPermissions, nextSettings] = await Promise.all([
         controller.getState(),
@@ -21,6 +25,8 @@ export function useFloatingClock() {
       setState(nextState);
       setPermissions(nextPermissions);
       setSettings(nextSettings);
+      setPermissionsLoading(false);
+      setStateLoading(false);
     } catch {
       toast.error(FLOATING_CLOCK_STRINGS.refreshError);
     }
@@ -71,5 +77,5 @@ export function useFloatingClock() {
     }
   }, [controller]);
 
-  return { state, permissions, settings, native: controller.native, refresh, command, saveSettings, controller };
+  return { state, permissions, permissionsLoading, stateLoading, settings, native: controller.native, refresh, command, saveSettings, controller };
 }

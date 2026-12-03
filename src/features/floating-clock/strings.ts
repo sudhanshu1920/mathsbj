@@ -36,7 +36,6 @@ export const FLOATING_CLOCK_STRINGS = {
   exactAlarmHint: 'Without exact-alarm access, a countdown alert may be late while the screen is off.',
   notificationHint: 'Without notification access, countdown sound or vibration can still work, but alerts may not appear in the notification shade.',
   rebootHint: 'Running timers stop after a device reboot; saved settings and countdown duration remain.',
-  previewDescription: 'Keep time visible while you learn.',
   permissionTitle: 'Allow the Floating Clock',
   notNow: 'Not now',
   openSettings: 'Open settings',

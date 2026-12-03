@@ -70,6 +70,11 @@ test('configures complete installed-app visibility, native services and Capacito
   const manifest = await readFile(manifestPath, 'utf8');
   const activity = await readFile(activityPath, 'utf8');
 
+  assert.match(manifest, /android:launchMode="singleTask"/);
+  assert.match(activity, /onNewIntent\(android\.content\.Intent intent\)/);
+  assert.match(activity, /FloatingClockPlugin\.emitOpenFloatingClock\(\)/);
+  assert.match(activity, /setIntent\(intent\)/);
+
   for (const permission of [
     'QUERY_ALL_PACKAGES', 'PACKAGE_USAGE_STATS', 'SYSTEM_ALERT_WINDOW', 'SCHEDULE_EXACT_ALARM',
     'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'RECEIVE_BOOT_COMPLETED',

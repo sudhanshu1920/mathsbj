@@ -544,6 +544,11 @@ final class FloatingClockOverlay {
         applyCompactScaledMetrics(1f);
     }
 
+    void collapseForAppLaunch() {
+        handler.removeCallbacks(collapse);
+        if (expanded) setExpanded(false);
+    }
+
     private void setExpanded(boolean value) {
         if (!attached || expanded == value) return;
         float currentScaleX = root.getScaleX();

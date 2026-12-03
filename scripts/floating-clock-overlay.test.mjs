@@ -6,6 +6,9 @@ const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Fl
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
+const nativePlugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
+const setup = readFileSync(new URL("../scripts/configure-android-study-mode.mjs", import.meta.url), "utf8");
+const index = readFileSync(new URL("../src/pages/Index.tsx", import.meta.url), "utf8");
 const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
 const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
 const types = readFileSync(new URL("../src/features/floating-clock/types.ts", import.meta.url), "utf8");
@@ -169,8 +172,9 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
 });
 
 test("Floating Clock settings expose compact digit positioning but hide expanded digit X/Y controls", () => {
-  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
-  assert.match(panel, /aria-label="Compact timer digits vertical position"/);
+  assert.match(panel, /aria-label={ariaLabel \?\? label}/);
+  assert.match(panel, /'Compact timer digits horizontal position'/);
+  assert.match(panel, /'Compact timer digits vertical position'/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits horizontal position"/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits vertical position"/);
   assert.doesNotMatch(panel, /strings\.expandedDigitPosition/);
@@ -186,11 +190,11 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 184, 176, 320\)/);
   assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 38, 34, 88\)/);
   assert.match(controller, /boundedInteger\(settings\.cornerRadiusDp, 32, 4, 48\)/);
-  assert.match(panel, /aria-label="Compact clock width"/);
-  assert.match(panel, /aria-label="Compact clock height"/);
-  assert.match(panel, /aria-label="Compact clock corner radius"/);
-  assert.match(panel, /aria-label="Compact timer digit size"/);
-  assert.match(panel, /Reset compact size/);
+  assert.match(panel, /aria-label={ariaLabel \?\? label}/);
+  for (const label of ["Compact clock width", "Compact clock height", "Compact clock corner radius", "Compact timer digit size"]) {
+    assert.ok(panel.includes(`'${label}'`), `missing accessible range label: ${label}`);
+  }
+  assert.match(panel, /Reset Digits/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
   assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+applyCompactOpacity\(settings\);\s+fitCompactDigitsToContainer\(\)/);
@@ -224,8 +228,8 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, statusParams\)/);
   assert.match(overlay, /expandedTimeCapsule\.addView\(expandedTime, new FrameLayout\.LayoutParams\(/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT, dp\(34\)\)\)/);
-  assert.match(panel, /strings\.resetDigitPosition/);
-  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
+  assert.match(panel, /Reset Digits/);
+  assert.match(panel, /'Compact timer digits horizontal position'/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
@@ -342,8 +346,8 @@ test("Floating Off hides only the overlay and leaves the shared timer engine int
   assert.match(hide, /engine\.setVisible\(false\)/);
   assert.doesNotMatch(hide, /stopAll\(|\.reset\(/);
   const home = between(service, "private void openMathMaster()", "private long timerElapsed(");
-  assert.match(home, /FLAG_ACTIVITY_CLEAR_TOP/);
-  assert.match(home, /FLAG_ACTIVITY_SINGLE_TOP/);
+  assert.doesNotMatch(home, /FLAG_ACTIVITY_CLEAR_TOP/, "reusing the existing singleTask Activity must not clear its navigation stack");
+  assert.match(home, /FLAG_ACTIVITY_NEW_TASK\s*\|\s*Intent\.FLAG_ACTIVITY_SINGLE_TOP\s*\|\s*Intent\.FLAG_ACTIVITY_REORDER_TO_FRONT/);
   assert.doesNotMatch(home, /stopAll\(|\.reset\(/);
 });
 
@@ -435,11 +439,14 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
-  assert.match(learning, /<FloatingClockPanel open onOpenChange=\{\(\) => undefined\} presentation="page" \/>/);
+  assert.match(learning, /<FloatingClockPanel \/>/);
+  assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>/);
+  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
-  assert.match(panel, /presentation\?: 'overlay' \| 'page'/);
-  assert.match(panel, /floating-clock-page space-y-3/);
+  assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
+  assert.doesNotMatch(panel, /Keep time visible while you learn/);
+  assert.match(panel, /floating-clock-page/);
 });
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
@@ -510,7 +517,7 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
-  assert.match(panel, /Reset Logo Position/); assert.match(panel, /Reset Button Position/);
+  assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
 test("compact child customization never changes the outer overlay bounds or position", () => {
   const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
@@ -522,11 +529,11 @@ test("compact child customization never changes the outer overlay bounds or posi
 
 test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  assert.match(panel, /floating-clock-content space-y-4/);
-  assert.match(panel, /floating-clock-settings-grid space-y-4/);
-  assert.match(panel, /floating-clock-modes space-y-3/);
+  assert.match(panel, /floating-clock-content/);
+  assert.match(panel, /className="floating-clock-settings-grid"/);
+  assert.match(panel, /className="floating-clock-content"/);
   assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
-  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.1fr\)/);
+  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?\.floating-clock-content\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
   assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
   assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
@@ -600,4 +607,20 @@ test("expanded overlay width is constrained by the active safe display area", ()
   assert.match(overlay, /dateLayout\.width = targetWidth/);
   assert.match(overlay, /panelBase\.width = value \? expandedWidth : dp\(264\)/);
   assert.match(overlay, /clampPosition\(\);[\s\S]*?root\.post\(\(\) -> \{[\s\S]*?clampPosition\(\)/);
+});
+
+
+test("native Home action reuses the existing Activity and routes to the canonical Learning page", () => {
+  assert.match(service, /FLAG_ACTIVITY_NEW_TASK \| Intent\.FLAG_ACTIVITY_SINGLE_TOP \| Intent\.FLAG_ACTIVITY_REORDER_TO_FRONT/);
+  assert.doesNotMatch(service, /FLAG_ACTIVITY_CLEAR_TOP/);
+  assert.match(service, /overlay\.collapseForAppLaunch\(\)/);
+  assert.match(nativePlugin, /notifyListeners\("openFloatingClock"/);
+  assert.match(setup, /android:launchMode="singleTask"/);
+  assert.match(setup, /registerFloatingClockIntentHandling/);
+  assert.match(setup, /super\.onNewIntent\(intent\)/);
+  assert.match(index, /openLearningFromStudyShield\('mathmaster:\/\/learn\?floatingClock=1'\)/);
+  assert.match(index, /activeTopic: 'floating-clock'/);
+  assert.match(index, /setLearningState\(openFloatingClock/);
+  assert.match(index, /window\.addEventListener\('floating-clock-open'/);
+  assert.doesNotMatch(index, /FloatingClockPanel open onOpenChange/);
 });

@@ -115,7 +115,7 @@ if (!icons.includes('LockKeyhole') ||
 if (!icons.includes('floating-clock') ||
     !icons.includes('Clock3') ||
     !learning.includes("if (activeTopic === 'floating-clock')") ||
-    !learning.includes('<FloatingClockPanel open onOpenChange={() => undefined} presentation="page" />') ||
+    !learning.includes('<FloatingClockPanel />') ||
     !learning.includes('setActiveTopic(topicId)') ||
     learning.includes('openFloatingClock()')) {
   fail('Learning Mode Floating Clock entry must use the canonical topic state and render as a full-screen learning page');
