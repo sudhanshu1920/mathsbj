@@ -55,6 +55,7 @@ final class FloatingClockOverlay {
     private TextView value;
     private TextView date;
     private TextView runningDot;
+    private TextView collapseGlyph;
     private TextView modeIcon;
     private TextView timerAction;
     private TextView expandedTime;
@@ -407,12 +408,20 @@ final class FloatingClockOverlay {
         headerControls.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
         headerControls.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
+            dp(50), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
         header.addView(headerControls, controlsParams);
 
-        FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(
-            dp(12), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
-        header.addView(runningDot, dotParams);
+        LinearLayout headerEndControls = new LinearLayout(context);
+        headerEndControls.setOrientation(LinearLayout.HORIZONTAL);
+        headerEndControls.setGravity(Gravity.CENTER);
+        runningDot.setGravity(Gravity.CENTER);
+        headerEndControls.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
+        collapseGlyph = iconText("", context.getString(R.string.floating_clock_expand_description));
+        collapseGlyph.setTextSize(15f);
+        headerEndControls.addView(collapseGlyph, new LinearLayout.LayoutParams(dp(20), dp(30)));
+        FrameLayout.LayoutParams endParams = new FrameLayout.LayoutParams(
+            dp(50), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END | Gravity.CENTER_VERTICAL);
+        header.addView(headerEndControls, endParams);
         header.setBackground(headerBackground());
         root.addView(header, new LinearLayout.LayoutParams(dp(184), dp(38)));
 
@@ -548,6 +557,7 @@ final class FloatingClockOverlay {
         int compactHeightDp = Math.max(34, Math.min(88, dimensionSettings.optInt("compactHeightDp", 38)));
         ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
         headerLayout.width = dp(value ? 264 : compactWidthDp);
+        if (collapseGlyph != null) collapseGlyph.setText(value ? "⌄" : "");
         headerLayout.height = dp(value ? 38 : compactHeightDp);
         header.setLayoutParams(headerLayout);
         ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
@@ -1313,7 +1323,7 @@ final class FloatingClockOverlay {
             if (view instanceof Button) {
                 Button button = (Button) view;
                 button.setMinWidth(scaledDimension(dp(40), scale));
-                button.setMinHeight(scaledDimension(dp(42), scale));
+                button.setMinHeight(scaledDimension(dp(40), scale));
                 android.graphics.drawable.Drawable background = button.getBackground();
                 if (background instanceof android.graphics.drawable.RippleDrawable) {
                     android.graphics.drawable.Drawable surface =
@@ -1467,7 +1477,7 @@ final class FloatingClockOverlay {
             }
             action.run();
         });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(40), 1f);
         params.setMargins(dp(3), dp(1), dp(3), dp(1));
         row.addView(button, params);
     }
