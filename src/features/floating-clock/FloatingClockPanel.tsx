@@ -150,7 +150,11 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
     <section className="floating-clock-section floating-clock-permissions space-y-2 rounded-xl border border-border/70 bg-card/30 p-3" aria-label={strings.permissionsLabel}>
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="floating-clock-enabled" className="text-sm font-semibold">{strings.showOverApps}</Label>
-        <Switch id="floating-clock-enabled" checked={state.overlayVisible} onCheckedChange={(value) => void toggleOverlay(value)} />
+        {stateLoading ? (
+          <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Syncing…</span>
+        ) : (
+          <Switch id="floating-clock-enabled" checked={state.overlayVisible} onCheckedChange={(value) => void toggleOverlay(value)} />
+        )}
       </div>
       {native ? (
         permissionsLoading ? (
