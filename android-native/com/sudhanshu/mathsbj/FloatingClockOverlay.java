@@ -1122,7 +1122,7 @@ final class FloatingClockOverlay {
         if (value != null) {
             if (!timerDigits || expanded) {
                 float centerCorrection = expanded ? 0f : (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
-                value.setTranslationX(centerCorrection);
+                value.setTranslationX(-centerCorrection);
                 value.setTranslationY(0f);
             } else {
                 int requestedX = settings.optInt("compactDigitOffsetXDp", 0);
@@ -1139,7 +1139,7 @@ final class FloatingClockOverlay {
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
                 float maxY = Math.min(dp(24), Math.max(0f, (height - fontHeight) / 2f - dp(1)));
                 float centerCorrection = (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
-                value.setTranslationX(centerCorrection + dp(Math.max(minX, Math.min(maxX, requestedX))));
+                value.setTranslationX(-centerCorrection + dp(Math.max(minX, Math.min(maxX, requestedX))));
                 value.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
             }
         }
