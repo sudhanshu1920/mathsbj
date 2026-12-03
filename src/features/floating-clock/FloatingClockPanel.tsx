@@ -2,27 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
 import { Clock3, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
-import { useDesktopMode } from '@/hooks/use-desktop-mode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { elapsedTimerMs, formatClockDate, formatClockTime, formatDuration, remainingCountdownMs } from './clockEngine';
 import { FLOATING_CLOCK_STRINGS as strings } from './strings';
 import { useFloatingClock } from './useFloatingClock';
 import { DEFAULT_CLOCK_SETTINGS, type ClockMode, type ClockSettings } from './types';
 
-interface FloatingClockPanelProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  presentation?: 'overlay' | 'page';
-}
-
-const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: FloatingClockPanelProps) => {
-  const desktop = useDesktopMode();
+const FloatingClockPanel = () => {
   const { state, settings, permissions, permissionsLoading, stateLoading, native, controller, command, saveSettings, refresh } = useFloatingClock();
   const [permissionExplainer, setPermissionExplainer] = useState(false);
   const [duration, setDuration] = useState(settings.lastCountdownMs);
@@ -388,23 +379,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
 
   return (
     <>
-      {presentation === 'page' ? (
-        <div className="floating-clock-page space-y-3">{content}</div>
-      ) : desktop ? (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader><DialogTitle>{strings.title}</DialogTitle><DialogDescription>{strings.previewDescription}</DialogDescription></DialogHeader>
-            {content}
-          </DialogContent>
-        </Dialog>
-      ) : (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-          <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-2xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <SheetHeader className="mb-4 pr-8"><SheetTitle>{strings.title}</SheetTitle><SheetDescription>{strings.previewDescription}</SheetDescription></SheetHeader>
-            {content}
-          </SheetContent>
-        </Sheet>
-      )}
+      <div className="floating-clock-page">{content}</div>
       <Dialog open={permissionExplainer} onOpenChange={setPermissionExplainer}>
         <DialogContent>
           <DialogHeader><DialogTitle>{strings.permissionTitle}</DialogTitle><DialogDescription>{strings.permissionIntro}</DialogDescription></DialogHeader>
