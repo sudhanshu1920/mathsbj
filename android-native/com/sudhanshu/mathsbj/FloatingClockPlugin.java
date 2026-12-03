@@ -240,6 +240,12 @@ public final class FloatingClockPlugin extends Plugin {
         catch (JSONException error) { android.util.Log.e("FloatingClockPlugin", "Countdown event could not be serialized.", error); }
     }
 
+    static void emitOpenFloatingClock() {
+        FloatingClockPlugin plugin = activePlugin;
+        if (plugin == null) return;
+        plugin.notifyListeners("openFloatingClock", new JSObject());
+    }
+
     static void emitVisibility(boolean visible) {
         FloatingClockPlugin plugin = activePlugin;
         if (plugin == null) return;
