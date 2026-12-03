@@ -874,7 +874,10 @@ const Index = () => {
     setPeriodicRangeMenuOpen(false);
     setLearningPracticeSelectorOpen(false);
     setLearningPracticeReturn(null);
-    setLearningState(INITIAL_LEARNING_STATE);
+    setLearningState(openFloatingClock
+      ? { ...INITIAL_LEARNING_STATE, activeTopic: 'floating-clock' }
+      : INITIAL_LEARNING_STATE);
+    setFloatingClockPanelOpen(false);
     clearPracticeState();
     replaceNextNavigationEntry.current = false;
     isHandlingPopstate.current = false;
@@ -884,7 +887,6 @@ const Index = () => {
     );
     lastDepth.current = 'learn-home';
     setTab('learn');
-    if (openFloatingClock) setFloatingClockPanelOpen(true);
     appFrameScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [clearPracticeState]);
 
@@ -893,6 +895,16 @@ const Index = () => {
 
     let disposed = false;
     let listenerHandle: { remove: () => Promise<void> } | null = null;
+    let routeListener: { remove: () => Promise<void> } | null = null;
+    const routeListenerPromise = registerPlugin<{
+      addListener: (eventName: 'openFloatingClock', listener: () => void) => Promise<{ remove: () => Promise<void> }>;
+    }>('FloatingClock').addListener('openFloatingClock', () => {
+      if (!disposed) openLearningFromStudyShield('mathmaster://learn?floatingClock=1');
+    });
+    void routeListenerPromise.then((handle) => {
+      if (disposed) void handle.remove();
+      else routeListener = handle;
+    }).catch(() => undefined);
     const listenerPromise = App.addListener('appUrlOpen', ({ url }) => {
       if (!disposed) openLearningFromStudyShield(url);
     });
@@ -914,6 +926,7 @@ const Index = () => {
     return () => {
       disposed = true;
       if (listenerHandle) void listenerHandle.remove();
+      if (routeListener) void routeListener.remove();
     };
   }, [openLearningFromStudyShield]);
 
