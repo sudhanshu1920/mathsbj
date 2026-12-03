@@ -66,14 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return () => stopCurrentSync();
     }
 
+    let active = true;
+    let authEventReceived = false;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      setGuest(!s?.user);
-      startUserSync(s?.user ?? null);
-    });
-
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!active) return;
+      // INITIAL_SESSION is the authoritative event when it arrives before getSession().
+      // Settling here prevents the native launch splash from waiting on a duplicate read.
+      authEventReceived = true;
       setSession(s);
       setUser(s?.user ?? null);
       setGuest(!s?.user);
@@ -81,7 +80,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       startUserSync(s?.user ?? null);
     });
 
+    // Keep the explicit read as a fallback, but never let its later result overwrite
+    // a newer auth event. A rejected storage/session read must not strand startup.
+    void supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!active || authEventReceived) return;
+      setSession(s);
+      setUser(s?.user ?? null);
+      setGuest(!s?.user);
+      setLoading(false);
+      startUserSync(s?.user ?? null);
+    }).catch(() => {
+      if (!active || authEventReceived) return;
+      setSession(null);
+      setUser(null);
+      setGuest(true);
+      setLoading(false);
+      startUserSync(null);
+    });
+
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
       stopCurrentSync();
     };
