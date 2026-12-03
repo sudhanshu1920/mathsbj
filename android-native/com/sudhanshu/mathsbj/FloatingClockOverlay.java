@@ -429,6 +429,8 @@ final class FloatingClockOverlay {
         date.setTextColor(Color.rgb(168, 243, 220));
         date.setTextSize(10f);
         date.setGravity(Gravity.CENTER);
+        date.setIncludeFontPadding(false);
+        date.setFontFeatureSettings("tnum");
         date.setVisibility(View.GONE);
         root.addView(date, new LinearLayout.LayoutParams(dp(184), dp(16)));
 
