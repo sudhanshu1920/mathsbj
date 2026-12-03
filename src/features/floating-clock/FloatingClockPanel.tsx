@@ -308,9 +308,9 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
                 <Button key={preset.value} className="h-8 min-w-0 flex-1 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
               ))}
             </div>
-            {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
             {rangeControl('Corner radius', settings.cornerRadiusDp, 4, 48, 1, (v) => changeSetting('cornerRadiusDp', v))}
             {rangeControl('Compact width', settings.compactWidthDp, 176, 320, 2, (v) => changeSetting('compactWidthDp', v))}
             {rangeControl('Compact height', settings.compactHeightDp, 34, 88, 1, (v) => changeSetting('compactHeightDp', v))}
