@@ -14,6 +14,8 @@ export function useFloatingClock() {
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
 
   const refresh = useCallback(async () => {
+    setPermissionsLoading(controller.native);
+    setStateLoading(controller.native);
     try {
       const [nextState, nextPermissions, nextSettings] = await Promise.all([
         controller.getState(),
