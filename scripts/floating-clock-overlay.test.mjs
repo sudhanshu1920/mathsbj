@@ -438,7 +438,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
-  assert.match(learning, /<FloatingClockPanel open onOpenChange=\{\(\) => undefined\} presentation="page" \/>/);
+  assert.match(learning, /<FloatingClockPanel \/>/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
@@ -617,7 +617,7 @@ test("native Home action reuses the existing Activity and routes to the canonica
   assert.match(setup, /super\.onNewIntent\(intent\)/);
   assert.match(index, /openLearningFromStudyShield\('mathmaster:\/\/learn\?floatingClock=1'\)/);
   assert.match(index, /activeTopic: 'floating-clock'/);
-  assert.match(index, /setLearningState\\(openFloatingClock/);
-  assert.match(index, /window\\.addEventListener\\('floating-clock-open'/);
+  assert.match(index, /setLearningState\(openFloatingClock/);
+  assert.match(index, /window\.addEventListener\('floating-clock-open'/);
   assert.doesNotMatch(index, /FloatingClockPanel open onOpenChange/);
 });
