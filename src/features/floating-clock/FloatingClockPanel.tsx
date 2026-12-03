@@ -35,7 +35,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
     if (state.mode === 'clock') return formatClockTime(new Date(), DEFAULT_CLOCK_SETTINGS.use24h, DEFAULT_CLOCK_SETTINGS.showSeconds);
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
-  }, [state, settings]);
+  }, [state]);
 
   useEffect(() => {
     setDuration(settings.lastCountdownMs);
