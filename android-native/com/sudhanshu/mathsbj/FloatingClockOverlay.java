@@ -482,7 +482,7 @@ final class FloatingClockOverlay {
         timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
         expandedTimeCapsule = new FrameLayout(context);
         expandedTimeCapsule.setBackground(timeCapsule);
-        expandedTimeCapsule.setMinimumHeight(dp(38));
+        expandedTimeCapsule.setMinimumHeight(dp(30));
         expandedTime = new TextView(context);
         expandedTime.setTextColor(Color.rgb(190, 244, 222));
         expandedTime.setTextSize(10f);
@@ -1289,7 +1289,7 @@ final class FloatingClockOverlay {
                 GradientDrawable capsule = (GradientDrawable) expandedTimeCapsule.getBackground();
                 float textWidth = expandedTime == null ? 0f : expandedTime.getPaint().measureText(expandedTime.getText().toString());
                 expandedTimeCapsule.setMinimumWidth(Math.round(textWidth + dp(24) * scale));
-                expandedTimeCapsule.setMinimumHeight(scaledDimension(dp(38), scale));
+                expandedTimeCapsule.setMinimumHeight(scaledDimension(dp(30), scale));
                 capsule.setCornerRadius(dp(20) * scale);
                 capsule.setStroke(Math.max(1, Math.round(dp(1) * scale)), Color.argb(220, 50, 225, 157));
             }
