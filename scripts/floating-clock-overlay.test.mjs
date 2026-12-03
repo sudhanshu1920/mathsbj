@@ -172,8 +172,9 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
 });
 
 test("Floating Clock settings expose compact digit positioning but hide expanded digit X/Y controls", () => {
-  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
-  assert.match(panel, /aria-label="Compact timer digits vertical position"/);
+  assert.match(panel, /aria-label={ariaLabel \?\? label}/);
+  assert.match(panel, /'Compact timer digits horizontal position'/);
+  assert.match(panel, /'Compact timer digits vertical position'/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits horizontal position"/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits vertical position"/);
   assert.doesNotMatch(panel, /strings\.expandedDigitPosition/);
@@ -189,10 +190,10 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 184, 176, 320\)/);
   assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 38, 34, 88\)/);
   assert.match(controller, /boundedInteger\(settings\.cornerRadiusDp, 32, 4, 48\)/);
-  assert.match(panel, /aria-label="Compact clock width"/);
-  assert.match(panel, /aria-label="Compact clock height"/);
-  assert.match(panel, /aria-label="Compact clock corner radius"/);
-  assert.match(panel, /aria-label="Compact timer digit size"/);
+  assert.match(panel, /aria-label={ariaLabel \?\? label}/);
+  for (const label of ["Compact clock width", "Compact clock height", "Compact clock corner radius", "Compact timer digit size"]) {
+    assert.ok(panel.includes(`'${label}'`), `missing accessible range label: ${label}`);
+  }
   assert.match(panel, /Reset compact size/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
@@ -228,7 +229,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /expandedTimeCapsule\.addView\(expandedTime, new FrameLayout\.LayoutParams\(/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT, dp\(34\)\)\)/);
   assert.match(panel, /Reset Digits/);
-  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
+  assert.match(panel, /'Compact timer digits horizontal position'/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
