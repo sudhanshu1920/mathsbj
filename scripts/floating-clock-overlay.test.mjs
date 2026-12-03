@@ -227,7 +227,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, statusParams\)/);
   assert.match(overlay, /expandedTimeCapsule\.addView\(expandedTime, new FrameLayout\.LayoutParams\(/);
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT, dp\(34\)\)\)/);
-  assert.match(panel, /strings\.resetDigitPosition/);
+  assert.match(panel, /Reset Digits/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
@@ -532,7 +532,7 @@ test("Floating Clock Learning page uses bounded responsive columns without horiz
   assert.match(panel, /className="floating-clock-settings-grid"/);
   assert.match(panel, /className="floating-clock-content"/);
   assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
-  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.1fr\)/);
+  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?\.floating-clock-content\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
   assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
   assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
