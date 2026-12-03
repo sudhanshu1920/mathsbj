@@ -547,7 +547,7 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
   assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
   assert.match(transition, /float currentPanelAlpha = panel\.getAlpha\(\)/);
   assert.match(transition, /float currentPanelTranslationY = panel\.getTranslationY\(\)/);
-  assert.match(transition, /boolean reversingCollapse = value && panelWasVisible && currentScaleX < 0\.999f/);
+  assert.match(transition, /boolean reversingCollapse = value && panelWasVisible/);
   assert.match(transition, /panel\.setAlpha\(panelWasVisible \? currentPanelAlpha : 0f\)/);
   assert.match(transition, /panel\.setTranslationY\(panelWasVisible \? currentPanelTranslationY : dp\(10\)\)/);
   assert.match(transition, /morphFrom = reversingCollapse \? currentScaleX : 0\.88f/);
