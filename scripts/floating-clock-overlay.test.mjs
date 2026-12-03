@@ -444,9 +444,9 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
   assert.match(overlay, /int width;\s+int height;/);
-  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
-  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
-  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerBase\.width = targetWidth/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 44 : compactHeightDp\)/);
+  assert.match(overlay, /dateBase\.width = targetWidth/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(40\), scale\)\)/);
