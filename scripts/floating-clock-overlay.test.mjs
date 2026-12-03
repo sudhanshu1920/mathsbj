@@ -537,3 +537,16 @@ test("native settings updates preserve compact logo and action button size and p
     assert.match(store, new RegExp('"'+key+'"'), `Store normalization must retain ${key}`);
   }
 });
+
+test("reversing a collapse preserves the current panel opacity and morph transform", () => {
+  const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
+  assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
+  assert.match(transition, /float currentPanelAlpha = panel\.getAlpha\(\)/);
+  assert.match(transition, /float currentPanelTranslationY = panel\.getTranslationY\(\)/);
+  assert.match(transition, /boolean reversingCollapse = value && panelWasVisible && currentScaleX < 0\.999f/);
+  assert.match(transition, /panel\.setAlpha\(panelWasVisible \? currentPanelAlpha : 0f\)/);
+  assert.match(transition, /panel\.setTranslationY\(panelWasVisible \? currentPanelTranslationY : dp\(10\)\)/);
+  assert.match(transition, /morphFrom = reversingCollapse \? currentScaleX : 0\.88f/);
+  assert.match(transition, /morphFromY = reversingCollapse \? currentScaleY : 0\.92f/);
+  assert.match(transition, /morphTranslationFromY = reversingCollapse \? currentTranslationY : dp\(5\)/);
+});
