@@ -8,6 +8,14 @@ const config: CapacitorConfig = {
     androidScheme: "https",
     cleartext: false,
   },
+  plugins: {
+    SplashScreen: {
+      // Keep the native launch surface until React has mounted the first usable screen.
+      launchAutoHide: false,
+      launchFadeOutDuration: 180,
+      showSpinner: false,
+    },
+  },
 };
 
 export default config;
