@@ -129,6 +129,19 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(overlay, /value\.setTextSize\(android\.util\.TypedValue\.COMPLEX_UNIT_PX, fittedSize\)/);
 });
 
+test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
+  const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
+  const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
+  assert.match(morph, /ScreenTimeIslandSpring\.valueAt\(elapsed, 0\.38f, 0\.88f\)/);
+  assert.match(morph, /root\.setScaleX\(scaleX\)/);
+  assert.match(morph, /root\.setScaleY\(scaleY\)/);
+  assert.match(morph, /root\.setTranslationY\(translationY\)/);
+  assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);
+  assert.match(transition, /morphFromY = Math\.min\(currentScaleY, 0\.92f\)/);
+  assert.match(transition, /morphToY = 0\.92f/);
+  assert.match(transition, /if \(reducedMotion\)/);
+});
+
 test("window movement and morph animation avoid redundant forced child layout passes", () => {
   const update = between(overlay, "private void updateLayout()", "private void applyScaleAndPalette(");
   const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
@@ -148,6 +161,15 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
   assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d:%02d"/);
   assert.match(formatter, /String\.format\(Locale\.ROOT, "%02d:%02d"/);
   assert.match(formatter, /Math\.max\(0L, durationMs\)/);
+});
+
+test("Floating Clock settings expose compact digit positioning but hide expanded digit X/Y controls", () => {
+  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
+  assert.match(panel, /aria-label="Compact timer digits vertical position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits horizontal position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits vertical position"/);
+  assert.doesNotMatch(panel, /strings\.expandedDigitPosition/);
+  assert.match(panel, /compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0/);
 });
 
 test("compact clock width, height, corner radius, and timer digits are independent persisted settings", () => {
@@ -178,7 +200,8 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
     assert.match(store, new RegExp(key));
     assert.match(engine, new RegExp('"'+key+'"'));
     assert.match(controller, new RegExp(key));
-    assert.match(panel, new RegExp(key));
+    if (key.startsWith("compact")) assert.match(panel, new RegExp(key));
+    else assert.doesNotMatch(panel, new RegExp(key), "expanded digit offsets remain internal and are not exposed on the Floating Clock page");
   }
   assert.match(store, /clamp\(stored\.optInt\("compactDigitOffsetXDp", 0\), -24, 24\)/);
   assert.match(store, /clamp\(stored\.optInt\("expandedDigitOffsetYDp", 0\), -24, 24\)/);
@@ -198,7 +221,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
   assert.match(panel, /strings\.resetDigitPosition/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
-  assert.match(panel, /aria-label="Expanded timer digits vertical position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
 test("compact control is exactly one binary Start/Stop toggle", () => {

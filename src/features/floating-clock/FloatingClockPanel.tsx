@@ -343,15 +343,8 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               </label>
               <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 })}>Reset Button Position</Button></div>
             </div>
-            <h4 className="pt-1 text-xs font-semibold">{strings.expandedDigitPosition}</h4>
-              <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.expandedDigitOffsetXDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.expandedDigitOffsetXDp} onChange={(event) => changeSetting('expandedDigitOffsetXDp', Number(event.target.value))} aria-label="Expanded timer digits horizontal position" />
-              </label>
-              <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.expandedDigitOffsetYDp} dp
-                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.expandedDigitOffsetYDp} onChange={(event) => changeSetting('expandedDigitOffsetYDp', Number(event.target.value))} aria-label="Expanded timer digits vertical position" />
-              </label>
               <div className="flex justify-end">
-                <Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0, expandedDigitOffsetXDp: 0, expandedDigitOffsetYDp: 0 })}>{strings.resetDigitPosition}</Button>
+                <Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 })}>{strings.resetDigitPosition}</Button>
               </div>
             </div>
             <label className="col-span-2 space-y-1 text-xs">

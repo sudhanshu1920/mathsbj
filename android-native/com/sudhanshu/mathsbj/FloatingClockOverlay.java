@@ -84,6 +84,10 @@ final class FloatingClockOverlay {
     private long morphStartAt;
     private float morphFrom = 1f;
     private float morphTo = 1f;
+    private float morphFromY = 1f;
+    private float morphToY = 1f;
+    private float morphTranslationFromY;
+    private float morphTranslationToY;
     private boolean reducedMotion;
     private int appliedSizePct = -1;
     private int compactDigitSizePct = 100;
@@ -106,15 +110,21 @@ final class FloatingClockOverlay {
             if (!attached || root == null) return;
             float elapsed = (SystemClock.uptimeMillis() - morphStartAt) / 1000f;
             float progress = reducedMotion ? 1f
-                : Math.max(0f, Math.min(1f, ScreenTimeIslandSpring.valueAt(elapsed, 0.30f, 0.90f)));
-            float scale = morphFrom + (morphTo - morphFrom) * progress;
-            root.setScaleX(scale);
-            root.setScaleY(scale);
+                : Math.max(0f, Math.min(1f, ScreenTimeIslandSpring.valueAt(elapsed, 0.38f, 0.88f)));
+            float eased = Math.max(0f, Math.min(1.035f, progress));
+            float scaleX = morphFrom + (morphTo - morphFrom) * eased;
+            float scaleY = morphFromY + (morphToY - morphFromY) * eased;
+            float translationY = morphTranslationFromY
+                + (morphTranslationToY - morphTranslationFromY) * eased;
+            root.setScaleX(scaleX);
+            root.setScaleY(scaleY);
+            root.setTranslationY(translationY);
             if (progress < 0.999f) {
                 handler.postDelayed(this, 16L);
             } else {
                 root.setScaleX(1f);
                 root.setScaleY(1f);
+                root.setTranslationY(0f);
                 if (!expanded) {
                     panel.setVisibility(View.GONE);
                     panel.setAlpha(1f);
@@ -506,7 +516,9 @@ final class FloatingClockOverlay {
 
     private void setExpanded(boolean value) {
         if (!attached || expanded == value) return;
-        float currentScale = root.getScaleX();
+        float currentScaleX = root.getScaleX();
+        float currentScaleY = root.getScaleY();
+        float currentTranslationY = root.getTranslationY();
         expanded = value;
         JSONObject dimensionSettings = engine.getSettings();
         int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
@@ -518,7 +530,6 @@ final class FloatingClockOverlay {
         ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
         dateLayout.width = dp(value ? 264 : compactWidthDp);
         date.setLayoutParams(dateLayout);
-        // Keep immutable, unscaled base measurements for every later resize.
         ViewMetrics headerBase = baseMetrics.get(header);
         ViewMetrics dateBase = baseMetrics.get(date);
         if (headerBase != null) {
@@ -538,26 +549,29 @@ final class FloatingClockOverlay {
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
         panel.animate().cancel();
+
         if (value) {
             panel.setVisibility(View.VISIBLE);
             panel.setAlpha(0f);
-            panel.setTranslationY(dp(8));
+            panel.setTranslationY(dp(10));
             if (reducedMotion) {
                 panel.setAlpha(1f);
                 panel.setTranslationY(0f);
-            } else {
-                panel.animate().alpha(1f).translationY(0f).setDuration(220L).start();
-            }
-            currentScale = Math.min(currentScale, 1f);
-            if (Math.abs(currentScale - 1f) < 0.001f) currentScale = 0.96f;
-            root.setScaleX(currentScale);
-            root.setScaleY(currentScale);
-            if (reducedMotion) {
                 root.setScaleX(1f);
                 root.setScaleY(1f);
+                root.setTranslationY(0f);
             } else {
-                morphFrom = currentScale;
+                panel.animate().alpha(1f).translationY(0f).setStartDelay(28L)
+                    .setDuration(270L).start();
+                morphFrom = Math.min(currentScaleX, 0.88f);
                 morphTo = 1f;
+                morphFromY = Math.min(currentScaleY, 0.92f);
+                morphToY = 1f;
+                morphTranslationFromY = Math.max(currentTranslationY, dp(5));
+                morphTranslationToY = 0f;
+                root.setScaleX(morphFrom);
+                root.setScaleY(morphFromY);
+                root.setTranslationY(morphTranslationFromY);
                 morphStartAt = SystemClock.uptimeMillis();
                 handler.post(morphFrame);
             }
@@ -569,10 +583,15 @@ final class FloatingClockOverlay {
                 panel.setTranslationY(0f);
                 root.setScaleX(1f);
                 root.setScaleY(1f);
+                root.setTranslationY(0f);
             } else {
-                panel.animate().alpha(0f).translationY(-dp(6)).setDuration(180L).start();
-                morphFrom = currentScale;
-                morphTo = 0.96f;
+                panel.animate().alpha(0f).translationY(-dp(8)).setDuration(205L).start();
+                morphFrom = currentScaleX;
+                morphTo = 0.88f;
+                morphFromY = currentScaleY;
+                morphToY = 0.92f;
+                morphTranslationFromY = currentTranslationY;
+                morphTranslationToY = -dp(5);
                 morphStartAt = SystemClock.uptimeMillis();
                 handler.post(morphFrame);
             }
