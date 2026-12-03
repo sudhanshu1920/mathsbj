@@ -616,5 +616,7 @@ test("native Home action reuses the existing Activity and routes to the canonica
   assert.match(setup, /super\.onNewIntent\(intent\)/);
   assert.match(index, /openLearningFromStudyShield\('mathmaster:\/\/learn\?floatingClock=1'\)/);
   assert.match(index, /activeTopic: 'floating-clock'/);
-  assert.match(index, /setFloatingClockPanelOpen\(false\)/);
+  assert.match(index, /setLearningState\\(openFloatingClock/);
+  assert.match(index, /window\\.addEventListener\\('floating-clock-open'/);
+  assert.doesNotMatch(index, /FloatingClockPanel open onOpenChange/);
 });
