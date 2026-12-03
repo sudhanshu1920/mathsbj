@@ -439,6 +439,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
   assert.match(learning, /<FloatingClockPanel \/>/);
+  assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>[\\s\\S]*?renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
