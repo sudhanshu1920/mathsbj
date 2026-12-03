@@ -461,3 +461,29 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
   assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
 });
+
+test("compact digit sizing reserves asymmetric control space so its size setting can take effect", () => {
+  const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
+  assert.match(sizing, /base\.textSize \* textScale/);
+  assert.match(sizing, /leftInset = Math\.round\(dp\(52\)/);
+  assert.match(sizing, /rightInset = Math\.round\(dp\(14\)/);
+  assert.match(overlay, /fitCompactDigitsToContainer\(\)/);
+});
+test("compact logo and operation button expose independent persistent size and X/Y controls", () => {
+  for (const key of ["compactLogoSizePct","compactLogoOffsetXDp","compactLogoOffsetYDp","compactButtonSizePct","compactButtonOffsetXDp","compactButtonOffsetYDp"]) {
+    assert.match(types, new RegExp(key)); assert.match(store, new RegExp(key));
+    assert.match(controller, new RegExp(key)); assert.match(panel, new RegExp(key));
+  }
+  const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
+  assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
+  assert.match(controls, /applyCompactElementMetrics\(timerAction/);
+  assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
+  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(panel, /Reset Logo Position/); assert.match(panel, /Reset Button Position/);
+});
+test("compact child customization never changes the outer overlay bounds or position", () => {
+  const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
+  assert.doesNotMatch(controls, /params\.x|params\.y|root\.setLayoutParams|updateLayout\(/);
+  assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
+  assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
+});
