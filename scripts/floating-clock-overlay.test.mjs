@@ -601,3 +601,17 @@ test("expanded overlay width is constrained by the active safe display area", ()
   assert.match(overlay, /panelBase\.width = value \? expandedWidth : dp\(264\)/);
   assert.match(overlay, /clampPosition\(\);[\s\S]*?root\.post\(\(\) -> \{[\s\S]*?clampPosition\(\)/);
 });
+
+
+test("native Home action reuses the existing Activity and routes to the canonical Learning page", () => {
+  assert.match(service, /FLAG_ACTIVITY_NEW_TASK \| Intent\.FLAG_ACTIVITY_SINGLE_TOP \| Intent\.FLAG_ACTIVITY_REORDER_TO_FRONT/);
+  assert.doesNotMatch(service, /FLAG_ACTIVITY_CLEAR_TOP/);
+  assert.match(service, /overlay\.collapseForAppLaunch\(\)/);
+  assert.match(nativePlugin, /notifyListeners\("openFloatingClock"/);
+  assert.match(setup, /android:launchMode="singleTask"/);
+  assert.match(setup, /registerFloatingClockIntentHandling/);
+  assert.match(setup, /super\.onNewIntent\(intent\)/);
+  assert.match(index, /openLearningFromStudyShield\('mathmaster:\/\/learn\?floatingClock=1'\)/);
+  assert.match(index, /activeTopic: 'floating-clock'/);
+  assert.match(index, /setFloatingClockPanelOpen\(false\)/);
+});
