@@ -37,11 +37,12 @@ test("floating overlay routes completed header taps through actual clickable con
 
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
-  assert.match(hitTest, /timerAction\.getVisibility\(\) == View\.VISIBLE/);
-  assert.match(hitTest, /event\.getX\(\) >= timerAction\.getLeft\(\)/);
-  assert.match(hitTest, /event\.getX\(\) <= timerAction\.getRight\(\)/);
-  assert.match(hitTest, /event\.getY\(\) >= timerAction\.getTop\(\)/);
-  assert.match(hitTest, /event\.getY\(\) <= timerAction\.getBottom\(\)/);
+  assert.match(hitTest, /timerAction\.getVisibility\(\) != View\.VISIBLE/);
+  assert.match(hitTest, /Math\.abs\(event\.getX\(\) - centerX\) <= halfWidth/);
+  assert.match(hitTest, /Math\.abs\(event\.getY\(\) - centerY\) <= halfHeight/);
+  assert.match(hitTest, /timerAction\.getTranslationX\(\)/);
+  assert.match(hitTest, /timerAction\.getTranslationY\(\)/);
+  assert.match(hitTest, /Math\.max\(dp\(20\)/);
 });
 
 test("overlay remains touchable while preserving non-focusable and non-modal window behavior", () => {
@@ -118,7 +119,9 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
   assert.match(compactHeader, /value\.setPadding\(dp\(56\), 0, dp\(56\), 0\)/);
-  assert.match(overlay, /int symmetricInset = Math\.round\(dp\(56\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /leftInset = Math\.round\(dp\(52\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /rightInset = Math\.round\(dp\(14\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /float centerCorrection = \(value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)\) \/ 2f/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
   assert.match(overlay, /int availableHeight = headerHeight - value\.getPaddingTop\(\) - value\.getPaddingBottom\(\)/);
   assert.match(overlay, /metrics\.descent - metrics\.ascent/);
