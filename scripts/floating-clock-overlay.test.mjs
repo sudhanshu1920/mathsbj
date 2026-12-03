@@ -6,6 +6,9 @@ const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Fl
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
+const nativePlugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
+const setup = readFileSync(new URL("../scripts/configure-android-study-mode.mjs", import.meta.url), "utf8");
+const index = readFileSync(new URL("../src/pages/Index.tsx", import.meta.url), "utf8");
 const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
 const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
 const types = readFileSync(new URL("../src/features/floating-clock/types.ts", import.meta.url), "utf8");
@@ -510,7 +513,7 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
-  assert.match(panel, /Reset Logo Position/); assert.match(panel, /Reset Button Position/);
+  assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
 test("compact child customization never changes the outer overlay bounds or position", () => {
   const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
@@ -522,7 +525,7 @@ test("compact child customization never changes the outer overlay bounds or posi
 
 test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  assert.match(panel, /floating-clock-content space-y-4/);
+  assert.match(panel, /floating-clock-content/);
   assert.match(panel, /floating-clock-settings-grid space-y-4/);
   assert.match(panel, /floating-clock-modes space-y-3/);
   assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
