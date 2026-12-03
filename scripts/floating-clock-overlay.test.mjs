@@ -57,33 +57,33 @@ test("overlay remains touchable while preserving non-focusable and non-modal win
 });
 
 test("floating timer enlarges only compact digits and preserves the original compact dimensions and controls", () => {
-  assert.match(overlay, /value\.setTextSize\(23f\)/);
-  assert.match(overlay, /expandedTime\.setTextSize\(21f\)/);
+  assert.match(overlay, /value\.setTextSize\(20f\)/);
+  assert.match(overlay, /expandedTime\.setTextSize\(10f\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
+  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(40\), scale\)\)/);
   assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(46\), 1f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
 
 test("compact timer changes only digit typography while keeping original window and control geometry", () => {
-  assert.match(overlay, /value\.setTextSize\(23f\)/);
+  assert.match(overlay, /value\.setTextSize\(20f\)/);
   assert.match(overlay, /value\.setSingleLine\(true\)/);
   assert.match(overlay, /value\.setIncludeFontPadding\(false\)/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /root\.addView\(header, new LinearLayout\.LayoutParams\(dp\(184\), dp\(38\)\)\)/);
   assert.match(overlay, /root\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
   assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
-  assert.match(overlay, /headerLayout\.width = dp\(value \? 264 : compactWidthDp\)/);
-  assert.match(overlay, /headerLayout\.height = dp\(value \? 38 : compactHeightDp\)/);
-  assert.match(overlay, /dateLayout\.width = dp\(value \? 264 : compactWidthDp\)/);
-  assert.match(overlay, /panel\.setMinimumWidth\(dp\(248\)\)/);
-  assert.match(overlay, /panel\.setMinimumWidth\(scaledDimension\(dp\(248\), scale\)\)/);
+  assert.match(overlay, /headerLayout\.width = targetWidth/);
+  assert.match(overlay, /headerLayout\.height = dp\(value \? 44 : compactHeightDp\)/);
+  assert.match(overlay, /dateLayout\.width = targetWidth/);
+  assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
+  assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
   assert.match(overlay, /root\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
-  assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(42\)\)/);
+  assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
   assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
@@ -112,13 +112,14 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
   assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
   assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
-  assert.match(compactHeader, /header\.addView\(runningDot, dotParams\)/);
+  assert.match(compactHeader, /headerEndControls\.addView\(runningDot, new LinearLayout\.LayoutParams\(dp\(12\), dp\(30\)\)\)/);
+  assert.match(compactHeader, /header\.addView\(headerEndControls, endParams\)/);
   assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
   assert.match(compactHeader, /Gravity\.END \| Gravity\.CENTER_VERTICAL/);
   assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
-  assert.match(compactHeader, /value\.setPadding\(dp\(56\), 0, dp\(56\), 0\)/);
+  assert.match(compactHeader, /value\.setPadding\(dp\(48\), 0, dp\(48\), 0\)/);
   assert.match(overlay, /leftInset = Math\.round\(dp\(52\) \* safeWidgetSize \/ 100f\)/);
   assert.match(overlay, /rightInset = Math\.round\(dp\(14\) \* safeWidgetSize \/ 100f\)/);
   assert.match(overlay, /float centerCorrection = \(value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)\) \/ 2f/);
@@ -212,17 +213,17 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(controller, /normalizeDigitOffsetDp\(settings\.compactDigitOffsetXDp\)/);
   assert.match(position, /value\.setTranslationX/);
   assert.match(position, /value\.setTranslationY/);
-  assert.match(position, /expandedTime\.setTranslationX/);
-  assert.match(position, /expandedTime\.setTranslationY/);
-  assert.match(position, /Math\.max\(-maxY, Math\.min\(maxY, requestedY\)\)/);
+  assert.match(position, /expandedTime\.setTranslationX\(0f\)/);
+  assert.match(position, /expandedTime\.setTranslationY\(0f\)/);
+  assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
   assert.match(position, /leftLimit = dp\(52\)/);
   assert.match(position, /rightLimit = width - dp\(14\)/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
-  assert.match(overlay, /expandedTimeCapsule\.setBackground\(timeCapsule\)/);
-  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, capsuleParams\)/);
-  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTime, expandedDigitsParams\)/);
-  assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\(dp\(156\), dp\(38\)\)\)/);
+  assert.match(overlay, /expandedTimeCapsule\.setBackground\(statusSurface\)/);
+  assert.match(overlay, /expandedTimeContainer\.addView\(expandedTimeCapsule, statusParams\)/);
+  assert.match(overlay, /expandedTimeCapsule\.addView\(expandedTime, new FrameLayout\.LayoutParams\(/);
+  assert.match(overlay, /waveformRow\.addView\(expandedTimeContainer, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT, dp\(34\)\)\)/);
   assert.match(panel, /strings\.resetDigitPosition/);
   assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
@@ -364,8 +365,8 @@ test("expanded overlay exposes exactly the eight required controls", () => {
   assert.match(panel, /FloatingClockService\.ACTION_HIDE/);
   assert.match(panel, /command\(target, active \? "pause" : "start"\)/);
   assert.match(panel, /command\(target, "reset"\)/);
-  assert.match(panel, /this::snapToNearestEdge/);
-  assert.match(panel, /\(\) -> toggleLock\(settings\)/);
+  assert.match(panel, /\(\) -> command\("timer", "lap"\)/);
+  assert.match(panel, /command\(target, "stop"\)/);
 });
 
 test("Floating Off cancels overlay animations and waveform work before removing the window", () => {
@@ -406,9 +407,9 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(overlay, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, 1f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
-  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
-  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerBase\.width = targetWidth/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 44 : compactHeightDp\)/);
+  assert.match(overlay, /dateBase\.width = targetWidth/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
@@ -443,12 +444,12 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
   assert.match(overlay, /int width;\s+int height;/);
-  assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
-  assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
-  assert.match(overlay, /dateBase\.width = dp\(value \? 264 : compactWidthDp\)/);
+  assert.match(overlay, /headerBase\.width = targetWidth/);
+  assert.match(overlay, /headerBase\.height = dp\(value \? 44 : compactHeightDp\)/);
+  assert.match(overlay, /dateBase\.width = targetWidth/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
-  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
+  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(40\), scale\)\)/);
   assert.match(overlay, /setCornerRadius\(dp\(12\) \* scale\)/);
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
 });
@@ -553,4 +554,50 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
   assert.match(transition, /morphFrom = reversingCollapse \? currentScaleX : 0\.88f/);
   assert.match(transition, /morphFromY = reversingCollapse \? currentScaleY : 0\.92f/);
   assert.match(transition, /morphTranslationFromY = reversingCollapse \? currentTranslationY : dp\(5\)/);
+});
+
+
+test("expanded overlay displays the live time once and uses a content-sized status footer", () => {
+  const expanded = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
+  assert.match(expanded, /expandedTime\.setText\(statusLabel\(mode, active, state\)\)/);
+  assert.match(expanded, /ViewGroup\.LayoutParams\.WRAP_CONTENT, dp\(34\)/);
+  assert.doesNotMatch(expanded, /formatDuration\(displayMs\)/);
+  assert.match(overlay, /expandedTime\.setText\(statusLabel\(mode, running, state\)\)/);
+  assert.match(overlay, /private String statusLabel\(/);
+  assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
+  assert.match(overlay, /expandedTime\.setFontFeatureSettings\("tnum"\)/);
+  assert.match(overlay, /value\.setIncludeFontPadding\(false\)/);
+  assert.match(overlay, /expandedTime\.setIncludeFontPadding\(false\)/);
+});
+
+test("expanded overlay uses a balanced glass header, compact 2x4 controls and tactile actions", () => {
+  assert.match(overlay, /private GradientDrawable headerBackground\(\)/);
+  assert.match(overlay, /glass\.setCornerRadius\(dp\(22\)\)/);
+  assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
+  assert.match(overlay, /layoutTransition\.setDuration\(200L\)/);
+  assert.match(overlay, /button\.setTextSize\(18f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
+  assert.match(overlay, /view\.setScaleX\(0\.94f\)/);
+  assert.match(overlay, /button\.setMinWidth\(0\)/);
+  assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(overlay, /boolean primary = description\.equals/);
+  assert.match(overlay, /boolean destructive = description\.equals/);
+});
+
+
+test("expanded time header stays mathematically centered with symmetric side insets", () => {
+  const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
+  assert.match(sizing, /if \(expanded\) \{\s+value\.setPadding\(dp\(48\), 0, dp\(48\), 0\)/);
+  assert.match(overlay, /new FrameLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
+  assert.match(overlay, /headerEndControls\.addView\(runningDot/);
+  assert.match(overlay, /headerEndControls\.addView\(collapseGlyph/);
+});
+
+test("expanded overlay width is constrained by the active safe display area", () => {
+  assert.match(overlay, /private int expandedWidthPx\(\)/);
+  assert.match(overlay, /int available = safeArea\(\)\.width\(\) - dp\(24\)/);
+  assert.match(overlay, /headerLayout\.width = targetWidth/);
+  assert.match(overlay, /dateLayout\.width = targetWidth/);
+  assert.match(overlay, /panelBase\.width = value \? expandedWidth : dp\(264\)/);
+  assert.match(overlay, /clampPosition\(\);[\s\S]*?root\.post\(\(\) -> \{[\s\S]*?clampPosition\(\)/);
 });
