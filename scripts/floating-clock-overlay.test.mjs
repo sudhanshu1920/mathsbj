@@ -136,7 +136,7 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   assert.match(morph, /root\.setScaleX\(scaleX\)/);
   assert.match(morph, /root\.setScaleY\(scaleY\)/);
   assert.match(morph, /root\.setTranslationY\(translationY\)/);
-  assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);\n  assert.match(transition, /boolean panelWasHidden = panel\.getVisibility\(\) != View\.VISIBLE/);\n  assert.match(transition, /panelWasHidden \? currentScaleX : currentScaleX/ === false ? /never-match/ : /panelWasHidden \? 0\.88f : currentScaleX/);
+  assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);\n  assert.match(transition, /boolean panelWasHidden = panel\.getVisibility\(\) != View\.VISIBLE/);\n  assert.match(transition, /morphFrom = panelWasHidden \? 0\.88f : currentScaleX/);
   assert.match(transition, /morphFromY = panelWasHidden \? 0\.92f : currentScaleY/);
   assert.match(transition, /morphToY = 0\.92f/);\n  assert.match(transition, /if \(panelWasHidden\) \{[\s\S]*?panel\.setAlpha\(0f\)/);
   assert.match(transition, /if \(reducedMotion\)/);
