@@ -920,7 +920,6 @@ const Index = () => {
 
     return () => {
       disposed = true;
-      window.removeEventListener('floating-clock-open', handleFloatingClockOpen);
       if (listenerHandle) void listenerHandle.remove();
       if (routeListener) void routeListener.remove();
     };
