@@ -133,12 +133,16 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
   const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
   assert.match(morph, /ScreenTimeIslandSpring\.valueAt\(elapsed, 0\.38f, 0\.88f\)/);
+  assert.match(morph, /Math\.min\(1f, progress\)/, "spring overshoot must not push the root past its final geometry");
   assert.match(morph, /root\.setScaleX\(scaleX\)/);
   assert.match(morph, /root\.setScaleY\(scaleY\)/);
   assert.match(morph, /root\.setTranslationY\(translationY\)/);
   assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);
-  assert.match(transition, /morphFromY = Math\.min\(currentScaleY, 0\.92f\)/);
-  assert.match(transition, /morphToY = 0\.92f/);
+  assert.match(transition, /boolean panelWasHidden = panel\.getVisibility\(\) != View\.VISIBLE/);
+  assert.match(transition, /morphFrom = panelWasHidden \? 0\.88f : currentScaleX/);
+  assert.match(transition, /morphFromY = panelWasHidden \? 0\.92f : currentScaleY/);
+  assert.match(transition, /morphToY = 1f/);
+  assert.match(transition, /if \(panelWasHidden\) \{[\s\S]*?panel\.setAlpha\(0f\)/);
   assert.match(transition, /if \(reducedMotion\)/);
 });
 
@@ -512,4 +516,15 @@ test("compact child customization never changes the outer overlay bounds or posi
   assert.doesNotMatch(controls, /params\.x|params\.y|root\.setLayoutParams|updateLayout\(/);
   assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
   assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
+});
+
+
+test("Floating Clock settings grid avoids spanning implicit columns on narrow screens", () => {
+  const settingsStart = panel.indexOf("  const settingsBlock = (");
+  const settingsEnd = panel.indexOf("  const content = (", settingsStart);
+  const settings = panel.slice(settingsStart, settingsEnd);
+  assert.ok(settings.includes("floating-clock-display-grid grid grid-cols-1 gap-3 sm:grid-cols-2"));
+  assert.ok(settings.includes("grid grid-cols-1 gap-3 rounded-xl border border-border/60 bg-background/35 p-3 sm:grid-cols-2"));
+  assert.doesNotMatch(settings, /className="col-span-2/);
+  assert.match(settings, /className="col-span-1 sm:col-span-2/);
 });

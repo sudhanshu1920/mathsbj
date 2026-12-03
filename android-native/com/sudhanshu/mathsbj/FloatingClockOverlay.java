@@ -111,7 +111,7 @@ final class FloatingClockOverlay {
             float elapsed = (SystemClock.uptimeMillis() - morphStartAt) / 1000f;
             float progress = reducedMotion ? 1f
                 : Math.max(0f, Math.min(1f, ScreenTimeIslandSpring.valueAt(elapsed, 0.38f, 0.88f)));
-            float eased = Math.max(0f, Math.min(1.035f, progress));
+            float eased = Math.max(0f, Math.min(1f, progress));
             float scaleX = morphFrom + (morphTo - morphFrom) * eased;
             float scaleY = morphFromY + (morphToY - morphFromY) * eased;
             float translationY = morphTranslationFromY
@@ -551,9 +551,14 @@ final class FloatingClockOverlay {
         panel.animate().cancel();
 
         if (value) {
+            boolean panelWasHidden = panel.getVisibility() != View.VISIBLE;
             panel.setVisibility(View.VISIBLE);
-            panel.setAlpha(0f);
-            panel.setTranslationY(dp(10));
+            // On an interrupted collapse, continue from the panel's current visual
+            // state instead of snapping alpha/translation back to the hidden pose.
+            if (panelWasHidden) {
+                panel.setAlpha(0f);
+                panel.setTranslationY(dp(10));
+            }
             if (reducedMotion) {
                 panel.setAlpha(1f);
                 panel.setTranslationY(0f);
@@ -563,11 +568,11 @@ final class FloatingClockOverlay {
             } else {
                 panel.animate().alpha(1f).translationY(0f).setStartDelay(28L)
                     .setDuration(270L).start();
-                morphFrom = Math.min(currentScaleX, 0.88f);
+                morphFrom = panelWasHidden ? 0.88f : currentScaleX;
                 morphTo = 1f;
-                morphFromY = Math.min(currentScaleY, 0.92f);
+                morphFromY = panelWasHidden ? 0.92f : currentScaleY;
                 morphToY = 1f;
-                morphTranslationFromY = Math.max(currentTranslationY, dp(5));
+                morphTranslationFromY = panelWasHidden ? dp(5) : currentTranslationY;
                 morphTranslationToY = 0f;
                 root.setScaleX(morphFrom);
                 root.setScaleY(morphFromY);
