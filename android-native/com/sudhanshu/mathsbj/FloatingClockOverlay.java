@@ -9,7 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.transition.AutoTransition;
+import android.transition.ChangeBounds;
 import android.transition.TransitionManager;
 import android.view.animation.PathInterpolator;
 import android.os.Build;
@@ -558,7 +558,7 @@ final class FloatingClockOverlay {
         ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
         headerLayout.width = dp(value ? 264 : compactWidthDp);
         if (collapseGlyph != null) collapseGlyph.setText(value ? "⌄" : "");
-        headerLayout.height = dp(value ? 38 : compactHeightDp);
+        headerLayout.height = dp(value ? 44 : compactHeightDp);
         header.setLayoutParams(headerLayout);
         ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
         dateLayout.width = dp(value ? 264 : compactWidthDp);
@@ -567,7 +567,7 @@ final class FloatingClockOverlay {
         ViewMetrics dateBase = baseMetrics.get(date);
         if (headerBase != null) {
             headerBase.width = dp(value ? 264 : compactWidthDp);
-            headerBase.height = dp(value ? 38 : compactHeightDp);
+            headerBase.height = dp(value ? 44 : compactHeightDp);
         }
         if (dateBase != null) dateBase.width = dp(value ? 264 : compactWidthDp);
         appliedCompactWidthDp = compactWidthDp;
@@ -582,7 +582,7 @@ final class FloatingClockOverlay {
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
         panel.animate().cancel();
-        AutoTransition layoutTransition = new AutoTransition();
+        ChangeBounds layoutTransition = new ChangeBounds();
         layoutTransition.setDuration(200L);
         layoutTransition.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
         TransitionManager.beginDelayedTransition(root, layoutTransition);
@@ -1114,9 +1114,13 @@ final class FloatingClockOverlay {
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * textScale);
         // Reserve only the actual side-control areas; symmetric 56dp padding
         // constrained the digits to a narrow center strip and masked size changes.
-        int leftInset = Math.round(dp(52) * safeWidgetSize / 100f);
-        int rightInset = Math.round(dp(14) * safeWidgetSize / 100f);
-        value.setPadding(leftInset, 0, rightInset, 0);
+        if (expanded) {
+            value.setPadding(dp(48), 0, dp(48), 0);
+        } else {
+            int leftInset = Math.round(dp(52) * safeWidgetSize / 100f);
+            int rightInset = Math.round(dp(14) * safeWidgetSize / 100f);
+            value.setPadding(leftInset, 0, rightInset, 0);
+        }
         fitCompactDigitsToContainer();
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = expanded ? safeWidgetSize : 100;
