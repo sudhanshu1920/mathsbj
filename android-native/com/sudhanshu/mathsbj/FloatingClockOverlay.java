@@ -1070,15 +1070,24 @@ final class FloatingClockOverlay {
         int buttonSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100))) : 100;
         int buttonX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactButtonOffsetXDp", 0))) : 0;
         int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
-        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20);
-        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20);
+        float widgetScale = compact
+            ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100))) / 100f : 1f;
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale);
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale);
     }
 
     private void applyCompactElementMetrics(TextView element, int sizePct, int offsetXDp, int offsetYDp,
-                                            int minimumWidthDp, int minimumHeightDp) {
+                                            int minimumWidthDp, int minimumHeightDp, float widgetScale) {
         ViewMetrics base = baseMetrics.get(element);
+        ViewMetrics headerBase = baseMetrics.get(header);
         if (base == null) return;
-        float scale = sizePct / 100f;
+        float elementScale = sizePct / 100f;
+        if (headerBase != null && base.width > 0 && base.height > 0) {
+            float fitWidth = headerBase.width / (float) base.width;
+            float fitHeight = headerBase.height / (float) base.height;
+            elementScale = Math.min(elementScale, Math.min(fitWidth, fitHeight));
+        }
+        float scale = widgetScale * elementScale;
         ViewGroup.LayoutParams layout = element.getLayoutParams();
         if (layout != null) {
             int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
