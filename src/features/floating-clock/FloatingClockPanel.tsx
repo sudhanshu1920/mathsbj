@@ -275,7 +275,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
           <label className="space-y-1 text-xs">{strings.size} · {settings.sizePct}%
             <input className="w-full accent-primary" type="range" min="80" max="200" value={settings.sizePct} onChange={(event) => changeSetting('sizePct', Number(event.target.value))} />
           </label>
-          <div className="col-span-2 flex flex-wrap items-center gap-2">
+          <div className="col-span-1 sm:col-span-2 flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">{strings.sizePresets}</span>
             {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
               <Button key={preset.value} size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'}
@@ -287,7 +287,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               {strings.resetAppearance}
             </Button>
           </div>
-          <div className="col-span-2 grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
+          <div className="col-span-1 sm:col-span-2 grid grid-cols-1 gap-3 rounded-xl border border-border/60 bg-background/35 p-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs">
               Compact clock width · {settings.compactWidthDp} dp
               <input className="w-full accent-primary" type="range" min="176" max="320" step="2"
@@ -302,14 +302,14 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
                 onChange={(event) => changeSetting('compactHeightDp', Number(event.target.value))}
                 aria-label="Compact clock height" />
             </label>
-            <label className="col-span-2 space-y-1 text-xs">
+            <label className="col-span-1 sm:col-span-2 space-y-1 text-xs">
               Compact timer digits · {settings.compactDigitSizePct}%
               <input className="w-full accent-primary" type="range" min="80" max="180" step="5"
                 value={settings.compactDigitSizePct}
                 onChange={(event) => changeSetting('compactDigitSizePct', Number(event.target.value))}
                 aria-label="Compact timer digit size" />
             </label>
-            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+            <div className="col-span-1 sm:col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
               <h4 className="text-xs font-semibold">{strings.compactDigitPosition}</h4>
               <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.compactDigitOffsetXDp} dp
                 <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetXDp} onChange={(event) => changeSetting('compactDigitOffsetXDp', Number(event.target.value))} aria-label="Compact timer digits horizontal position" />
@@ -317,7 +317,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.compactDigitOffsetYDp} dp
                 <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetYDp} onChange={(event) => changeSetting('compactDigitOffsetYDp', Number(event.target.value))} aria-label="Compact timer digits vertical position" />
               </label>
-              <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+              <div className="col-span-1 sm:col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
               <h4 className="text-xs font-semibold">Timer Logo · independent controls</h4>
               <label className="block space-y-1 text-xs">Logo size · {settings.compactLogoSizePct}%
                 <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactLogoSizePct} onChange={(event) => changeSetting('compactLogoSizePct', Number(event.target.value))} aria-label="Compact timer logo size" />
@@ -330,7 +330,7 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               </label>
               <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 })}>Reset Logo Position</Button></div>
             </div>
-            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+            <div className="col-span-1 sm:col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
               <h4 className="text-xs font-semibold">Operation Button · independent controls</h4>
               <label className="block space-y-1 text-xs">Button size · {settings.compactButtonSizePct}%
                 <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactButtonSizePct} onChange={(event) => changeSetting('compactButtonSizePct', Number(event.target.value))} aria-label="Compact timer operation button size" />
@@ -347,14 +347,14 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
                 <Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 })}>{strings.resetDigitPosition}</Button>
               </div>
             </div>
-            <label className="col-span-2 space-y-1 text-xs">
+            <label className="col-span-1 sm:col-span-2 space-y-1 text-xs">
               Compact clock corner radius · {settings.cornerRadiusDp} dp
               <input className="w-full accent-primary" type="range" min="4" max="48" step="1"
                 value={settings.cornerRadiusDp}
                 onChange={(event) => changeSetting('cornerRadiusDp', Number(event.target.value))}
                 aria-label="Compact clock corner radius" />
             </label>
-            <div className="col-span-2 flex justify-end">
+            <div className="col-span-1 sm:col-span-2 flex justify-end">
               <Button size="sm" variant="outline" onClick={() => void saveSettings({
                 ...settings,
                 compactWidthDp: DEFAULT_CLOCK_SETTINGS.compactWidthDp,
