@@ -247,12 +247,12 @@ function registerFloatingClockPlugin(mainActivity) {
 }
 
 function registerFloatingClockIntentHandling(mainActivity) {
-  if (mainActivity.includes('public void onNewIntent(Intent intent)')) return mainActivity;
+  if (/public void onNewIntent\\((?:android\\.content\\.)?Intent intent\\)/.test(mainActivity)) return mainActivity;
   const closingBrace = mainActivity.lastIndexOf('}');
   if (closingBrace < 0) throw new Error('MainActivity.java has no class closing brace.');
   const handler = `
     @Override
-    public void onNewIntent(Intent intent) {
+    public void onNewIntent(android.content.Intent intent) {
         setIntent(intent);
         super.onNewIntent(intent);
         if (intent == null || intent.getData() == null) return;
@@ -325,7 +325,7 @@ function ensureFloatingClockComponents(manifest) {
                 <data android:scheme="mathmaster" android:host="learn" />
             </intent-filter>
         `;
-  return manifest.slice(0, activityEnd) + deepLink + manifest.slice(activityEnd);
+  return manifest.slice(0, updatedEnd) + deepLink + manifest.slice(updatedEnd);
 }
 
 function configureUniversalBuild(buildGradle) {
