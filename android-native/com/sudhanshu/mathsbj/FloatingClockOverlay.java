@@ -721,7 +721,7 @@ final class FloatingClockOverlay {
     }
 
     private void updatePinch(MotionEvent event) {
-        if (event.getPointerCount() < 2) return;
+        if (event.getPointerCount() < 2 || expanded) return;
         float deltaX = event.getX(1) - event.getX(0);
         float deltaY = event.getY(1) - event.getY(0);
         float distance = (float) Math.hypot(deltaX, deltaY);
