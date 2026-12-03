@@ -526,3 +526,14 @@ test("Floating Clock Learning page uses bounded responsive columns without horiz
   assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
   assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
 });
+
+test("native settings updates preserve compact logo and action button size and position fields", () => {
+  const updateSettings = between(engine, "synchronized JSONObject updateSettings(", "synchronized JSONObject setVisible(");
+  for (const key of [
+    "compactLogoSizePct", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
+    "compactButtonSizePct", "compactButtonOffsetXDp", "compactButtonOffsetYDp",
+  ]) {
+    assert.match(updateSettings, new RegExp('"'+key+'"'), `Native settings allowlist must persist ${key}`);
+    assert.match(store, new RegExp('"'+key+'"'), `Store normalization must retain ${key}`);
+  }
+});
