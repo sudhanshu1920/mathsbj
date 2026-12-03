@@ -1081,11 +1081,20 @@ final class FloatingClockOverlay {
         float scale = sizePct / 100f;
         ViewGroup.LayoutParams layout = element.getLayoutParams();
         if (layout != null) {
-            layout.width = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
-            layout.height = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
-            element.setLayoutParams(layout);
+            int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
+            int targetHeight = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
+            if (layout.width != targetWidth || layout.height != targetHeight) {
+                layout.width = targetWidth;
+                layout.height = targetHeight;
+                element.setLayoutParams(layout);
+            }
         }
-        if (base.textSize > 0f) element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
+        if (base.textSize > 0f) {
+            float targetTextSize = base.textSize * scale;
+            if (Math.abs(element.getTextSize() - targetTextSize) > 0.5f) {
+                element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
+            }
+        }
         int containerWidth = header.getWidth() > 0 ? header.getWidth() : dp(184);
         int containerHeight = header.getHeight() > 0 ? header.getHeight() : dp(38);
         int elementLeft = Math.max(0, element.getLeft());
@@ -1096,8 +1105,8 @@ final class FloatingClockOverlay {
         int requestedY = dp(offsetYDp);
         int safeX = Math.max(-elementLeft, Math.min(containerWidth - elementLeft - Math.max(0, elementWidth), requestedX));
         int safeY = Math.max(-elementTop, Math.min(containerHeight - elementTop - Math.max(0, elementHeight), requestedY));
-        element.setTranslationX(safeX);
-        element.setTranslationY(safeY);
+        if (Math.abs(element.getTranslationX() - safeX) > 0.5f) element.setTranslationX(safeX);
+        if (Math.abs(element.getTranslationY() - safeY) > 0.5f) element.setTranslationY(safeY);
     }
 
     private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
