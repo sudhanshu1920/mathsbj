@@ -551,6 +551,12 @@ final class FloatingClockOverlay {
         float currentPanelAlpha = panel.getAlpha();
         float currentPanelTranslationY = panel.getTranslationY();
         boolean reversingCollapse = value && panelWasVisible;
+        panel.animate().cancel();
+        TransitionManager.endTransitions(root);
+        ChangeBounds layoutTransition = new ChangeBounds();
+        layoutTransition.setDuration(200L);
+        layoutTransition.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+        TransitionManager.beginDelayedTransition(root, layoutTransition);
         expanded = value;
         JSONObject dimensionSettings = engine.getSettings();
         int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
@@ -587,11 +593,6 @@ final class FloatingClockOverlay {
         if (panel != null) panel.setBackground(panelBackground());
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
-        panel.animate().cancel();
-        ChangeBounds layoutTransition = new ChangeBounds();
-        layoutTransition.setDuration(200L);
-        layoutTransition.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
-        TransitionManager.beginDelayedTransition(root, layoutTransition);
 
         if (value) {
             panel.setVisibility(View.VISIBLE);
@@ -1118,8 +1119,8 @@ final class FloatingClockOverlay {
         // Compact digit size remains independent from capsule dimensions and pinch scaling.
         float textScale = expanded ? safeWidgetSize / 100f : effectiveDigitPct / 100f;
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * textScale);
-        // Reserve only the actual side-control areas; symmetric 56dp padding
-        // constrained the digits to a narrow center strip and masked size changes.
+        // Keep expanded digits centered with symmetric insets; compact digits retain
+        // separate side-control clearance so their customization remains independent.
         if (expanded) {
             value.setPadding(dp(48), 0, dp(48), 0);
         } else {
