@@ -163,6 +163,15 @@ test("countdown formatter retains fixed-width minute and hour layouts", () => {
   assert.match(formatter, /Math\.max\(0L, durationMs\)/);
 });
 
+test("Floating Clock settings expose compact digit positioning but hide expanded digit X/Y controls", () => {
+  assert.match(panel, /aria-label="Compact timer digits horizontal position"/);
+  assert.match(panel, /aria-label="Compact timer digits vertical position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits horizontal position"/);
+  assert.doesNotMatch(panel, /aria-label="Expanded timer digits vertical position"/);
+  assert.doesNotMatch(panel, /strings\.expandedDigitPosition/);
+  assert.match(panel, /compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0/);
+});
+
 test("compact clock width, height, corner radius, and timer digits are independent persisted settings", () => {
   for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct"]) {
     assert.match(types, new RegExp(key));
