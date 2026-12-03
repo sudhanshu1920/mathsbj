@@ -129,6 +129,19 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(overlay, /value\.setTextSize\(android\.util\.TypedValue\.COMPLEX_UNIT_PX, fittedSize\)/);
 });
 
+test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
+  const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
+  const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
+  assert.match(morph, /ScreenTimeIslandSpring\.valueAt\(elapsed, 0\.38f, 0\.88f\)/);
+  assert.match(morph, /root\.setScaleX\(scaleX\)/);
+  assert.match(morph, /root\.setScaleY\(scaleY\)/);
+  assert.match(morph, /root\.setTranslationY\(translationY\)/);
+  assert.match(transition, /setStartDelay\(28L\)[\s\S]*?setDuration\(270L\)/);
+  assert.match(transition, /morphFromY = Math\.min\(currentScaleY, 0\.92f\)/);
+  assert.match(transition, /morphToY = 0\.92f/);
+  assert.match(transition, /if \(reducedMotion\)/);
+});
+
 test("window movement and morph animation avoid redundant forced child layout passes", () => {
   const update = between(overlay, "private void updateLayout()", "private void applyScaleAndPalette(");
   const morph = between(overlay, "private final Runnable morphFrame", "private final Runnable snapFrame");
