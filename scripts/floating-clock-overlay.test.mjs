@@ -513,3 +513,16 @@ test("compact child customization never changes the outer overlay bounds or posi
   assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
   assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
 });
+
+
+test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
+  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+  assert.match(panel, /floating-clock-content space-y-4/);
+  assert.match(panel, /floating-clock-settings-grid space-y-4/);
+  assert.match(panel, /floating-clock-modes space-y-3/);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
+  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.1fr\)/);
+  assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
+  assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
+});
