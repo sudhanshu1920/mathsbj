@@ -345,8 +345,8 @@ test("Floating Off hides only the overlay and leaves the shared timer engine int
   assert.match(hide, /engine\.setVisible\(false\)/);
   assert.doesNotMatch(hide, /stopAll\(|\.reset\(/);
   const home = between(service, "private void openMathMaster()", "private long timerElapsed(");
-  assert.match(home, /FLAG_ACTIVITY_CLEAR_TOP/);
-  assert.match(home, /FLAG_ACTIVITY_SINGLE_TOP/);
+  assert.doesNotMatch(home, /FLAG_ACTIVITY_CLEAR_TOP/, "reusing the existing singleTask Activity must not clear its navigation stack");
+  assert.match(home, /FLAG_ACTIVITY_NEW_TASK\s*\|\s*Intent\.FLAG_ACTIVITY_SINGLE_TOP\s*\|\s*Intent\.FLAG_ACTIVITY_REORDER_TO_FRONT/);
   assert.doesNotMatch(home, /stopAll\(|\.reset\(/);
 });
 
@@ -529,8 +529,8 @@ test("compact child customization never changes the outer overlay bounds or posi
 test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
   assert.match(panel, /floating-clock-content/);
-  assert.match(panel, /floating-clock-settings-grid space-y-4/);
-  assert.match(panel, /floating-clock-modes space-y-3/);
+  assert.match(panel, /className="floating-clock-settings-grid"/);
+  assert.match(panel, /className="floating-clock-content"/);
   assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
   assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.1fr\)/);
   assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
