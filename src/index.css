@@ -4289,3 +4289,78 @@ html.desktop-mode .study-mode-page {
     transition: none !important;
   }
 }
+
+
+/* Learning Mode Floating Clock page: bounded desktop composition and compact mobile controls. */
+.floating-clock-page {
+  box-sizing: border-box;
+  width: min(100%, 68rem);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: clamp(0px, 1.5vw, 1rem);
+}
+.floating-clock-content,
+.floating-clock-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.floating-clock-content > *,
+.floating-clock-settings-grid > * {
+  min-width: 0;
+  margin-block: 0 !important;
+}
+.floating-clock-modes,
+.floating-clock-settings-grid {
+  width: 100%;
+}
+.floating-clock-page .floating-clock-section,
+.floating-clock-page .floating-clock-preview {
+  min-width: 0;
+}
+.floating-clock-page input,
+.floating-clock-page select {
+  max-width: 100%;
+}
+.floating-clock-page button {
+  touch-action: manipulation;
+}
+@media (min-width: 48rem) {
+  .floating-clock-content {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .floating-clock-settings-grid {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .floating-clock-settings-grid > :first-child,
+  .floating-clock-settings-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 23rem) {
+  .floating-clock-page {
+    padding-inline: 0;
+  }
+  .floating-clock-page .floating-clock-section {
+    padding: 0.65rem;
+  }
+  .floating-clock-page .floating-clock-preview {
+    padding: 0.75rem;
+  }
+  .floating-clock-page .floating-clock-preview > div {
+    gap: 0.35rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-clock-page *,
+  .floating-clock-page *::before,
+  .floating-clock-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
