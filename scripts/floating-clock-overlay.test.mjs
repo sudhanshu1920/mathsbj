@@ -418,3 +418,37 @@ test("overlay resize always derives dimensions from stable base metrics", () => 
   assert.match(overlay, /setCornerRadius\(dp\(12\) \* scale\)/);
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
 });
+
+
+test("Learning Mode Floating Clock page preview remains fixed when compact timer settings change", () => {
+  const preview = between(panel, 'className="mx-auto mt-2 flex max-w-full', '{state.mode === \'clock\' && DEFAULT_CLOCK_SETTINGS.showDate');
+  for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct", "opacityPct", "theme", "sizePct"]) {
+    assert.doesNotMatch(preview, new RegExp("settings\\." + key));
+  }
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.cornerRadiusDp/);
+  assert.match(preview, /fontSize: '23px'/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.use24h, DEFAULT_CLOCK_SETTINGS\.showSeconds/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.showDate/);
+});
+
+test("compact appearance settings do not scale or dim the expanded floating panel", () => {
+  const refresh = between(overlay, "void refresh()", "void reposition()");
+  assert.match(refresh, /root\.setAlpha\(1f\)/);
+  assert.match(refresh, /applyCompactOpacity\(settings\)/);
+
+  const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
+  assert.match(scaling, /int sizePct = expanded \? 100/);
+  assert.match(scaling, /applyCompactScaledMetrics\(sizePct \/ 100f\)/);
+  assert.match(scaling, /if \(!expanded &&/);
+  assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
+
+  const scopedHelpers = between(overlay, "private void applyCompactOpacity(", "private void applyScaledMetrics(");
+  assert.match(scopedHelpers, /if \(expanded\)/);
+  assert.match(scopedHelpers, /header\.setAlpha\(alpha\)/);
+  assert.match(scopedHelpers, /date\.setAlpha\(alpha\)/);
+  assert.match(scopedHelpers, /applyScaledMetrics\(header, scale\)/);
+  assert.match(scopedHelpers, /applyScaledMetrics\(date, scale\)/);
+  assert.doesNotMatch(scopedHelpers, /applyScaledMetrics\(root|applyScaledMetrics\(panel/);
+});
