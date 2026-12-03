@@ -441,8 +441,9 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /<FloatingClockPanel open onOpenChange=\{\(\) => undefined\} presentation="page" \/>/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
-  assert.match(panel, /presentation\?: 'overlay' \| 'page'/);
-  assert.match(panel, /floating-clock-page space-y-3/);
+  assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
+  assert.doesNotMatch(panel, /Keep time visible while you learn/);
+  assert.match(panel, /floating-clock-page/);
 });
 
 test("overlay resize always derives dimensions from stable base metrics", () => {
