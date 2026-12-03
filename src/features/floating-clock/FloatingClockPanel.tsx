@@ -36,9 +36,8 @@ const FloatingClockPanel = () => {
   }, [settings.lastCountdownMs]);
 
   useEffect(() => {
-    if (!open || !native) return;
+    if (!native) return;
     const resume = App.addListener('resume', async () => {
-      await refresh();
       if (pendingOverlayEnable.current) {
         pendingOverlayEnable.current = false;
         const status = await controller.getPermissionStatus();
@@ -49,7 +48,7 @@ const FloatingClockPanel = () => {
       }
     });
     return () => { void resume.then((handle) => handle.remove()); };
-  }, [open, native, refresh, controller]);
+  }, [native, controller]);
 
   const changeSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
     void saveSettings({ ...settings, [key]: value } as ClockSettings);
