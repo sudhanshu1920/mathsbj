@@ -451,4 +451,5 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(scopedHelpers, /applyScaledMetrics\(header, scale\)/);
   assert.match(scopedHelpers, /applyScaledMetrics\(date, scale\)/);
   assert.doesNotMatch(scopedHelpers, /applyScaledMetrics\(root|applyScaledMetrics\(panel/);
+  assert.match(overlay, /captureBaseMetrics\(panel\);\s+applyScaledMetrics\(panel, 1f\)/);
 });
