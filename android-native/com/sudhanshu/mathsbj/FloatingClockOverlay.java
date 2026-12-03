@@ -62,6 +62,7 @@ final class FloatingClockOverlay {
     private FrameLayout expandedTimeCapsule;
     private WaveformView waveformLeft;
     private WaveformView waveformRight;
+    private ValueAnimator statusPulseAnimator;
     private WindowManager.LayoutParams params;
     private boolean attached;
     private boolean expanded;
@@ -284,7 +285,19 @@ final class FloatingClockOverlay {
         runningDot.setTextColor(running ? Color.rgb(46, 229, 157)
             : (countdown != null && countdown.optBoolean("finished", false)
                 ? Color.rgb(112, 255, 188) : Color.rgb(86, 145, 123)));
-        runningDot.setAlpha(running ? 1f : 0.72f);
+        if (running) {
+            if (statusPulseAnimator == null) {
+                statusPulseAnimator = ValueAnimator.ofFloat(0.55f, 1f);
+                statusPulseAnimator.setDuration(850L);
+                statusPulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
+                statusPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
+                statusPulseAnimator.addUpdateListener(animator -> runningDot.setAlpha((Float) animator.getAnimatedValue()));
+            }
+            if (!statusPulseAnimator.isStarted()) statusPulseAnimator.start();
+        } else {
+            if (statusPulseAnimator != null) statusPulseAnimator.cancel();
+            runningDot.setAlpha(0.72f);
+        }
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         root.setAlpha(1f);
         applyScaleAndPalette(settings);
@@ -327,6 +340,7 @@ final class FloatingClockOverlay {
         if (panel != null) panel.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
+        if (statusPulseAnimator != null) { statusPulseAnimator.cancel(); statusPulseAnimator = null; }
         try { windowManager.removeViewImmediate(root); }
         catch (RuntimeException ignored) {
             // WindowManager may already have removed the overlay after permission revocation.
@@ -1288,7 +1302,7 @@ final class FloatingClockOverlay {
             if (view == expandedTimeCapsule && expandedTimeCapsule.getBackground() instanceof GradientDrawable) {
                 GradientDrawable capsule = (GradientDrawable) expandedTimeCapsule.getBackground();
                 float textWidth = expandedTime == null ? 0f : expandedTime.getPaint().measureText(expandedTime.getText().toString());
-                expandedTimeCapsule.setMinimumWidth(Math.round(textWidth + dp(24) * scale));
+                expandedTimeCapsule.setMinimumWidth(0);
                 expandedTimeCapsule.setMinimumHeight(scaledDimension(dp(30), scale));
                 capsule.setCornerRadius(dp(20) * scale);
                 capsule.setStroke(Math.max(1, Math.round(dp(1) * scale)), Color.argb(220, 50, 225, 157));
