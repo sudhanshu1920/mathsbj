@@ -438,7 +438,7 @@ final class FloatingClockOverlay {
         panel.setPadding(dp(12), dp(10), dp(12), dp(10));
         panel.setBackground(panelBackground());
         panel.setElevation(dp(8));
-        panel.setMinimumWidth(dp(264));
+        panel.setMinimumWidth(0);
         root.addView(panel, new LinearLayout.LayoutParams(dp(264), -2));
         header.setOnTouchListener(this::handleDrag);
         header.setOnClickListener(view -> setExpanded(!expanded));
@@ -555,21 +555,27 @@ final class FloatingClockOverlay {
         JSONObject dimensionSettings = engine.getSettings();
         int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
         int compactHeightDp = Math.max(34, Math.min(88, dimensionSettings.optInt("compactHeightDp", 38)));
+        int expandedWidth = expandedWidthPx();
+        int targetWidth = value ? expandedWidth : dp(compactWidthDp);
         ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
-        headerLayout.width = dp(value ? 264 : compactWidthDp);
+        headerLayout.width = targetWidth;
         if (collapseGlyph != null) collapseGlyph.setText(value ? "⌄" : "");
         headerLayout.height = dp(value ? 44 : compactHeightDp);
         header.setLayoutParams(headerLayout);
         ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
-        dateLayout.width = dp(value ? 264 : compactWidthDp);
+        dateLayout.width = targetWidth;
         date.setLayoutParams(dateLayout);
         ViewMetrics headerBase = baseMetrics.get(header);
         ViewMetrics dateBase = baseMetrics.get(date);
         if (headerBase != null) {
-            headerBase.width = dp(value ? 264 : compactWidthDp);
+            headerBase.width = targetWidth;
             headerBase.height = dp(value ? 44 : compactHeightDp);
         }
-        if (dateBase != null) dateBase.width = dp(value ? 264 : compactWidthDp);
+        if (dateBase != null) dateBase.width = targetWidth;
+        ViewGroup.LayoutParams panelLayout = panel.getLayoutParams();
+        if (panelLayout != null) { panelLayout.width = value ? expandedWidth : dp(264); panel.setLayoutParams(panelLayout); }
+        ViewMetrics panelBase = baseMetrics.get(panel);
+        if (panelBase != null) panelBase.width = value ? expandedWidth : dp(264);
         appliedCompactWidthDp = compactWidthDp;
         appliedCompactHeightDp = compactHeightDp;
         int requestedSizePct = engine.getSettings().optInt("sizePct", 100);
@@ -1301,7 +1307,7 @@ final class FloatingClockOverlay {
                 ((TextView) view).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * scale);
             }
             if (view == panel) {
-                panel.setMinimumWidth(scaledDimension(dp(264), scale));
+                panel.setMinimumWidth(0);
             }
             if (view == timerAction) {
                 android.graphics.drawable.Drawable background = timerAction.getBackground();
@@ -1346,6 +1352,11 @@ final class FloatingClockOverlay {
 
     private int scaledDimension(int value, float scale) {
         return value > 0 ? Math.round(value * scale) : value;
+    }
+
+    private int expandedWidthPx() {
+        int available = safeArea().width() - dp(24);
+        return Math.max(dp(1), Math.min(dp(264), available));
     }
 
     private int maxAllowedSizePct() {
