@@ -669,7 +669,7 @@ const LearningPage = ({
         <div>
           {renderHeader('Floating Clock', () => setActiveTopic(null), false)}
           <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
-            <FloatingClockPanel open onOpenChange={() => undefined} presentation="page" />
+            <FloatingClockPanel />
           </Suspense>
         </div>
       </SwipeBack>
