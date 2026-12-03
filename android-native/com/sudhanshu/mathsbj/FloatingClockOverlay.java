@@ -1072,12 +1072,15 @@ final class FloatingClockOverlay {
         int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
         float widgetScale = compact
             ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100))) / 100f : 1f;
-        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale);
-        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale);
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale, 0);
+        ViewGroup.LayoutParams logoLayout = modeIcon.getLayoutParams();
+        int buttonLeft = logoLayout == null ? modeIcon.getWidth() : logoLayout.width;
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale, buttonLeft);
     }
 
     private void applyCompactElementMetrics(TextView element, int sizePct, int offsetXDp, int offsetYDp,
-                                            int minimumWidthDp, int minimumHeightDp, float widgetScale) {
+                                            int minimumWidthDp, int minimumHeightDp, float widgetScale,
+                                            int logicalLeft) {
         ViewMetrics base = baseMetrics.get(element);
         ViewMetrics headerBase = baseMetrics.get(header);
         if (base == null) return;
@@ -1104,12 +1107,13 @@ final class FloatingClockOverlay {
                 element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
             }
         }
-        int containerWidth = header.getWidth() > 0 ? header.getWidth() : dp(184);
-        int containerHeight = header.getHeight() > 0 ? header.getHeight() : dp(38);
-        int elementLeft = Math.max(0, element.getLeft());
-        int elementTop = Math.max(0, element.getTop());
+        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
+        int containerWidth = headerLayout != null && headerLayout.width > 0 ? headerLayout.width : dp(184);
+        int containerHeight = headerLayout != null && headerLayout.height > 0 ? headerLayout.height : dp(38);
+        int elementLeft = Math.max(0, logicalLeft);
         int elementWidth = layout == null ? element.getWidth() : layout.width;
         int elementHeight = layout == null ? element.getHeight() : layout.height;
+        int elementTop = Math.max(0, (containerHeight - Math.max(0, elementHeight)) / 2);
         int requestedX = dp(offsetXDp);
         int requestedY = dp(offsetYDp);
         int safeX = Math.max(-elementLeft, Math.min(containerWidth - elementLeft - Math.max(0, elementWidth), requestedX));
