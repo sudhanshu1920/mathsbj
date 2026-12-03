@@ -522,7 +522,7 @@ final class FloatingClockOverlay {
         boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
         float currentPanelAlpha = panel.getAlpha();
         float currentPanelTranslationY = panel.getTranslationY();
-        boolean reversingCollapse = value && panelWasVisible && currentScaleX < 0.999f;
+        boolean reversingCollapse = value && panelWasVisible;
         expanded = value;
         JSONObject dimensionSettings = engine.getSettings();
         int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
