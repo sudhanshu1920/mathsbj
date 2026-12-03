@@ -194,7 +194,7 @@ test("compact clock width, height, corner radius, and timer digits are independe
   for (const label of ["Compact clock width", "Compact clock height", "Compact clock corner radius", "Compact timer digit size"]) {
     assert.ok(panel.includes(`'${label}'`), `missing accessible range label: ${label}`);
   }
-  assert.match(panel, /Reset compact size/);
+  assert.match(panel, /Reset Digits/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
   assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+applyCompactOpacity\(settings\);\s+fitCompactDigitsToContainer\(\)/);
