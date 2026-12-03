@@ -11,7 +11,6 @@ import Watermark from '@/components/Watermark';
 import LearningPage from '@/pages/LearningPage';
 const PracticePage = lazyWithRetry(() => import('@/pages/PracticePage'));
 const ProgressPage = lazyWithRetry(() => import('@/pages/ProgressPage'));
-const FloatingClockPanel = lazyWithRetry(() => import('@/features/floating-clock/FloatingClockPanel'));
 import { useWideDesktop } from '@/hooks/use-desktop-mode';
 import CommandPalette from '@/components/CommandPalette';
 import ShortcutsHelp from '@/components/ShortcutsHelp';
@@ -167,10 +166,12 @@ const Index = () => {
   const [practiceBackRequest, setPracticeBackRequest] = useState(0);
   const [practicePhase, setPracticePhase] = useState<PracticePhase>('setup');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [floatingClockPanelOpen, setFloatingClockPanelOpen] = useState(false);
-
   useEffect(() => {
-    const open = () => setFloatingClockPanelOpen(true);
+    const open = () => {
+      setTab('learn');
+      setLearningState({ ...INITIAL_LEARNING_STATE, activeTopic: 'floating-clock' });
+      appFrameScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    };
     window.addEventListener('floating-clock-open', open);
     return () => window.removeEventListener('floating-clock-open', open);
   }, []);
@@ -877,7 +878,6 @@ const Index = () => {
     setLearningState(openFloatingClock
       ? { ...INITIAL_LEARNING_STATE, activeTopic: 'floating-clock' }
       : INITIAL_LEARNING_STATE);
-    setFloatingClockPanelOpen(false);
     clearPracticeState();
     replaceNextNavigationEntry.current = false;
     isHandlingPopstate.current = false;
@@ -1422,11 +1422,6 @@ const Index = () => {
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
       <ShortcutsHelp open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      {floatingClockPanelOpen && (
-        <Suspense fallback={null}>
-          <FloatingClockPanel open onOpenChange={setFloatingClockPanelOpen} />
-        </Suspense>
-      )}
       <OfflinePrep />
       <AppUpdateManager isQuizActive={tab === 'practice' && (practicePhase === 'starting' || practicePhase === 'active')} />
     </div>
