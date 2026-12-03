@@ -166,15 +166,6 @@ const Index = () => {
   const [practiceBackRequest, setPracticeBackRequest] = useState(0);
   const [practicePhase, setPracticePhase] = useState<PracticePhase>('setup');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => {
-    const open = () => {
-      setTab('learn');
-      setLearningState({ ...INITIAL_LEARNING_STATE, activeTopic: 'floating-clock' });
-      appFrameScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-    };
-    window.addEventListener('floating-clock-open', open);
-    return () => window.removeEventListener('floating-clock-open', open);
-  }, []);
   const [studyModePageVisible, setStudyModePageVisible] = useState(false);
   const [studyAppsPickerRequest, setStudyAppsPickerRequest] = useState(0);
   const [studyAppsPickerPending, setStudyAppsPickerPending] = useState(false);
@@ -556,7 +547,11 @@ const Index = () => {
   // Capacitor owns the native event before Android finishes the Activity, so
   // nested screens can use the same history stack as the web back gesture.
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    const handleFloatingClockOpen = () => openLearningFromStudyShield('mathmaster://learn?floatingClock=1');
+    window.addEventListener('floating-clock-open', handleFloatingClockOpen);
+    if (!Capacitor.isNativePlatform()) {
+      return () => window.removeEventListener('floating-clock-open', handleFloatingClockOpen);
+    }
 
     let disposed = false;
     let listenerHandle: { remove: () => Promise<void> } | null = null;
@@ -925,6 +920,7 @@ const Index = () => {
 
     return () => {
       disposed = true;
+      window.removeEventListener('floating-clock-open', handleFloatingClockOpen);
       if (listenerHandle) void listenerHandle.remove();
       if (routeListener) void routeListener.remove();
     };
