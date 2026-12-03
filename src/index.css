@@ -4289,3 +4289,53 @@ html.desktop-mode .study-mode-page {
     transition: none !important;
   }
 }
+
+
+/* Responsive Floating Clock page: keep page layout separate from the native overlay. */
+.floating-clock-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  overflow-x: clip;
+}
+.floating-clock-page,
+.floating-clock-page * {
+  min-width: 0;
+}
+.floating-clock-content,
+.floating-clock-settings,
+.floating-clock-display-grid,
+.floating-clock-section {
+  min-width: 0;
+  max-width: 100%;
+}
+.floating-clock-settings input:not([type="checkbox"]):not([type="range"]),
+.floating-clock-settings select {
+  max-width: 100%;
+}
+.floating-clock-page button {
+  min-height: 2.5rem;
+  max-width: 100%;
+}
+.floating-clock-page .floating-clock-preview {
+  width: 100%;
+  padding: clamp(0.75rem, 3vw, 1rem);
+}
+@media (max-width: 420px) {
+  .floating-clock-page { gap: 0.625rem; }
+  .floating-clock-content,
+  .floating-clock-settings { gap: 0.75rem; }
+  .floating-clock-section { padding: 0.75rem; }
+  .floating-clock-display-grid { gap: 0.625rem; }
+  .floating-clock-page button { gap: 0.375rem; }
+}
+@media (min-width: 768px) {
+  .floating-clock-page { max-width: 54rem; }
+  .floating-clock-content { gap: 0.875rem; }
+  .floating-clock-settings { gap: 0.875rem; }
+  .floating-clock-section { border-radius: 1rem; }
+}
+@media (min-width: 1200px) {
+  .floating-clock-page { max-width: 58rem; }
+}
