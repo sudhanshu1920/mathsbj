@@ -37,11 +37,12 @@ test("floating overlay routes completed header taps through actual clickable con
 
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
-  assert.match(hitTest, /timerAction\.getVisibility\(\) == View\.VISIBLE/);
-  assert.match(hitTest, /event\.getX\(\) >= timerAction\.getLeft\(\)/);
-  assert.match(hitTest, /event\.getX\(\) <= timerAction\.getRight\(\)/);
-  assert.match(hitTest, /event\.getY\(\) >= timerAction\.getTop\(\)/);
-  assert.match(hitTest, /event\.getY\(\) <= timerAction\.getBottom\(\)/);
+  assert.match(hitTest, /timerAction\.getVisibility\(\) != View\.VISIBLE/);
+  assert.match(hitTest, /Math\.abs\(event\.getX\(\) - centerX\) <= halfWidth/);
+  assert.match(hitTest, /Math\.abs\(event\.getY\(\) - centerY\) <= halfHeight/);
+  assert.match(hitTest, /timerAction\.getTranslationX\(\)/);
+  assert.match(hitTest, /timerAction\.getTranslationY\(\)/);
+  assert.match(hitTest, /Math\.max\(dp\(20\)/);
 });
 
 test("overlay remains touchable while preserving non-focusable and non-modal window behavior", () => {
@@ -118,7 +119,9 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
   assert.match(compactHeader, /value\.setPadding\(dp\(56\), 0, dp\(56\), 0\)/);
-  assert.match(overlay, /int symmetricInset = Math\.round\(dp\(56\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /leftInset = Math\.round\(dp\(52\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /rightInset = Math\.round\(dp\(14\) \* safeWidgetSize \/ 100f\)/);
+  assert.match(overlay, /float centerCorrection = \(value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)\) \/ 2f/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
   assert.match(overlay, /int availableHeight = headerHeight - value\.getPaddingTop\(\) - value\.getPaddingBottom\(\)/);
   assert.match(overlay, /metrics\.descent - metrics\.ascent/);
@@ -460,4 +463,30 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(pinch, /event.getPointerCount\(\) < 2 \|\| expanded/);
   const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
   assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
+});
+
+test("compact digit sizing reserves asymmetric control space so its size setting can take effect", () => {
+  const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
+  assert.match(sizing, /base\.textSize \* textScale/);
+  assert.match(sizing, /leftInset = Math\.round\(dp\(52\)/);
+  assert.match(sizing, /rightInset = Math\.round\(dp\(14\)/);
+  assert.match(overlay, /fitCompactDigitsToContainer\(\)/);
+});
+test("compact logo and operation button expose independent persistent size and X/Y controls", () => {
+  for (const key of ["compactLogoSizePct","compactLogoOffsetXDp","compactLogoOffsetYDp","compactButtonSizePct","compactButtonOffsetXDp","compactButtonOffsetYDp"]) {
+    assert.match(types, new RegExp(key)); assert.match(store, new RegExp(key));
+    assert.match(controller, new RegExp(key)); assert.match(panel, new RegExp(key));
+  }
+  const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
+  assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
+  assert.match(controls, /applyCompactElementMetrics\(timerAction/);
+  assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
+  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(panel, /Reset Logo Position/); assert.match(panel, /Reset Button Position/);
+});
+test("compact child customization never changes the outer overlay bounds or position", () => {
+  const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
+  assert.doesNotMatch(controls, /params\.x|params\.y|root\.setLayoutParams|updateLayout\(/);
+  assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
+  assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
 });

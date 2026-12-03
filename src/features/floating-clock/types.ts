@@ -24,6 +24,12 @@ export interface CountdownState {
 export interface ClockSettings {
   sizePct: number;
   compactDigitSizePct: number;
+  compactLogoSizePct: number;
+  compactLogoOffsetXDp: number;
+  compactLogoOffsetYDp: number;
+  compactButtonSizePct: number;
+  compactButtonOffsetXDp: number;
+  compactButtonOffsetYDp: number;
   compactDigitOffsetXDp: number;
   compactDigitOffsetYDp: number;
   expandedDigitOffsetXDp: number;
@@ -72,6 +78,12 @@ export const normalizeDigitOffsetDp = (value: unknown): number => {
 export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   sizePct: 100,
   compactDigitSizePct: 100,
+  compactLogoSizePct: 100,
+  compactLogoOffsetXDp: 0,
+  compactLogoOffsetYDp: 0,
+  compactButtonSizePct: 100,
+  compactButtonOffsetXDp: 0,
+  compactButtonOffsetYDp: 0,
   compactDigitOffsetXDp: 0,
   compactDigitOffsetYDp: 0,
   expandedDigitOffsetXDp: 0,

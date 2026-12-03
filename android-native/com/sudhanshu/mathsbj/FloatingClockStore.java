@@ -41,6 +41,12 @@ final class FloatingClockStore {
             JSONArray presets = stored.optJSONArray("presetsMs");
             defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 80, 200));
             defaults.put("compactDigitSizePct", clamp(stored.optInt("compactDigitSizePct", 100), 80, 180));
+            defaults.put("compactLogoSizePct", clamp(stored.optInt("compactLogoSizePct", 100), 60, 180));
+            defaults.put("compactLogoOffsetXDp", clamp(stored.optInt("compactLogoOffsetXDp", 0), -48, 48));
+            defaults.put("compactLogoOffsetYDp", clamp(stored.optInt("compactLogoOffsetYDp", 0), -24, 24));
+            defaults.put("compactButtonSizePct", clamp(stored.optInt("compactButtonSizePct", 100), 60, 180));
+            defaults.put("compactButtonOffsetXDp", clamp(stored.optInt("compactButtonOffsetXDp", 0), -48, 48));
+            defaults.put("compactButtonOffsetYDp", clamp(stored.optInt("compactButtonOffsetYDp", 0), -24, 24));
             defaults.put("compactDigitOffsetXDp", clamp(stored.optInt("compactDigitOffsetXDp", 0), -24, 24));
             defaults.put("compactDigitOffsetYDp", clamp(stored.optInt("compactDigitOffsetYDp", 0), -24, 24));
             defaults.put("expandedDigitOffsetXDp", clamp(stored.optInt("expandedDigitOffsetXDp", 0), -24, 24));
@@ -115,6 +121,12 @@ final class FloatingClockStore {
         try {
             settings.put("sizePct", 100);
             settings.put("compactDigitSizePct", 100);
+            settings.put("compactLogoSizePct", 100);
+            settings.put("compactLogoOffsetXDp", 0);
+            settings.put("compactLogoOffsetYDp", 0);
+            settings.put("compactButtonSizePct", 100);
+            settings.put("compactButtonOffsetXDp", 0);
+            settings.put("compactButtonOffsetYDp", 0);
             settings.put("compactDigitOffsetXDp", 0);
             settings.put("compactDigitOffsetYDp", 0);
             settings.put("expandedDigitOffsetXDp", 0);

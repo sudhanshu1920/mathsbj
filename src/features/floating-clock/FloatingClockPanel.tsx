@@ -317,7 +317,33 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
               <label className="block space-y-1 text-xs">{strings.verticalPosition} · {settings.compactDigitOffsetYDp} dp
                 <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactDigitOffsetYDp} onChange={(event) => changeSetting('compactDigitOffsetYDp', Number(event.target.value))} aria-label="Compact timer digits vertical position" />
               </label>
-              <h4 className="pt-1 text-xs font-semibold">{strings.expandedDigitPosition}</h4>
+              <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+              <h4 className="text-xs font-semibold">Timer Logo · independent controls</h4>
+              <label className="block space-y-1 text-xs">Logo size · {settings.compactLogoSizePct}%
+                <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactLogoSizePct} onChange={(event) => changeSetting('compactLogoSizePct', Number(event.target.value))} aria-label="Compact timer logo size" />
+              </label>
+              <label className="block space-y-1 text-xs">Logo horizontal position · {settings.compactLogoOffsetXDp} dp
+                <input className="w-full accent-primary" type="range" min="-48" max="48" step="1" value={settings.compactLogoOffsetXDp} onChange={(event) => changeSetting('compactLogoOffsetXDp', Number(event.target.value))} aria-label="Compact timer logo horizontal position" />
+              </label>
+              <label className="block space-y-1 text-xs">Logo vertical position · {settings.compactLogoOffsetYDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactLogoOffsetYDp} onChange={(event) => changeSetting('compactLogoOffsetYDp', Number(event.target.value))} aria-label="Compact timer logo vertical position" />
+              </label>
+              <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 })}>Reset Logo Position</Button></div>
+            </div>
+            <div className="col-span-2 space-y-3 rounded-lg border border-border/60 p-3">
+              <h4 className="text-xs font-semibold">Operation Button · independent controls</h4>
+              <label className="block space-y-1 text-xs">Button size · {settings.compactButtonSizePct}%
+                <input className="w-full accent-primary" type="range" min="60" max="180" step="5" value={settings.compactButtonSizePct} onChange={(event) => changeSetting('compactButtonSizePct', Number(event.target.value))} aria-label="Compact timer operation button size" />
+              </label>
+              <label className="block space-y-1 text-xs">Button horizontal position · {settings.compactButtonOffsetXDp} dp
+                <input className="w-full accent-primary" type="range" min="-48" max="48" step="1" value={settings.compactButtonOffsetXDp} onChange={(event) => changeSetting('compactButtonOffsetXDp', Number(event.target.value))} aria-label="Compact timer operation button horizontal position" />
+              </label>
+              <label className="block space-y-1 text-xs">Button vertical position · {settings.compactButtonOffsetYDp} dp
+                <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.compactButtonOffsetYDp} onChange={(event) => changeSetting('compactButtonOffsetYDp', Number(event.target.value))} aria-label="Compact timer operation button vertical position" />
+              </label>
+              <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void saveSettings({ ...settings, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 })}>Reset Button Position</Button></div>
+            </div>
+            <h4 className="pt-1 text-xs font-semibold">{strings.expandedDigitPosition}</h4>
               <label className="block space-y-1 text-xs">{strings.horizontalPosition} · {settings.expandedDigitOffsetXDp} dp
                 <input className="w-full accent-primary" type="range" min="-24" max="24" step="1" value={settings.expandedDigitOffsetXDp} onChange={(event) => changeSetting('expandedDigitOffsetXDp', Number(event.target.value))} aria-label="Expanded timer digits horizontal position" />
               </label>
@@ -342,6 +368,12 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
                 compactHeightDp: DEFAULT_CLOCK_SETTINGS.compactHeightDp,
                 cornerRadiusDp: DEFAULT_CLOCK_SETTINGS.cornerRadiusDp,
                 compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct,
+                compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct,
+                compactLogoOffsetXDp: 0,
+                compactLogoOffsetYDp: 0,
+                compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct,
+                compactButtonOffsetXDp: 0,
+                compactButtonOffsetYDp: 0,
               })}>Reset compact size</Button>
             </div>
           </div>

@@ -288,6 +288,7 @@ final class FloatingClockOverlay {
             else expandedTime.setText(formatDuration(displayMs));
         }
         applyDigitPosition(settings, timerMode || countdownMode);
+        applyCompactControlCustomization(settings);
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
         if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
         if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
@@ -374,6 +375,8 @@ final class FloatingClockOverlay {
         LinearLayout headerControls = new LinearLayout(context);
         headerControls.setOrientation(LinearLayout.HORIZONTAL);
         headerControls.setGravity(Gravity.CENTER_VERTICAL);
+        headerControls.setClipChildren(false);
+        headerControls.setClipToPadding(false);
         headerControls.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
         headerControls.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
@@ -769,11 +772,12 @@ final class FloatingClockOverlay {
     }
 
     private boolean isTimerActionTap(MotionEvent event) {
-        return timerAction.getVisibility() == View.VISIBLE
-            && event.getX() >= timerAction.getLeft()
-            && event.getX() <= timerAction.getRight()
-            && event.getY() >= timerAction.getTop()
-            && event.getY() <= timerAction.getBottom();
+        if (timerAction.getVisibility() != View.VISIBLE) return false;
+        float centerX = timerAction.getLeft() + timerAction.getWidth() / 2f + timerAction.getTranslationX();
+        float centerY = timerAction.getTop() + timerAction.getHeight() / 2f + timerAction.getTranslationY();
+        float halfWidth = Math.max(dp(20), timerAction.getWidth() * timerAction.getScaleX() / 2f);
+        float halfHeight = Math.max(dp(20), timerAction.getHeight() * timerAction.getScaleY() / 2f);
+        return Math.abs(event.getX() - centerX) <= halfWidth && Math.abs(event.getY() - centerY) <= halfHeight;
     }
 
     private void performTimerAction() {
@@ -1047,17 +1051,82 @@ final class FloatingClockOverlay {
         // Compact digit size remains independent from capsule dimensions and pinch scaling.
         float textScale = expanded ? safeWidgetSize / 100f : effectiveDigitPct / 100f;
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base.textSize * textScale);
-        int symmetricInset = Math.round(dp(56) * safeWidgetSize / 100f);
-        value.setPadding(symmetricInset, 0, symmetricInset, 0);
+        // Reserve only the actual side-control areas; symmetric 56dp padding
+        // constrained the digits to a narrow center strip and masked size changes.
+        int leftInset = Math.round(dp(52) * safeWidgetSize / 100f);
+        int rightInset = Math.round(dp(14) * safeWidgetSize / 100f);
+        value.setPadding(leftInset, 0, rightInset, 0);
         fitCompactDigitsToContainer();
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = expanded ? safeWidgetSize : 100;
     }
 
+    private void applyCompactControlCustomization(JSONObject settings) {
+        if (modeIcon == null || timerAction == null) return;
+        boolean compact = !expanded;
+        int logoSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100))) : 100;
+        int logoX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactLogoOffsetXDp", 0))) : 0;
+        int logoY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactLogoOffsetYDp", 0))) : 0;
+        int buttonSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100))) : 100;
+        int buttonX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactButtonOffsetXDp", 0))) : 0;
+        int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
+        float widgetScale = compact
+            ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100))) / 100f : 1f;
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale, 0);
+        ViewGroup.LayoutParams logoLayout = modeIcon.getLayoutParams();
+        int buttonLeft = logoLayout == null ? modeIcon.getWidth() : logoLayout.width;
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale, buttonLeft);
+    }
+
+    private void applyCompactElementMetrics(TextView element, int sizePct, int offsetXDp, int offsetYDp,
+                                            int minimumWidthDp, int minimumHeightDp, float widgetScale,
+                                            int logicalLeft) {
+        ViewMetrics base = baseMetrics.get(element);
+        ViewMetrics headerBase = baseMetrics.get(header);
+        if (base == null) return;
+        float elementScale = sizePct / 100f;
+        if (headerBase != null && base.width > 0 && base.height > 0) {
+            float fitWidth = headerBase.width / (float) base.width;
+            float fitHeight = headerBase.height / (float) base.height;
+            elementScale = Math.min(elementScale, Math.min(fitWidth, fitHeight));
+        }
+        float scale = widgetScale * elementScale;
+        ViewGroup.LayoutParams layout = element.getLayoutParams();
+        if (layout != null) {
+            int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
+            int targetHeight = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
+            if (layout.width != targetWidth || layout.height != targetHeight) {
+                layout.width = targetWidth;
+                layout.height = targetHeight;
+                element.setLayoutParams(layout);
+            }
+        }
+        if (base.textSize > 0f) {
+            float targetTextSize = base.textSize * scale;
+            if (Math.abs(element.getTextSize() - targetTextSize) > 0.5f) {
+                element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
+            }
+        }
+        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
+        int containerWidth = headerLayout != null && headerLayout.width > 0 ? headerLayout.width : dp(184);
+        int containerHeight = headerLayout != null && headerLayout.height > 0 ? headerLayout.height : dp(38);
+        int elementLeft = Math.max(0, logicalLeft);
+        int elementWidth = layout == null ? element.getWidth() : layout.width;
+        int elementHeight = layout == null ? element.getHeight() : layout.height;
+        int elementTop = Math.max(0, (containerHeight - Math.max(0, elementHeight)) / 2);
+        int requestedX = dp(offsetXDp);
+        int requestedY = dp(offsetYDp);
+        int safeX = Math.max(-elementLeft, Math.min(containerWidth - elementLeft - Math.max(0, elementWidth), requestedX));
+        int safeY = Math.max(-elementTop, Math.min(containerHeight - elementTop - Math.max(0, elementHeight), requestedY));
+        if (Math.abs(element.getTranslationX() - safeX) > 0.5f) element.setTranslationX(safeX);
+        if (Math.abs(element.getTranslationY() - safeY) > 0.5f) element.setTranslationY(safeY);
+    }
+
     private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
         if (value != null) {
             if (!timerDigits || expanded) {
-                value.setTranslationX(0f);
+                float centerCorrection = expanded ? 0f : (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
+                value.setTranslationX(-centerCorrection);
                 value.setTranslationY(0f);
             } else {
                 int requestedX = settings.optInt("compactDigitOffsetXDp", 0);
@@ -1073,7 +1142,8 @@ final class FloatingClockOverlay {
                 float maxX = Math.min(dp(24), rightLimit - (centerX + textHalf));
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
                 float maxY = Math.min(dp(24), Math.max(0f, (height - fontHeight) / 2f - dp(1)));
-                value.setTranslationX(dp(Math.max(minX, Math.min(maxX, requestedX))));
+                float centerCorrection = (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
+                value.setTranslationX(-centerCorrection + dp(Math.max(minX, Math.min(maxX, requestedX))));
                 value.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
             }
         }
