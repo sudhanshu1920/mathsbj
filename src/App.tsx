@@ -10,6 +10,7 @@ import AuthPage from "./pages/AuthPage.tsx";
 import WelcomePage from "./pages/WelcomePage.tsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import AppErrorBoundary from "./components/AppErrorBoundary.tsx";
+import StartupSplashRelease from "./components/StartupSplashRelease.tsx";
 import { AuthProvider, useAuth } from "./contexts/AuthContext.tsx";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -65,6 +66,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
+            <StartupSplashRelease />
             <AppErrorBoundary>
               <Routes>
               <Route path="/" element={<Gate />} />

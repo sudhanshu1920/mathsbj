@@ -12,7 +12,7 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run && node --test scripts/android-notifications-config.test.mjs scripts/configure-android-study-mode.test.mjs scripts/release-notification-sender.test.mjs scripts/android-widget-layout.test.mjs scripts/study-mode-focus-service.test.mjs scripts/floating-clock-overlay.test.mjs scripts/usage-event-timeline.test.mjs",
+    "test": "vitest run && node --test scripts/android-notifications-config.test.mjs scripts/configure-android-study-mode.test.mjs scripts/release-notification-sender.test.mjs scripts/android-widget-layout.test.mjs scripts/study-mode-focus-service.test.mjs scripts/floating-clock-overlay.test.mjs scripts/usage-event-timeline.test.mjs scripts/android-startup.test.mjs",
     "test:watch": "vitest",
     "cap:add:android": "npx cap add android",
     "cap:sync": "npm run build && npx cap sync android",
@@ -81,7 +81,8 @@
     "zod": "^3.25.76",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.1.2",
-    "@capacitor/android": "^8.1.2"
+    "@capacitor/android": "^8.1.2",
+    "@capacitor/splash-screen": "^8.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.1.2",
