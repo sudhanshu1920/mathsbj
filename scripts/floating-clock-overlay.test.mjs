@@ -163,7 +163,7 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(panel, /Reset compact size/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
-  assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+fitCompactDigitsToContainer\(\)/);
+  assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+applyCompactOpacity\(settings\);\s+fitCompactDigitsToContainer\(\)/);
   assert.match(overlay, /Keep the overlay's visual center fixed when its bounds change/);
   assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
 });
@@ -349,7 +349,7 @@ test("Floating Off cancels overlay animations and waveform work before removing 
   assert.match(dismiss, /windowManager\.removeViewImmediate\(root\)/);
 });
 
-test("position lock blocks drag and snap while preserving independent pinch resizing", () => {
+test("position lock blocks drag and snap while pinch resizing remains compact-only", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
   assert.match(drag, /dragEnabled = !engine\.getSettings\(\)\.optBoolean\("lockPosition", false\)/);
   assert.match(drag, /if \(dragEnabled && dragging\)/);
@@ -358,7 +358,10 @@ test("position lock blocks drag and snap while preserving independent pinch resi
   assert.match(drag, /dragging && dragEnabled && !cancelled/);
   const pinch = between(overlay, "private void beginPinch(", "private void finishPinch(");
   assert.match(pinch, /pinching = true/);
-  assert.match(pinch, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
+  assert.match(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
+  assert.match(pinch, /event.getPointerCount\(\) < 2 \|\| expanded/);
+  const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
+  assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
   assert.match(overlay, /private void toggleLock\(JSONObject settings\)/);
 });
 
@@ -370,7 +373,8 @@ test("timer transitions no longer depend on obsolete two-stage stop-reset metada
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
-  assert.match(overlay, /applyScaledMetrics\(root, nextSizePct \/ 100f\)/);
+  assert.match(overlay, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
+  assert.match(overlay, /applyScaledMetrics\(panel, 1f\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
   assert.match(overlay, /headerBase\.width = dp\(value \? 264 : compactWidthDp\)/);
   assert.match(overlay, /headerBase\.height = dp\(value \? 38 : compactHeightDp\)/);
@@ -417,4 +421,43 @@ test("overlay resize always derives dimensions from stable base metrics", () => 
   assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(42\), scale\)\)/);
   assert.match(overlay, /setCornerRadius\(dp\(12\) \* scale\)/);
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
+});
+
+
+test("Learning Mode Floating Clock page preview remains fixed when compact timer settings change", () => {
+  const preview = between(panel, 'className="mx-auto mt-2 flex max-w-full', '{state.mode === \'clock\' && DEFAULT_CLOCK_SETTINGS.showDate');
+  for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct", "opacityPct", "theme", "sizePct"]) {
+    assert.doesNotMatch(preview, new RegExp("settings\\." + key));
+  }
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
+  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.cornerRadiusDp/);
+  assert.match(preview, /fontSize: '23px'/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.use24h, DEFAULT_CLOCK_SETTINGS\.showSeconds/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.showDate/);
+});
+
+test("compact appearance settings do not scale or dim the expanded floating panel", () => {
+  const refresh = between(overlay, "void refresh()", "void reposition()");
+  assert.match(refresh, /root\.setAlpha\(1f\)/);
+  assert.match(refresh, /applyCompactOpacity\(settings\)/);
+
+  const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
+  assert.match(scaling, /int sizePct = expanded \? 100/);
+  assert.match(scaling, /applyCompactScaledMetrics\(sizePct \/ 100f\)/);
+  assert.match(scaling, /if \(!expanded &&/);
+  assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
+
+  const scopedHelpers = between(overlay, "private void applyCompactOpacity(", "private void applyScaledMetrics(");
+  assert.match(scopedHelpers, /if \(expanded\)/);
+  assert.match(scopedHelpers, /header\.setAlpha\(alpha\)/);
+  assert.match(scopedHelpers, /date\.setAlpha\(alpha\)/);
+  assert.match(scopedHelpers, /applyScaledMetrics\(header, scale\)/);
+  assert.match(scopedHelpers, /applyScaledMetrics\(date, scale\)/);
+  assert.doesNotMatch(scopedHelpers, /applyScaledMetrics\(root|applyScaledMetrics\(panel/);
+  assert.match(overlay, /captureBaseMetrics\(panel\);\s+applyScaledMetrics\(panel, 1f\)/);
+  const pinch = between(overlay, "private void updatePinch(", "private void finishPinch(");
+  assert.match(pinch, /event.getPointerCount\(\) < 2 \|\| expanded/);
+  const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
+  assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
 });

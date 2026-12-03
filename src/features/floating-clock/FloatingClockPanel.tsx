@@ -32,10 +32,10 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingOverlayEnable = useRef(false);
   const preview = useMemo(() => {
-    if (state.mode === 'clock') return formatClockTime(new Date(), settings.use24h, settings.showSeconds);
+    if (state.mode === 'clock') return formatClockTime(new Date(), DEFAULT_CLOCK_SETTINGS.use24h, DEFAULT_CLOCK_SETTINGS.showSeconds);
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
-  }, [state, settings]);
+  }, [state]);
 
   useEffect(() => {
     setDuration(settings.lastCountdownMs);
@@ -195,19 +195,19 @@ const FloatingClockPanel = ({ open, onOpenChange, presentation = 'overlay' }: Fl
         <div
           className="mx-auto mt-2 flex max-w-full items-center justify-center overflow-visible border border-emerald-300/30 bg-emerald-950/80 px-2 text-white shadow-lg"
           style={{
-            width: `${settings.compactWidthDp}px`,
+            width: `${DEFAULT_CLOCK_SETTINGS.compactWidthDp}px`,
             maxWidth: '100%',
-            minHeight: `${settings.compactHeightDp}px`,
-            borderRadius: `${settings.cornerRadiusDp}px`,
+            minHeight: `${DEFAULT_CLOCK_SETTINGS.compactHeightDp}px`,
+            borderRadius: `${DEFAULT_CLOCK_SETTINGS.cornerRadiusDp}px`,
           }}
         >
           <p
             className="whitespace-nowrap font-mono font-bold tabular-nums tracking-tight"
-            style={{ fontSize: `${23 * settings.compactDigitSizePct / 100}px` }}
+            style={{ fontSize: '23px' }}
             aria-live="polite"
           >{preview}</p>
         </div>
-        {state.mode === 'clock' && settings.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
+        {state.mode === 'clock' && DEFAULT_CLOCK_SETTINGS.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
           <div className="mt-3 flex justify-center gap-2">
             <Button onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>

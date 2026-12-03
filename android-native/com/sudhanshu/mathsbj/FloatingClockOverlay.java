@@ -273,8 +273,9 @@ final class FloatingClockOverlay {
                 ? Color.rgb(112, 255, 188) : Color.rgb(86, 145, 123)));
         runningDot.setAlpha(running ? 1f : 0.72f);
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
-        root.setAlpha(settings.optInt("opacityPct", 100) / 100f);
+        root.setAlpha(1f);
         applyScaleAndPalette(settings);
+        applyCompactOpacity(settings);
         fitCompactDigitsToContainer();
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
@@ -493,7 +494,8 @@ final class FloatingClockOverlay {
         waveformRight.setRunning(active);
 
         captureBaseMetrics(panel);
-        applyScaledMetrics(root, settings.optInt("sizePct", 100) / 100f);
+        applyScaledMetrics(panel, 1f);
+        applyCompactScaledMetrics(1f);
     }
 
     private void setExpanded(boolean value) {
@@ -521,11 +523,12 @@ final class FloatingClockOverlay {
         appliedCompactWidthDp = compactWidthDp;
         appliedCompactHeightDp = compactHeightDp;
         int requestedSizePct = engine.getSettings().optInt("sizePct", 100);
-        int nextSizePct = Math.min(maxAllowedSizePct(), requestedSizePct);
+        int nextSizePct = value ? 100 : Math.min(maxAllowedSizePct(), requestedSizePct);
         appliedSizePct = nextSizePct;
-        applyScaledMetrics(root, nextSizePct / 100f);
+        applyCompactScaledMetrics(nextSizePct / 100f);
         applyCompactDigitScale(nextSizePct);
         root.setBackground(background(false));
+        if (panel != null) panel.setBackground(panelBackground());
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(morphFrame);
         panel.animate().cancel();
@@ -718,7 +721,7 @@ final class FloatingClockOverlay {
     }
 
     private void updatePinch(MotionEvent event) {
-        if (event.getPointerCount() < 2) return;
+        if (event.getPointerCount() < 2 || expanded) return;
         float deltaX = event.getX(1) - event.getX(0);
         float deltaY = event.getY(1) - event.getY(0);
         float distance = (float) Math.hypot(deltaX, deltaY);
@@ -731,7 +734,7 @@ final class FloatingClockOverlay {
         params.y = pinchStartY - Math.round(pinchStartHeight * scaleChange / 2f);
         pinchSizePct = nextSizePct;
         appliedSizePct = nextSizePct;
-        applyScaledMetrics(root, nextSizePct / 100f);
+        applyCompactScaledMetrics(nextSizePct / 100f);
         applyCompactDigitScale(nextSizePct);
         root.setBackground(background(false));
         clampPosition();
@@ -746,6 +749,10 @@ final class FloatingClockOverlay {
     private void finishPinch() {
         if (!pinching) return;
         pinching = false;
+        if (expanded) {
+            handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+            return;
+        }
         try {
             JSONObject settings = engine.getSettings();
             settings.put("sizePct", pinchSizePct);
@@ -903,7 +910,7 @@ final class FloatingClockOverlay {
     }
 
     private void applyScaleAndPalette(JSONObject settings) {
-        int sizePct = Math.min(maxAllowedSizePct(),
+        int sizePct = expanded ? 100 : Math.min(maxAllowedSizePct(),
             pinching ? pinchSizePct : settings.optInt("sizePct", 100));
         int compactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
         int compactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
@@ -926,7 +933,7 @@ final class FloatingClockOverlay {
 
         boolean scaleChanged = sizePct != appliedSizePct;
         if (scaleChanged || (!expanded && dimensionsChanged)) {
-            applyScaledMetrics(root, sizePct / 100f);
+            applyCompactScaledMetrics(sizePct / 100f);
             root.setScaleX(1f);
             root.setScaleY(1f);
             appliedSizePct = sizePct;
@@ -947,6 +954,7 @@ final class FloatingClockOverlay {
                 }
                 clampPosition();
                 root.setBackground(background(false, settings));
+                applyCompactOpacity(settings);
                 fitCompactDigitsToContainer();
                 updateLayout();
                 savePosition();
@@ -955,8 +963,8 @@ final class FloatingClockOverlay {
         applyCompactDigitScale(sizePct);
         String theme = settings.optString("theme", "auto");
         int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        if (!theme.equals(appliedTheme) || nightMode != appliedNightMode
-            || cornerRadiusDp != appliedCornerRadiusDp) {
+        if (!expanded && (!theme.equals(appliedTheme) || nightMode != appliedNightMode
+            || cornerRadiusDp != appliedCornerRadiusDp)) {
             root.setBackground(background(false, settings));
             appliedTheme = theme;
             appliedNightMode = nightMode;
@@ -984,7 +992,7 @@ final class FloatingClockOverlay {
                         Color.green(blend(Color.BLACK, accent, 0.48f)), Color.blue(blend(Color.BLACK, accent, 0.48f)))}
                     : new int[]{Color.argb(224, 17, 49, 51), Color.argb(224, 11, 32, 36), Color.argb(224, 10, 44, 40)};
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        int sizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+        int sizePct = expanded ? 100 : Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
         int radiusDp = expanded ? 25 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
         float radiusPx = dp(radiusDp) * sizePct / 100f;
         int measuredWidth = root == null ? 0 : root.getWidth();
@@ -1032,7 +1040,7 @@ final class FloatingClockOverlay {
 
     private void applyCompactDigitScale(int widgetSizePct) {
         if (value == null) return;
-        int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
+        int safeWidgetSize = expanded ? 100 : Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
         int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
         ViewMetrics base = baseMetrics.get(value);
         if (base == null || base.textSize < 0f) return;
@@ -1125,6 +1133,25 @@ final class FloatingClockOverlay {
         if (fittedSize < currentSize) {
             value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fittedSize);
         }
+    }
+
+    private void applyCompactOpacity(JSONObject settings) {
+        int opacityPct = Math.max(30, Math.min(100, settings.optInt("opacityPct", 100)));
+        if (expanded) {
+            header.setAlpha(1f);
+            date.setAlpha(1f);
+            if (root.getBackground() != null) root.getBackground().setAlpha(255);
+            return;
+        }
+        float alpha = opacityPct / 100f;
+        header.setAlpha(alpha);
+        date.setAlpha(alpha);
+        if (root.getBackground() != null) root.getBackground().setAlpha(Math.round(opacityPct * 255f / 100f));
+    }
+
+    private void applyCompactScaledMetrics(float scale) {
+        if (header != null) applyScaledMetrics(header, scale);
+        if (date != null) applyScaledMetrics(date, scale);
     }
 
     private void applyScaledMetrics(View view, float scale) {
@@ -1222,7 +1249,7 @@ final class FloatingClockOverlay {
     }
 
     private int dpSize(float value) {
-        int requested = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
+        int requested = expanded ? 100 : pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
         int sizePct = Math.min(maxAllowedSizePct(), requested);
         return Math.round(value * context.getResources().getDisplayMetrics().density
             * Math.max(0.8f, Math.min(2.0f, sizePct / 100f)));
