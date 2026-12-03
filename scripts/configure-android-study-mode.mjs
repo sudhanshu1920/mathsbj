@@ -253,6 +253,7 @@ function registerFloatingClockIntentHandling(mainActivity) {
   const handler = `
     @Override
     public void onNewIntent(Intent intent) {
+        setIntent(intent);
         super.onNewIntent(intent);
         if (intent == null || intent.getData() == null) return;
         android.net.Uri data = intent.getData();
