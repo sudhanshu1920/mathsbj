@@ -770,6 +770,15 @@ test("display configuration changes invalidate cached overlay dimensions before 
   assert.match(service, /android\.intent\.action\.CONFIGURATION_CHANGED[\s\S]*?overlay\.onConfigurationChanged\(\)/);
 });
 
+test("overlay permission revocation synchronizes notification and WebView visibility after dismiss", () => {
+  const refresh = between(overlay, "void refresh()", "private void updateDisplayText(");
+  assert.match(refresh, /if \(!android\.provider\.Settings\.canDrawOverlays\(context\)\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
+  const unavailable = between(service, "void onOverlayWindowUnavailable()", "void refreshCountdownAlarm()");
+  assert.match(unavailable, /engine\.setVisible\(false\)/);
+  assert.match(unavailable, /updateOngoingNotification\(\)/);
+  assert.match(unavailable, /FloatingClockPlugin\.emitVisibility\(false\)/);
+});
+
 test("WindowManager detach synchronizes overlay visibility, notification and WebView state", () => {
   const updateLayout = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate(");
   assert.match(updateLayout, /catch \(WindowManager\.BadTokenException \| IllegalArgumentException \| SecurityException error\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
