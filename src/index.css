@@ -4408,6 +4408,16 @@ html.desktop-mode .study-mode-page {
   box-shadow: 0 8px 22px hsl(var(--background) / 0.16);
 }
 
+/* Match the app frame's Android edge-to-edge fallback when WebView reports
+   a zero safe-area inset. Keep this clearance inside the fixed header so the
+   page scroll surface remains a single, correctly sized viewport. */
+@media (max-width: 767px) {
+  .floating-clock-topbar {
+    min-height: calc(var(--app-topbar-min-height) + max(28px, env(safe-area-inset-top, 0px)));
+    padding-top: max(28px, env(safe-area-inset-top, 0px));
+  }
+}
+
 .floating-clock-page-scroll {
   flex: 1 1 0%;
   min-height: 0;
