@@ -41,6 +41,15 @@ test("floating overlay routes completed header taps through actual clickable con
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
 });
 
+test("remaining single-finger movement after pinch cannot start a stale-coordinate drag", () => {
+  const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
+  const move = between(drag, "case MotionEvent.ACTION_MOVE:", "case MotionEvent.ACTION_POINTER_UP:");
+  assert.ok(move.indexOf("if (pinching)") < move.indexOf("if (suppressTapAfterPinch)"));
+  assert.match(move, /if \(suppressTapAfterPinch\) return true;/);
+  assert.ok(move.indexOf("if (suppressTapAfterPinch)") < move.indexOf("float dx = event.getRawX\(\) - downX"));
+  assert.match(drag, /if \(suppressTapAfterPinch\) \{\s*suppressTapAfterPinch = false;/);
+});
+
 test("timer-action hit testing checks both axes and excludes hidden controls", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
   assert.match(hitTest, /timerAction\.getVisibility\(\) != View\.VISIBLE/);
