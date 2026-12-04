@@ -814,3 +814,12 @@ test("expanded morph retains normalized applied scale and avoids a redundant fir
   assert.match(transition, /appliedSizePct = targetExpanded \? Math\.round\(expandedScale \* 100f\) : requestedSizePct/);
   assert.doesNotMatch(transition, /appliedSizePct = requestedSizePct;/);
 });
+
+test("compact pinch resizing uses the canonical measured card and window sizing path", () => {
+  const pinch = between(overlay, "private void updatePinch(MotionEvent event)", "private void finishPinch()");
+  assert.match(pinch, /pinchSizePct = nextSizePct/);
+  assert.match(pinch, /applyScaleAndPalette\(engine\.getSettings\(\)\)/);
+  assert.doesNotMatch(pinch, /appliedSizePct = nextSizePct/);
+  assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
+  assert.doesNotMatch(pinch, /pinchStartWidth|pinchStartHeight/);
+});
