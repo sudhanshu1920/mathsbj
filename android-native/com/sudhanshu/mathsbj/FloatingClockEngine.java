@@ -231,7 +231,7 @@ final class FloatingClockEngine {
             countdown.put("running", duration > 0L);
             countdown.put("stopped", false);
             countdown.put("finished", false);
-        } else         if ("compactCycle".equals(action)) {
+        } else if ("compactCycle".equals(action)) {
             if (running) {
                 // Freeze the exact remaining duration so Stop never resets the countdown.
                 countdown.put("remainingMs", countdownRemaining(countdown, now));
