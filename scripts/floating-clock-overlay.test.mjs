@@ -790,3 +790,20 @@ test("resume and permission listeners do not start refresh after unmount", () =>
   assert.match(effect, /controller\.addListener\('permissionsChanged', \(\) => \{ if \(active\) void refresh\(\); \}\)/);
   assert.match(effect, /App\.addListener\('resume', \(\) => \{ if \(active\) void refresh\(\); \}\)/);
 });
+
+test("async commands do not update state or toast after unmount", () => {
+  const command = between(useClock, "const command = useCallback(async (action: ClockCommand) =>", "const saveSettings = useCallback(");
+  assert.match(useClock, /const mounted = useRef\(false\)/);
+  assert.match(useClock, /mounted\.current = true/);
+  assert.match(useClock, /mounted\.current = false/);
+  assert.match(command, /const nextState = await controller\.command\(action\)/);
+  assert.match(command, /if \(mounted\.current\) setState\(nextState\)/);
+  assert.match(command, /if \(mounted\.current\) toast\.error\(FLOATING_CLOCK_STRINGS\.commandError\)/);
+});
+
+test("async settings saves settle write guards without updating UI after unmount", () => {
+  const save = between(useClock, "const saveSettings = useCallback(async (next: ClockSettings) =>", "return { state, permissions");
+  assert.match(save, /settingsWritePending\.current = false/);
+  assert.match(save, /if \(mounted\.current\) setSettings\(controller\.getSettings\(\)\)/);
+  assert.match(save, /if \(mounted\.current\) toast\.error\(FLOATING_CLOCK_STRINGS\.settingsSaveError\)/);
+});
