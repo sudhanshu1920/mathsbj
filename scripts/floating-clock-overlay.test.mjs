@@ -37,7 +37,9 @@ test("native overlay icons receive explicit drawable bounds and opaque paint bef
   assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
   assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
-  assert.match(overlay, /paint\.setColor\(color\);\s*paint\.setAlpha\(255\);\s*canvas\.translate/);
+  assert.match(overlay, /private int drawableAlpha = 255/);
+  assert.match(overlay, /paint\.setColor\(color\);\s*paint\.setAlpha\(drawableAlpha\);\s*canvas\.translate/);
+  assert.match(overlay, /drawableAlpha = Math\.max\(0, Math\.min\(255, alpha\)\)/);
   assert.match(overlay, /paint\.setStrokeWidth\(2\.0f\)/);
   assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4,
     "mode, compact action, and every expanded button must share the explicit-bound icon path");
