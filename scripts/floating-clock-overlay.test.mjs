@@ -26,6 +26,23 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
+test("Floating Clock header uses exactly the WebView safe-area inset, not a second 28px clearance", () => {
+  const topbar = between(css, ".floating-clock-topbar {", ".floating-clock-page-scroll {");
+  assert.match(topbar, /padding:\s*env\(safe-area-inset-top, 0px\)/);
+  assert.match(topbar, /min-height:\s*calc\(var\(--app-topbar-min-height\) \+ env\(safe-area-inset-top, 0px\)\)/);
+  assert.doesNotMatch(topbar, /max\(28px/);
+});
+
+test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
+  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
+  assert.match(overlay, /paint\.setColor\(color\);\s*paint\.setAlpha\(255\);\s*canvas\.translate/);
+  assert.match(overlay, /paint\.setStrokeWidth\(2\.0f\)/);
+  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4,
+    "mode, compact action, and every expanded button must share the explicit-bound icon path");
+});
+
 test("floating overlay routes completed header taps through actual clickable controls", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
   assert.ok(drag.includes("case MotionEvent.ACTION_DOWN:"));
@@ -670,7 +687,8 @@ test("Floating Clock uses a locked viewport shell with one header inset and an i
   assert.match(learning, /className="floating-clock-page-scroll"/);
   assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*env\(safe-area-inset-top, 0px\)/);
+  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*max\(28px, env\(safe-area-inset-top/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
   assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
 });
