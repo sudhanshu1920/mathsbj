@@ -27,14 +27,17 @@ import org.json.JSONObject;
     }
 )
 public final class FloatingClockPlugin extends Plugin {
+    private static final Object OPEN_EVENT_LOCK = new Object();
     private static volatile FloatingClockPlugin activePlugin;
-    private static volatile boolean pendingOpenFloatingClock;
+    private static boolean pendingOpenFloatingClock;
 
     @Override public void load() {
-        activePlugin = this;
-        if (pendingOpenFloatingClock) {
-            pendingOpenFloatingClock = false;
-            notifyListeners("openFloatingClock", new JSObject(), true);
+        synchronized (OPEN_EVENT_LOCK) {
+            activePlugin = this;
+            if (pendingOpenFloatingClock) {
+                pendingOpenFloatingClock = false;
+                notifyListeners("openFloatingClock", new JSObject(), true);
+            }
         }
     }
 
@@ -246,12 +249,14 @@ public final class FloatingClockPlugin extends Plugin {
     }
 
     static void emitOpenFloatingClock() {
-        FloatingClockPlugin plugin = activePlugin;
-        if (plugin == null) {
-            pendingOpenFloatingClock = true;
-            return;
+        synchronized (OPEN_EVENT_LOCK) {
+            FloatingClockPlugin plugin = activePlugin;
+            if (plugin == null) {
+                pendingOpenFloatingClock = true;
+                return;
+            }
+            plugin.notifyListeners("openFloatingClock", new JSObject(), true);
         }
-        plugin.notifyListeners("openFloatingClock", new JSObject(), true);
     }
 
     static void emitVisibility(boolean visible) {
