@@ -403,7 +403,8 @@ test("position lock blocks drag and snap while pinch resizing remains compact-on
   assert.match(drag, /dragging && dragEnabled && !cancelled/);
   const pinch = between(overlay, "private void beginPinch(", "private void finishPinch(");
   assert.match(pinch, /pinching = true/);
-  assert.match(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
+  assert.match(pinch, /applyScaleAndPalette\(engine\.getSettings\(\)\)/);
+  assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(pinch, /event.getPointerCount\(\) < 2 \|\| expanded/);
   const finishPinch = between(overlay, "private void finishPinch()", "private boolean isTimerActionTap(");
   assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
@@ -418,7 +419,9 @@ test("timer transitions no longer depend on obsolete two-stage stop-reset metada
 });
 
 test("resize and timer engine invariants remain elapsed-time based and persistent", () => {
-  assert.match(overlay, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
+  const pinch = between(overlay, "private void updatePinch(MotionEvent event)", "private void finishPinch()");
+  assert.match(pinch, /applyScaleAndPalette\(engine\.getSettings\(\)\)/);
+  assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, expandedScale\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
   assert.match(overlay, /headerBase\.width = dp\(compactWidthDp\)/);
