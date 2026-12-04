@@ -4369,6 +4369,10 @@ html.desktop-mode .study-mode-page {
 
 
 /* Floating Clock controls stay docked below Android's edge-to-edge status bar. */
+.app-frame-scroll:has(.floating-clock-topbar) {
+  padding-top: max(28px, env(safe-area-inset-top, 0px));
+}
+
 .floating-clock-topbar {
   position: sticky;
   top: max(28px, env(safe-area-inset-top, 0px));
