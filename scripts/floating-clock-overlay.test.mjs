@@ -746,6 +746,15 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
 });
 
 
+test("compact sizing respects the inset-safe display width in cutout and split-screen layouts", () => {
+  const maxSize = between(overlay, "private int maxAllowedSizePct()", "private int effectiveCompactWidthDp(");
+  const compactWidth = between(overlay, "private int effectiveCompactWidthDp(", "private int dpSize(");
+  assert.match(maxSize, /safeArea\(\)\.width\(\)/);
+  assert.match(compactWidth, /safeArea\(\)\.width\(\)/);
+  assert.doesNotMatch(maxSize, /screenBounds\(\)\[0\]/);
+  assert.doesNotMatch(compactWidth, /screenBounds\(\)\[0\]/);
+});
+
 test("display configuration changes invalidate cached overlay dimensions before clamping", () => {
   const configuration = between(overlay, "void onConfigurationChanged()", "void flash()");
   assert.match(configuration, /handler\.removeCallbacks\(snapFrame\)/);
