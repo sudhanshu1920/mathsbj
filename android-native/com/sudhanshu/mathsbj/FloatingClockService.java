@@ -438,6 +438,12 @@ public final class FloatingClockService extends Service {
         return Math.max(0L, elapsed);
     }
 
+    void onOverlayWindowUnavailable() {
+        engine.setVisible(false);
+        updateOngoingNotification();
+        FloatingClockPlugin.emitVisibility(false);
+    }
+
     void refreshCountdownAlarm() {
         updateAlarm();
         updateOngoingNotification();
