@@ -24,10 +24,13 @@ export function useFloatingClock() {
     setPermissionsLoading(controller.native);
     setStateLoading(controller.native);
     try {
+      const settingsPromise = settingsWritePending.current
+        ? (settingsRefreshQueued.current = true, Promise.resolve(controller.getSettings()))
+        : controller.refreshSettings();
       const [nextState, nextPermissions, nextSettings] = await Promise.all([
         controller.getState(),
         controller.getPermissionStatus(),
-        controller.refreshSettings(),
+        settingsPromise,
       ]);
       if (requestSequence !== refreshSequence.current) return;
       setState(nextState);
