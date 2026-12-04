@@ -28,9 +28,14 @@ import org.json.JSONObject;
 )
 public final class FloatingClockPlugin extends Plugin {
     private static volatile FloatingClockPlugin activePlugin;
+    private static volatile boolean pendingOpenFloatingClock;
 
     @Override public void load() {
         activePlugin = this;
+        if (pendingOpenFloatingClock) {
+            pendingOpenFloatingClock = false;
+            notifyListeners("openFloatingClock", new JSObject(), true);
+        }
     }
 
     @PluginMethod
@@ -242,7 +247,10 @@ public final class FloatingClockPlugin extends Plugin {
 
     static void emitOpenFloatingClock() {
         FloatingClockPlugin plugin = activePlugin;
-        if (plugin == null) return;
+        if (plugin == null) {
+            pendingOpenFloatingClock = true;
+            return;
+        }
         plugin.notifyListeners("openFloatingClock", new JSObject(), true);
     }
 
