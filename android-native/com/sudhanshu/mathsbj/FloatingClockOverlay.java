@@ -359,8 +359,8 @@ final class FloatingClockOverlay {
         header = new FrameLayout(context);
         header.setClipChildren(false);
         header.setClipToPadding(false);
-        modeIcon = iconText("\u23f1", context.getString(R.string.floating_clock_timer_mode));
-        timerAction = iconText("\u25b6", context.getString(R.string.floating_clock_start_description));
+        modeIcon = iconText("", context.getString(R.string.floating_clock_timer_mode));
+        timerAction = iconText("", context.getString(R.string.floating_clock_start_description));
         timerAction.setTextSize(12f);
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
