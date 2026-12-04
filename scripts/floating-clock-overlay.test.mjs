@@ -537,7 +537,7 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
-  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
   assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
 test("compact child customization never changes the outer overlay bounds or position", () => {
