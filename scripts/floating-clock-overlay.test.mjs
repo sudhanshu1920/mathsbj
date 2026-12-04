@@ -199,8 +199,10 @@ test("compact clock width, height, corner radius, and timer digits are independe
   assert.match(panel, /Reset Digits/);
   assert.match(overlay, /effectiveCompactWidthDp\(/);
   assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
-  assert.match(overlay, /root\.setBackground\(background\(false, settings\)\);\s+applyCompactOpacity\(settings\);\s+fitCompactDigitsToContainer\(\)/);
-  assert.match(overlay, /Keep the overlay's visual center fixed when its bounds change/);
+  assert.match(overlay, /cardContainer\.setBackground\(background\(false, settings\)\)/);
+  assert.match(overlay, /applyAppearanceImmediate\(JSONObject settings\)[\s\S]*?applyScaleAndPalette\(settings\)[\s\S]*?applyCompactOpacity\(settings\)[\s\S]*?fitCompactDigitsToContainer\(\)/);
+  assert.match(overlay, /params\.x \+= Math\.round\(\(previousWidth - nextWidth\) \/ 2f\)/);
+  assert.match(overlay, /params\.y \+= Math\.round\(\(previousHeight - nextHeight\) \/ 2f\)/);
   assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
 });
 
@@ -364,7 +366,8 @@ test("Snap to Edge is position-only and never issues a timer command", () => {
 test("expanded overlay exposes exactly the eight required controls", () => {
   const panel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   const controls = panel.match(/addIconButton\((?:modeRow|actionRow),/g) ?? [];
-  assert.equal(controls.length, 8, "expanded mode must contain exactly eight primary controls");
+  assert.equal(controls.length, 9, "eight primary controls plus the countdown-specific add-minute variant");
+  assert.match(panel, /if \("countdown"\.equals\(mode\)\)[\s\S]*?addIconButton\(actionRow, "\+1m"/);
   assert.match(panel, /setMode\("timer"\)/);
   assert.match(panel, /setMode\("countdown"\)/);
   assert.match(panel, /FloatingClockService\.ACTION_OPEN_APP/);
@@ -443,7 +446,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
   assert.match(learning, /<FloatingClockPanel \/>/);
   assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>/);
-  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
+  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true, true\)/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
@@ -484,7 +487,8 @@ test("compact appearance settings do not scale or dim the expanded floating pane
 
   const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
   assert.match(scaling, /int sizePct = expanded \? Math\.round\(expandedScaleForSize\(requestedSizePct\) \* 100f\)/);
-  assert.match(scaling, /applyCompactScaledMetrics\(sizePct \/ 100f\)/);
+  assert.match(scaling, /float scale = sizePct \/ 100f/);
+  assert.match(scaling, /applyCompactScaledMetrics\(scale\)/);
   assert.match(scaling, /if \(!expanded &&/);
   assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
 
@@ -583,7 +587,8 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /animator\.setDuration\(260L\)/);
   assert.match(overlay, /button\.setTextSize\(18f\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
-  assert.match(overlay, /view\.setScaleX\(0\.94f\)/);
+  assert.match(overlay, /view\.setScaleX\(0\.93f\)/);
+  assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
   assert.match(overlay, /button\.setMinWidth\(0\)/);
   assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
   assert.match(overlay, /boolean primary = description\.equals/);
@@ -676,7 +681,8 @@ test("expanded countdown uses a dedicated add-minute action and timer uses a fla
 });
 
 test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
-  assert.match(overlay, /float translationX = dp\(safeX\) \* widgetScale/);
+  assert.match(overlay, /float requestedX = dp\(Math\.max\(-48, Math\.min\(48, offsetXDp\)\)\) \* widgetScale/);
+  assert.match(overlay, /float translationX = Math\.max\(minimumX, Math\.min\(maximumX, requestedX\)\)/);
   assert.match(overlay, /float verticalRoom = Math\.max\(0f, \(headerHeight - targetHeight\) \/ 2f - safeMargin\)/);
   assert.match(overlay, /float scaleFactor = safeWidgetSize \/ 100f/);
   assert.match(overlay, /dp\(requestedX\) \* scaleFactor/);
