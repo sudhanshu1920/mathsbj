@@ -714,7 +714,7 @@ test("snap and lock actions persist preferences and immediately publish native s
   for (const method of [snap, lock]) {
     assert.match(method, /engine\.updateSettings\(next\)/);
     assert.match(method, /FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
-    assert.match(method, /FloatingClockService\.ACTION_UPDATE/);
+    assert.match(method, /service\.refreshCountdownAlarm\(\)/);
   }
   assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
