@@ -727,6 +727,8 @@ test("snap and lock actions persist preferences and immediately publish native s
 test("Floating Off synchronizes visibility immediately and lets the exit animation finish", () => {
   const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
   assert.match(overlay, /void dismissAnimated\(\)/);
+  assert.match(overlay, /boolean isVisible\(\) \{ return attached && !dismissing; \}/);
+  assert.match(overlay, /if \(dismissing\) \{[\s\S]*?cardContainer\.animate\(\)\.cancel\(\)/);
   assert.match(hide, /overlay\.dismissAnimated\(\)/);
   assert.match(hide, /engine\.setVisible\(false\)/);
   assert.match(hide, /FloatingClockPlugin\.emitVisibility\(false\)/);
