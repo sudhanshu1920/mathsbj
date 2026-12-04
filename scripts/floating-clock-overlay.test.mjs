@@ -790,6 +790,8 @@ test("native and React settings changes merge by changed key without stale full-
   assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
   assert.match(useClock, /settingsRefreshQueued\.current = true/);
   assert.match(useClock, /if \(settingsRefreshQueued\.current\)/);
+  assert.match(panel, /pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>/);
+  assert.match(panel, /for \(const key of pendingSettingsDirtyKeysRef\.current\)/);
 });
 
 test("native settings refreshes cannot overwrite optimistic or pending settings writes", () => {
