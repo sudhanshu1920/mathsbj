@@ -23,6 +23,7 @@ const FloatingClockPanel = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingOverlayEnable = useRef(false);
   const pendingSettingsRef = useRef<ClockSettings | null>(null);
+  const pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>(new Set());
   const latestSettingsRef = useRef(settings);
   const settingsFrameRef = useRef<number | null>(null);
   const saveSettingsRef = useRef(saveSettings);
@@ -33,6 +34,7 @@ const FloatingClockPanel = () => {
       settingsFrameRef.current = null;
     }
     pendingSettingsRef.current = null;
+    pendingSettingsDirtyKeysRef.current.clear();
     latestSettingsRef.current = nextSettings;
     return saveSettingsRef.current(nextSettings);
   };
@@ -43,7 +45,19 @@ const FloatingClockPanel = () => {
   }, [state]);
 
   useEffect(() => {
-    if (!pendingSettingsRef.current) latestSettingsRef.current = settings;
+    const pending = pendingSettingsRef.current;
+    if (!pending) {
+      latestSettingsRef.current = settings;
+      return;
+    }
+    // Preserve only fields the user has actually changed in the not-yet-flushed
+    // animation-frame batch; merge all other values from the latest native state.
+    const merged = { ...settings };
+    for (const key of pendingSettingsDirtyKeysRef.current) {
+      Object.assign(merged, { [key]: pending[key] });
+    }
+    pendingSettingsRef.current = merged;
+    latestSettingsRef.current = merged;
   }, [settings]);
 
   useEffect(() => {
@@ -78,6 +92,7 @@ const FloatingClockPanel = () => {
   const changeSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
     const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
     pendingSettingsRef.current = nextSettings;
+    pendingSettingsDirtyKeysRef.current.add(key);
     latestSettingsRef.current = nextSettings;
     if (settingsFrameRef.current !== null) return;
     settingsFrameRef.current = requestAnimationFrame(() => {
