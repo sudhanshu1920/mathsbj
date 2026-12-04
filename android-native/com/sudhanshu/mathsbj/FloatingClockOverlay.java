@@ -57,7 +57,7 @@ final class FloatingClockOverlay {
     private FrameLayout header;
     private TextView value;
     private TextView date;
-    private TextView modeIcon;
+    private TextView modeIcon;\n    private String modeIconGlyph = "";
     private TextView timerAction;
     private String timerActionGlyph = "";
     private TextView expandedTime;
