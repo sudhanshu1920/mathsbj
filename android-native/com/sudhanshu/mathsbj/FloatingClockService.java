@@ -293,7 +293,7 @@ public final class FloatingClockService extends Service {
     }
 
     private void hideOverlay() {
-        if (overlay != null) overlay.dismiss();
+        if (overlay != null) overlay.dismissAnimated();
         engine.setVisible(false);
         updateOngoingNotification();
         FloatingClockPlugin.emitVisibility(false);
