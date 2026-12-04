@@ -380,14 +380,14 @@ test("Snap to Edge is position-only and never issues a timer command", () => {
 test("expanded overlay exposes exactly the eight required controls", () => {
   const panel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   const controls = panel.match(/addIconButton\((?:modeRow|actionRow),/g) ?? [];
-  assert.equal(controls.length, 9, "eight primary controls plus the countdown-specific add-minute variant");
-  assert.match(panel, /if \("countdown"\.equals\(mode\)\)[\s\S]*?addIconButton\(actionRow, "\+1m"/);
+  assert.equal(controls.length, 8, "the expanded panel must expose exactly eight controls");
   assert.match(panel, /setMode\("timer"\)/);
   assert.match(panel, /setMode\("countdown"\)/);
   assert.match(panel, /FloatingClockService\.ACTION_OPEN_APP/);
   assert.match(panel, /FloatingClockService\.ACTION_HIDE/);
-  assert.match(panel, /command\(target, active \? "pause" : "start"\)/);
-  assert.match(panel, /command\(target, "reset"\)/);
+  assert.match(panel, /this::toggleSnapToEdge/);
+  assert.match(panel, /toggleLock\(engine\.getSettings\(\)\)/);
+  assert.match(panel, /command\(targetMode, "reset"\)/);
   assert.match(panel, /\(\) -> command\("timer", "lap"\)/);
   assert.match(panel, /command\(target, "stop"\)/);
 });
