@@ -9,6 +9,7 @@ import android.graphics.RectF;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.view.animation.PathInterpolator;
 import android.os.Build;
