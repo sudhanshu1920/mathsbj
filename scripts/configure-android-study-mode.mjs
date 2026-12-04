@@ -257,7 +257,7 @@ function registerFloatingClockIntentHandling(mainActivity) {
             }
         }
 `;
-  const methodMatch = /public\\s+void\\s+onNewIntent\\s*\\((?:android\\.content\\.)?Intent\\s+intent\\)\\s*\\{/.exec(mainActivity);
+  const methodMatch = /public\s+void\s+onNewIntent\s*\((?:android\.content\.)?Intent\s+intent\)\s*\{/.exec(mainActivity);
   if (methodMatch) {
     const openBrace = mainActivity.indexOf('{', methodMatch.index);
     let depth = 0;
@@ -272,8 +272,8 @@ function registerFloatingClockIntentHandling(mainActivity) {
     if (methodEnd < 0) throw new Error('MainActivity.onNewIntent has an unclosed method body.');
     let body = mainActivity.slice(openBrace + 1, methodEnd);
     if (body.includes('FloatingClockPlugin.emitOpenFloatingClock()')) return mainActivity;
-    if (!body.includes('setIntent(intent);')) body = '\\n        setIntent(intent);' + body;
-    if (!body.includes('super.onNewIntent(intent);')) body = '\\n        super.onNewIntent(intent);' + body;
+    if (!body.includes('setIntent(intent);')) body = '\n        setIntent(intent);' + body;
+    if (!body.includes('super.onNewIntent(intent);')) body = '\n        super.onNewIntent(intent);' + body;
     const superCall = body.indexOf('super.onNewIntent(intent);');
     const insertAt = superCall >= 0 ? superCall + 'super.onNewIntent(intent);'.length : 0;
     body = body.slice(0, insertAt) + handler + body.slice(insertAt);
