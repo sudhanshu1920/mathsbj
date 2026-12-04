@@ -372,7 +372,6 @@ final class FloatingClockOverlay {
                 view.setScaleX(0.92f);
                 view.setScaleY(0.92f);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 view.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
             }
