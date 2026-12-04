@@ -243,7 +243,7 @@ public final class FloatingClockPlugin extends Plugin {
     static void emitOpenFloatingClock() {
         FloatingClockPlugin plugin = activePlugin;
         if (plugin == null) return;
-        plugin.notifyListeners("openFloatingClock", new JSObject());
+        plugin.notifyListeners("openFloatingClock", new JSObject(), true);
     }
 
     static void emitVisibility(boolean visible) {
