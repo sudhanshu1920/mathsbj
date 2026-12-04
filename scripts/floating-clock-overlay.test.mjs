@@ -80,7 +80,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
 
@@ -99,10 +99,10 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
   assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
   assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, "compactCycle"\)/);
+  assert.match(compactAction, /command\(mode, "restart"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
 });
 
@@ -689,13 +689,47 @@ test("native open action retains the route event until the WebView listener is r
 });
 
 
-test("expanded countdown uses a dedicated add-minute action and timer uses a flag lap action", () => {
+test("expanded overlay exposes the exact eight controls and no duplicate bottom time", () => {
   const panelContent = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(panelContent, /if \("countdown"\.equals\(mode\)\)/);
-  assert.match(panelContent, /addIconButton\(actionRow, "\+1m"/);
-  assert.match(panelContent, /this::addMinute/);
-  assert.match(panelContent, /addIconButton\(actionRow, "\\u2691"/);
-  assert.match(overlay, /command\.put\("addMs", 60_000L\)/);
+  assert.match(panelContent, /addIconButton\(modeRow, "◷", "Timer mode"/);
+  assert.match(panelContent, /addIconButton\(modeRow, "⌛", "Countdown mode"/);
+  assert.match(panelContent, /Open Math Master Home/);
+  assert.match(panelContent, /Turn floating clock off/);
+  assert.match(panelContent, /active \? "Ⅱ" : "▶"/);
+  assert.match(panelContent, /addIconButton\(actionRow, "↺"/);
+  assert.match(panelContent, /this::toggleSnapToEdge/);
+  assert.match(panelContent, /toggleLock\(engine\.getSettings\(\)\)/);
+  assert.match(panelContent, /expandedTime\.setText\(statusLabel\(mode, active, state\)\)/);
+  assert.doesNotMatch(panelContent, /addIconButton\(actionRow, "\+1m"|addIconButton\(actionRow, "\\\\u2691"/);
+});
+
+test("restart and reset remain distinct monotonic timer/countdown operations", () => {
+  assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)[\s\S]*?new JSONArray\(\)/);
+  assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?countdown\.put\("endsAtMs", duration > 0L \? now \+ duration : JSONObject\.NULL\)[\s\S]*?countdown\.put\("running", duration > 0L\)/);
+  assert.match(overlay, /command\(mode, "restart"\)/);
+  assert.match(overlay, /command\(targetMode, "reset"\)/);
+});
+
+test("snap and lock actions persist preferences and immediately publish native state", () => {
+  const snap = between(overlay, "private void toggleSnapToEdge()", "private boolean handleDrag(");
+  const lock = between(overlay, "private void toggleLock(", "private void toggleSnapToEdge()");
+  for (const method of [snap, lock]) {
+    assert.match(method, /engine\.updateSettings\(next\)/);
+    assert.match(method, /FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
+    assert.match(method, /FloatingClockService\.ACTION_UPDATE/);
+  }
+  assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
+  assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
+  assert.match(overlay, /snapStartAt\) \/ 260f/);
+  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
+});
+
+test("native Home action uses a retained SPA navigation event", () => {
+  assert.match(service, /mathmaster:\/\/learn\?target_route=home/);
+  assert.match(plugin, /notifyListeners\("navigateToHome", new JSObject\(\), true\)/);
+  assert.match(setup, /FloatingClockPlugin\.emitNavigateToHome\(\)/);
+  assert.match(index, /addListener\('navigateToHome'/);
+  assert.match(index, /target_route=home/);
 });
 
 test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
