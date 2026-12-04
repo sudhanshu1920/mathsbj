@@ -1006,6 +1006,7 @@ final class FloatingClockOverlay {
         }
         catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
             dismiss();
+            service.onOverlayWindowUnavailable();
         }
     }
 
