@@ -601,7 +601,6 @@ final class FloatingClockOverlay {
             : Math.max(1, header.getLayoutParams().height > 0 ? header.getLayoutParams().height : dp(38));
         boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
         float startPanelAlpha = panelWasVisible ? panel.getAlpha() : 0f;
-        float startActionAlpha = timerAction.getVisibility() == View.VISIBLE ? timerAction.getAlpha() : 0f;
         float startDigitTextSize = value.getTextSize();
         JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
@@ -678,9 +677,8 @@ final class FloatingClockOverlay {
         final int animationTargetX = targetX;
         final int animationTargetY = targetY;
         final float animationTargetDigitTextSize = targetDigitTextSize;
-        float actionStartAlpha = startActionAlpha;
         float panelStartAlpha = startPanelAlpha;
-        timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(actionStartAlpha);
+        timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(1f);
         if (reducedMotion) { finishMorph(targetExpanded, animationTargetWidth, animationTargetHeight, animationTargetX, animationTargetY, animationTargetDigitTextSize); return; }
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         morphAnimator = animator; animator.setDuration(260L);
@@ -703,12 +701,8 @@ final class FloatingClockOverlay {
                 startDigitTextSize + (animationTargetDigitTextSize - startDigitTextSize) * t);
             float outgoing = Math.max(0f, Math.min(1f, t / 0.35f));
             float incoming = Math.max(0f, Math.min(1f, (t - 0.30f) / 0.70f));
-            timerAction.setAlpha(targetExpanded ? actionStartAlpha * (1f - outgoing)
-                : actionStartAlpha + (1f - actionStartAlpha) * outgoing);
             panel.setAlpha(targetExpanded ? panelStartAlpha + (1f - panelStartAlpha) * incoming
                 : panelStartAlpha * (1f - outgoing));
-            timerAction.setScaleX(targetExpanded ? 1f - 0.06f * outgoing : 0.94f + 0.06f * outgoing);
-            timerAction.setScaleY(targetExpanded ? 1f - 0.06f * outgoing : 0.94f + 0.06f * outgoing);
             updateLayout();
         });
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
