@@ -15,6 +15,8 @@ const index = readFileSync(new URL("../src/pages/Index.tsx", import.meta.url), "
 const controller = readFileSync(new URL("../src/features/floating-clock/controller.ts", import.meta.url), "utf8");
 const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
 const types = readFileSync(new URL("../src/features/floating-clock/types.ts", import.meta.url), "utf8");
+const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -662,14 +664,24 @@ test("compact and expanded headers remove right-side indicators without shifting
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
 });
 
-test("Floating Clock settings header remains sticky below Android status-bar safe inset", () => {
-  const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  assert.match(learning, /renderHeader\('Floating Clock',[^\n]*true, true\)/);
-  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*sticky/);
-  assert.match(css, /top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
-  assert.match(css, /z-index:\s*30/);
-  assert.match(css, /backdrop-filter:\s*blur\(16px\)/);
+test("Floating Clock uses a locked viewport shell with one header inset and an isolated scroll body", () => {
+  assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
+  assert.match(learning, /className="floating-clock-shell"/);
+  assert.match(learning, /className="floating-clock-page-scroll"/);
+  assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?flex:\s*0 0 auto[\s\S]*?z-index:\s*30[\s\S]*?padding:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
+  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
+});
+
+test("native overlay assigns intrinsic bounds to every custom icon drawable", () => {
+  assert.equal((overlay.match(/setCompoundDrawablesWithIntrinsicBounds\(null,/g) ?? []).length, 3);
+  assert.doesNotMatch(overlay, /setCompoundDrawables\(null,\s*new OverlayVectorDrawable/);
+  assert.match(overlay, /case "↺":\s*case "↻":/);
+  assert.match(overlay, /getIntrinsicWidth\(\) \{ return size; \}/);
+  assert.match(overlay, /getIntrinsicHeight\(\) \{ return size; \}/);
+  assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
 
 test("Floating Clock slider bridge updates are coalesced per animation frame", () => {
