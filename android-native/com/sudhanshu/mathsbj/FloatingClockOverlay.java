@@ -654,7 +654,7 @@ final class FloatingClockOverlay {
     private void cancelMorphAnimator() {
         if (morphAnimator == null) return;
         ValueAnimator running = morphAnimator; morphAnimator = null; running.cancel();
-        int width = Math.max(1, cardContainer.getWidth()), height = Math.max(1, cardContainer.getHeight());
+        int width = Math.max(1, cardWidthPx()), height = Math.max(1, cardHeightPx());
         int centerX = params.x + params.width / 2, centerY = params.y + params.height / 2;
         FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cp.width = width; cp.height = height; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
@@ -868,9 +868,10 @@ final class FloatingClockOverlay {
 
     private void snapToNearestEdge() {
         android.graphics.Rect bounds = safeArea();
-        int width = cardContainer.getWidth();
+        int width = cardWidthPx();
+        int height = cardHeightPx();
         int maximumX = Math.max(bounds.left, bounds.right - width);
-        int maximumY = Math.max(bounds.top, bounds.bottom - cardContainer.getHeight());
+        int maximumY = Math.max(bounds.top, bounds.bottom - height);
         snapStartX = params.x;
         snapStartY = params.y;
         snapEndX = params.x + width / 2 < (bounds.left + bounds.right) / 2 ? bounds.left : maximumX;
@@ -882,8 +883,18 @@ final class FloatingClockOverlay {
 
     private void clampPosition() {
         android.graphics.Rect bounds = safeArea();
-        params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - cardContainer.getWidth()), params.x));
-        params.y = Math.max(bounds.top, Math.min(Math.max(bounds.top, bounds.bottom - cardContainer.getHeight()), params.y));
+        params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - cardWidthPx()), params.x));
+        params.y = Math.max(bounds.top, Math.min(Math.max(bounds.top, bounds.bottom - cardHeightPx()), params.y));
+    }
+
+    private int cardWidthPx() {
+        if (cardContainer == null) return 0;
+        return cardContainer.getWidth() > 0 ? cardContainer.getWidth() : cardContainer.getMeasuredWidth();
+    }
+
+    private int cardHeightPx() {
+        if (cardContainer == null) return 0;
+        return cardContainer.getHeight() > 0 ? cardContainer.getHeight() : cardContainer.getMeasuredHeight();
     }
 
     private int[] screenBounds() {
@@ -1109,15 +1120,15 @@ final class FloatingClockOverlay {
         int sizePct = expanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
         int radiusDp = expanded ? 25 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
         float radiusPx = dp(radiusDp) * sizePct / 100f;
-        int measuredWidth = cardContainer == null ? 0 : cardContainer.getWidth();
-        int measuredHeight = cardContainer == null ? 0 : cardContainer.getHeight();
+        int measuredWidth = cardWidthPx();
+        int measuredHeight = cardHeightPx();
         if (measuredWidth <= 0) {
             int widthDp = expanded ? 264 : effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
-            measuredWidth = dp(widthDp);
+            measuredWidth = Math.round(dp(widthDp) * sizePct / 100f);
         }
         if (measuredHeight <= 0) {
             int heightDp = expanded ? 38 : Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
-            measuredHeight = dp(heightDp);
+            measuredHeight = Math.round(dp(heightDp) * sizePct / 100f);
         }
         float maximumRadius = Math.max(0f, Math.min(measuredWidth, measuredHeight) / 2f);
         drawable.setCornerRadius(Math.min(radiusPx, maximumRadius));
