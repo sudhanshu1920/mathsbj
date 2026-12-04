@@ -267,6 +267,25 @@ final class FloatingClockOverlay {
 
     void onConfigurationChanged() {
         if (!attached) return;
+        handler.removeCallbacks(snapFrame);
+        if (pinching) {
+            // Do not persist a pinch measured against the old display geometry.
+            pinching = false;
+            suppressTapAfterPinch = true;
+        }
+        if (morphInProgress) {
+            cancelMorphAnimator();
+            if (!attached) return;
+            // Settle to the requested end state before measuring against the
+            // new orientation; an old animator must not keep writing old bounds.
+            panel.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            panel.setAlpha(1f);
+            panel.setTranslationY(0f);
+            timerAction.setVisibility(expanded ? View.GONE : View.VISIBLE);
+            timerAction.setAlpha(1f);
+            timerAction.setScaleX(1f);
+            timerAction.setScaleY(1f);
+        }
         // Display bounds, density and safe insets may have changed. Invalidate
         // cached measurements so refresh() remeasures the compact or expanded
         // card against the new display instead of merely clamping old bounds.
