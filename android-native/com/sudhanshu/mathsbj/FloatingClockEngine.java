@@ -49,7 +49,7 @@ final class FloatingClockEngine {
     }
 
     synchronized JSONObject updateSettings(JSONObject settings) {
-        JSONObject defaults = FloatingClockStore.defaultSettings();
+        JSONObject defaults = FloatingClockStore.readSettings(context);
         for (String key : new String[] {
             "sizePct", "compactDigitSizePct", "compactDigitOffsetXDp", "compactDigitOffsetYDp",
             "compactLogoSizePct", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
