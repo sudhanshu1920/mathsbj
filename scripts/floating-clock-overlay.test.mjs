@@ -721,3 +721,14 @@ test("React compact preview has no trailing status dot or reserved dot slot", ()
   assert.match(widget, /<Pause size=\{13\}/);
   assert.match(widget, /<Play size=\{13\}/);
 });
+
+
+test("native settings refreshes cannot overwrite optimistic or pending settings writes", () => {
+  assert.match(useClock, /const settingsWritePending = useRef\(false\)/);
+  assert.match(useClock, /const settingsVersionAtStart = settingsWriteVersion\.current/);
+  assert.match(useClock, /settingsVersionAtStart === settingsWriteVersion\.current && !settingsWritePending\.current/);
+  assert.match(useClock, /controller\.native && !settingsWritePending\.current/);
+  assert.match(useClock, /if \(active && !settingsWritePending\.current && settingsVersionAtStart === settingsWriteVersion\.current\)/);
+  assert.match(useClock, /settingsWritePending\.current = true/);
+  assert.match(useClock, /settingsWritePending\.current = false/);
+});
