@@ -23,6 +23,7 @@ const FloatingClockPanel = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingOverlayEnable = useRef(false);
   const pendingSettingsRef = useRef<ClockSettings | null>(null);
+  const latestSettingsRef = useRef(settings);
   const settingsFrameRef = useRef<number | null>(null);
   const saveSettingsRef = useRef(saveSettings);
   saveSettingsRef.current = saveSettings;
@@ -31,6 +32,10 @@ const FloatingClockPanel = () => {
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
   }, [state]);
+
+  useEffect(() => {
+    if (!pendingSettingsRef.current) latestSettingsRef.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     return () => {
@@ -62,13 +67,15 @@ const FloatingClockPanel = () => {
   }, [native, controller]);
 
   const changeSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
-    pendingSettingsRef.current = { ...(pendingSettingsRef.current ?? settings), [key]: value } as ClockSettings;
+    const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
+    pendingSettingsRef.current = nextSettings;
+    latestSettingsRef.current = nextSettings;
     if (settingsFrameRef.current !== null) return;
     settingsFrameRef.current = requestAnimationFrame(() => {
       settingsFrameRef.current = null;
-      const nextSettings = pendingSettingsRef.current;
+      const pending = pendingSettingsRef.current;
       pendingSettingsRef.current = null;
-      if (nextSettings) void saveSettings(nextSettings);
+      if (pending) void saveSettings(pending);
     });
   };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
