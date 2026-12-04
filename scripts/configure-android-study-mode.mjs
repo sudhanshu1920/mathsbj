@@ -253,7 +253,8 @@ function registerFloatingClockIntentHandling(mainActivity) {
             if ("mathmaster".equals(data.getScheme()) && "learn".equals(data.getHost())) {
                 if ("1".equals(data.getQueryParameter("floatingClock"))) {
                     FloatingClockPlugin.emitOpenFloatingClock();
-                } else if ("home".equals(data.getQueryParameter("target_route"))\n                    || (intent != null && "home".equals(intent.getStringExtra("target_route")))) {
+                } else if ("home".equals(data.getQueryParameter("target_route"))
+                    || (intent != null && "home".equals(intent.getStringExtra("target_route")))) {
                     FloatingClockPlugin.emitNavigateToHome();
                 }
             }
@@ -279,7 +280,8 @@ function registerFloatingClockIntentHandling(mainActivity) {
         if (intent != null && intent.getData() != null) {
             android.net.Uri data = intent.getData();
             if ("mathmaster".equals(data.getScheme()) && "learn".equals(data.getHost())
-                && ("home".equals(data.getQueryParameter("target_route"))\n                    || (intent != null && "home".equals(intent.getStringExtra("target_route"))))) {
+                && ("home".equals(data.getQueryParameter("target_route"))
+                    || (intent != null && "home".equals(intent.getStringExtra("target_route"))))) {
                 FloatingClockPlugin.emitNavigateToHome();
             }
         }
