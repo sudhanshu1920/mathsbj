@@ -102,7 +102,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
   assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, "restart"\)/);
+  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
 });
 
@@ -721,7 +721,7 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
-  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
+  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);\n  assert.match(overlay, /new OverlayVectorDrawable\(icon, iconColor, dp\(21\)\)/);\n  assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
 test("native Home action uses a retained SPA navigation event", () => {
