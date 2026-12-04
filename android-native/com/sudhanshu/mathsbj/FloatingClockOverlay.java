@@ -6,12 +6,9 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.ColorFilter;
-import android.graphics.drawable.Drawable;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.view.animation.PathInterpolator;
 import android.os.Build;
@@ -28,7 +25,7 @@ import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
 import android.view.WindowMetrics;
 import android.content.res.Configuration;
-import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -57,9 +54,11 @@ final class FloatingClockOverlay {
     private FrameLayout header;
     private TextView value;
     private TextView date;
-    private TextView modeIcon;
+    private FrameLayout modeIcon;
+    private ImageView modeIconImage;
     private String modeIconGlyph = "";
-    private TextView timerAction;
+    private FrameLayout timerAction;
+    private ImageView timerActionImage;
     private String timerActionGlyph = "";
     private TextView expandedTime;
     private FrameLayout expandedTimeContainer;
@@ -208,12 +207,10 @@ final class FloatingClockOverlay {
         long now = android.os.SystemClock.elapsedRealtime();
         String mode = state.optString("mode", "clock");
         compactDigitSizePct = Math.max(80, Math.min(180, settings.optInt("compactDigitSizePct", 100)));
-        String icon = "countdown".equals(mode) ? "⌛" : "◷";
+        String icon = "countdown".equals(mode) ? "⌛" : "clock".equals(mode) ? "◴" : "◷";
         if (!icon.equals(modeIconGlyph)) {
             modeIconGlyph = icon;
-            modeIcon.setText("");
-            modeIcon.setCompoundDrawablesWithIntrinsicBounds(null,
-                new OverlayVectorDrawable(icon, Color.rgb(190, 244, 222), dp(18)), null, null);
+            FloatingClockIcons.set(modeIconImage, icon, 0xFFBEF4DE, dp(18));
         }
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean countdownMode = "countdown".equals(mode);
@@ -225,9 +222,7 @@ final class FloatingClockOverlay {
         if (!actionGlyph.equals(timerActionGlyph)) {
             timerActionGlyph = actionGlyph;
             timerAction.animate().cancel();
-            timerAction.setText("");
-            timerAction.setCompoundDrawablesWithIntrinsicBounds(null,
-                new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
+            FloatingClockIcons.set(timerActionImage, actionGlyph, 0xFFF0FDF4, dp(16));
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -237,7 +232,7 @@ final class FloatingClockOverlay {
         }
         timerAction.setContentDescription(expanded ? "Restart timer or countdown"
             : operationRunning ? "Pause timer or countdown" : "Resume timer or countdown");
-        timerAction.setTextColor(Color.rgb(221, 255, 242));
+        modeIcon.setContentDescription(context.getString(R.string.floating_clock_mode_description, mode));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -395,11 +390,21 @@ final class FloatingClockOverlay {
         header = new FrameLayout(context);
         header.setClipChildren(false);
         header.setClipToPadding(false);
-        modeIcon = iconText("", context.getString(R.string.floating_clock_timer_mode));
-        timerAction = iconText("", context.getString(R.string.floating_clock_start_description));
-        timerAction.setTextSize(12f);
+        modeIcon = new FrameLayout(context);
+        modeIcon.setClipChildren(false);
+        modeIcon.setClipToPadding(false);
+        modeIcon.setContentDescription(context.getString(R.string.floating_clock_timer_mode));
+        modeIconImage = FloatingClockIcons.createImageView(context, "◷", 0xFFBEF4DE, dp(18));
+        modeIcon.addView(modeIconImage, new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+
+        timerAction = new FrameLayout(context);
+        timerAction.setClipChildren(false);
+        timerAction.setClipToPadding(false);
+        timerAction.setContentDescription(context.getString(R.string.floating_clock_start_description));
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
+        timerActionImage = FloatingClockIcons.createImageView(context, "▶", 0xFFF0FDF4, dp(16));
+        timerAction.addView(timerActionImage, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
         timerAction.setOnClickListener(view -> performTimerAction());
         timerAction.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
@@ -1342,9 +1347,15 @@ final class FloatingClockOverlay {
         ViewGroup.LayoutParams logoLayout = modeIcon.getLayoutParams();
         int buttonLeft = logoLayout == null ? modeIcon.getWidth() : logoLayout.width;
         applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale, buttonLeft);
+        float logoScale = widgetScale * (logoSize / 100f);
+        float buttonScale = widgetScale * (buttonSize / 100f);
+        FloatingClockIcons.set(modeIconImage, modeIconGlyph, 0xFFBEF4DE,
+            Math.max(dp(12), scaledDimension(dp(18), logoScale)));
+        FloatingClockIcons.set(timerActionImage, timerActionGlyph, 0xFFF0FDF4,
+            Math.max(dp(12), scaledDimension(dp(16), buttonScale)));
     }
 
-    private void applyCompactElementMetrics(TextView element, int sizePct, int offsetXDp, int offsetYDp,
+    private void applyCompactElementMetrics(View element, int sizePct, int offsetXDp, int offsetYDp,
                                             int minimumWidthDp, int minimumHeightDp, float widgetScale,
                                             int logicalLeft) {
         ViewMetrics base = baseMetrics.get(element);
@@ -1362,10 +1373,11 @@ final class FloatingClockOverlay {
             element.setLayoutParams(layout);
         }
 
-        if (base.textSize > 0f) {
+        if (base.textSize > 0f && element instanceof TextView) {
+            TextView textElement = (TextView) element;
             float targetTextSize = base.textSize * scale;
-            if (Math.abs(element.getTextSize() - targetTextSize) > 0.5f) {
-                element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
+            if (Math.abs(textElement.getTextSize() - targetTextSize) > 0.5f) {
+                textElement.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
             }
         }
 
@@ -1625,16 +1637,6 @@ final class FloatingClockOverlay {
         return "TIMER  ·  " + (running ? "RUNNING" : "PAUSED");
     }
 
-    private TextView iconText(String text, String description) {
-        TextView icon = new TextView(context);
-        icon.setText(text);
-        icon.setContentDescription(description);
-        icon.setTextColor(Color.rgb(168, 243, 220));
-        icon.setTextSize(13f);
-        icon.setGravity(Gravity.CENTER);
-        return icon;
-    }
-
     private void addIconButton(LinearLayout row, String icon, String description, Runnable action) {
         addIconButton(row, icon, description, action, false, true);
     }
@@ -1645,32 +1647,23 @@ final class FloatingClockOverlay {
 
     private void addIconButton(LinearLayout row, String icon, String description, Runnable action,
                                boolean active, boolean enabled) {
-        Button button = new Button(context);
-        button.setText("");
+        FrameLayout button = new FrameLayout(context);
+        button.setClipChildren(false);
+        button.setClipToPadding(false);
         button.setContentDescription(description);
-        button.setTextColor(enabled ? Color.rgb(221, 255, 242) : Color.rgb(104, 143, 129));
-        button.setTextSize(18f);
-        button.setIncludeFontPadding(false);
-        button.setGravity(Gravity.CENTER);
-        button.setMinWidth(0);
-        button.setMinHeight(0);
-        button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
-        button.setAllCaps(false);
-        int iconColor = primaryIconColor(description, active);
-        button.setCompoundDrawablesWithIntrinsicBounds(null, new OverlayVectorDrawable(icon, iconColor, dp(21)), null, null);
-        button.setCompoundDrawablePadding(0);
-        button.setMinWidth(dpSize(40));
-        button.setMinHeight(dpSize(42));
-        button.setPadding(dp(2), 0, dp(2), 0);
-        button.setEnabled(enabled);
+        button.setFocusable(enabled);
+        button.setClickable(enabled);
         boolean primary = description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description));
         boolean destructive = description.equals(context.getString(R.string.floating_clock_hide_description))
             || description.equals(context.getString(R.string.floating_clock_stop_timer_description));
-        if (primary) button.setTextColor(Color.rgb(3, 35, 25));
+        int iconColor = primaryIconColor(description, active);
+        ImageView iconView = FloatingClockIcons.createImageView(context, icon, iconColor, dp(21));
+        button.addView(iconView, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
+
         GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             primary
-                ? new int[]{Color.rgb(91, 255, 183), Color.rgb(34, 207, 133)}
+                ? new int[]{0xFF5BFFB7, 0xFF22CF85}
                 : active
                     ? new int[]{Color.argb(75, 42, 220, 151), Color.argb(48, 12, 112, 77)}
                     : destructive
@@ -1678,7 +1671,7 @@ final class FloatingClockOverlay {
                         : new int[]{Color.argb(20, 255, 255, 255), Color.argb(24, 255, 255, 255)});
         surface.setCornerRadius(dp(12));
         surface.setStroke(dp(1), primary ? Color.argb(230, 126, 255, 196)
-            : active ? Color.rgb(61, 242, 169) : Color.argb(95, 180, 224, 205));
+            : active ? 0xFF3DF2A9 : Color.argb(95, 180, 224, 205));
         android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(Color.argb(90, 95, 255, 190)), surface, null);
         button.setBackground(ripple);
@@ -1712,117 +1705,9 @@ final class FloatingClockOverlay {
 
     private int primaryIconColor(String description, boolean active) {
         if (description.equals(context.getString(R.string.floating_clock_start_description))
-            || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
-        if ("Unlock position".equals(description)) return Color.rgb(255, 208, 112);
-        return active ? Color.rgb(62, 244, 169) : Color.rgb(221, 255, 242);
-    }
-
-    /** Monochrome, resolution-independent vector strokes for the expanded controls. */
-    private final class OverlayVectorDrawable extends Drawable {
-        private final String glyph;
-        private final int color;
-        private final int size;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        OverlayVectorDrawable(String value, int tint, int dimension) {
-            glyph = value;
-            color = tint;
-            size = dimension;
-            paint.setColor(color);
-            paint.setStrokeWidth(1.9f);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStyle(Paint.Style.STROKE);
-        }
-
-        @Override public int getIntrinsicWidth() { return size; }
-        @Override public int getIntrinsicHeight() { return size; }
-
-        @Override public void draw(Canvas canvas) {
-            Rect bounds = getBounds();
-            if (bounds.width() <= 0 || bounds.height() <= 0) return;
-            int save = canvas.save();
-            canvas.translate(bounds.left, bounds.top);
-            canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
-            Path path = new Path();
-            switch (glyph) {
-                case "◷":
-                    canvas.drawCircle(12, 13, 7.2f, paint);
-                    canvas.drawLine(12, 2.5f, 12, 5, paint);
-                    canvas.drawLine(9, 2.5f, 15, 2.5f, paint);
-                    canvas.drawLine(12, 13, 12, 8.5f, paint);
-                    canvas.drawLine(12, 13, 16, 15, paint);
-                    break;
-                case "⌛":
-                    path.moveTo(6, 3); path.lineTo(18, 3);
-                    path.moveTo(6, 21); path.lineTo(18, 21);
-                    path.moveTo(7, 4); path.cubicTo(7, 9, 10, 10, 12, 12);
-                    path.cubicTo(14, 10, 17, 9, 17, 4);
-                    path.moveTo(7, 20); path.cubicTo(7, 15, 10, 14, 12, 12);
-                    path.cubicTo(14, 14, 17, 15, 17, 20);
-                    canvas.drawPath(path, paint);
-                    break;
-                case "⌂":
-                    path.moveTo(3, 11); path.lineTo(12, 3); path.lineTo(21, 11);
-                    path.moveTo(5.5f, 9.5f); path.lineTo(5.5f, 21); path.lineTo(18.5f, 21); path.lineTo(18.5f, 9.5f);
-                    path.moveTo(10, 21); path.lineTo(10, 14); path.lineTo(14, 14); path.lineTo(14, 21);
-                    canvas.drawPath(path, paint);
-                    break;
-                case "×":
-                    canvas.drawLine(6, 6, 18, 18, paint);
-                    canvas.drawLine(18, 6, 6, 18, paint);
-                    break;
-                case "▶":
-                    paint.setStyle(Paint.Style.FILL);
-                    path.moveTo(7, 4); path.lineTo(19, 12); path.lineTo(7, 20); path.close();
-                    canvas.drawPath(path, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    break;
-                case "■":
-                    paint.setStyle(Paint.Style.FILL);
-                    canvas.drawRoundRect(new RectF(7, 7, 17, 17), 1.5f, 1.5f, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    break;
-                case "Ⅱ":
-                    paint.setStyle(Paint.Style.FILL);
-                    canvas.drawRoundRect(new RectF(6, 4, 10, 20), 1.2f, 1.2f, paint);
-                    canvas.drawRoundRect(new RectF(14, 4, 18, 20), 1.2f, 1.2f, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    break;
-                case "↺":
-                case "↻":
-                    canvas.drawArc(new RectF(4, 4, 20, 20), 48, 300, false, paint);
-                    path.moveTo(4, 4); path.lineTo(4, 10); path.lineTo(10, 9);
-                    canvas.drawPath(path, paint);
-                    break;
-                case "⌖":
-                    path.moveTo(6, 4); path.lineTo(6, 14); path.cubicTo(6, 19, 9, 21, 12, 21);
-                    path.cubicTo(15, 21, 18, 19, 18, 14); path.lineTo(18, 4);
-                    path.moveTo(4, 4); path.lineTo(8, 4); path.moveTo(16, 4); path.lineTo(20, 4);
-                    canvas.drawPath(path, paint);
-                    break;
-                case "▣":
-                    path.moveTo(6, 10); path.lineTo(18, 10); path.lineTo(18, 21); path.lineTo(6, 21); path.close();
-                    canvas.drawPath(path, paint);
-                    canvas.drawArc(new RectF(8, 3, 16, 14), 180, 180, false, paint);
-                    canvas.drawCircle(12, 15, 1, paint);
-                    break;
-                case "▢":
-                    path.moveTo(6, 10); path.lineTo(18, 10); path.lineTo(18, 21); path.lineTo(6, 21); path.close();
-                    canvas.drawPath(path, paint);
-                    path.reset(); path.moveTo(8, 10); path.lineTo(8, 7); path.cubicTo(8, 1, 19, 1, 16, 10);
-                    canvas.drawPath(path, paint);
-                    break;
-                default:
-                    canvas.drawCircle(12, 12, 8, paint);
-                    break;
-            }
-            canvas.restoreToCount(save);
-        }
-
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
-        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+            || description.equals(context.getString(R.string.floating_clock_pause_description))) return 0xFF042F2E;
+        if ("Unlock position".equals(description)) return 0xFFFFD070;
+        return active ? 0xFF6EE7B7 : 0xFFF0FDF4;
     }
 
     private final class WaveformView extends View {
