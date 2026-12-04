@@ -137,7 +137,7 @@ public final class FloatingClockService extends Service {
         } else if (ACTION_UPDATE.equals(action)) {
             if (overlay != null && overlay.isVisible()) overlay.refresh();
         } else if ("android.intent.action.CONFIGURATION_CHANGED".equals(action)) {
-            if (overlay != null) overlay.reposition();
+            if (overlay != null) overlay.onConfigurationChanged();
         }
 
         if (engine.shouldRunService() || alerting) {
@@ -468,6 +468,6 @@ public final class FloatingClockService extends Service {
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        if (overlay != null) overlay.reposition();
+        if (overlay != null) overlay.onConfigurationChanged();
     }
 }
