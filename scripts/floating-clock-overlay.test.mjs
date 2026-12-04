@@ -724,6 +724,16 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
+test("Floating Off synchronizes visibility immediately and lets the exit animation finish", () => {
+  const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
+  assert.match(overlay, /void dismissAnimated\(\)/);
+  assert.match(hide, /overlay\.dismissAnimated\(\)/);
+  assert.match(hide, /engine\.setVisible\(false\)/);
+  assert.match(hide, /FloatingClockPlugin\.emitVisibility\(false\)/);
+  assert.match(hide, /180L/);
+  assert.match(hide, /!engine\.shouldRunService\(\) && !alerting/);
+});
+
 test("native Home action uses a retained SPA navigation event", () => {
   assert.match(service, /mathmaster:\/\/learn\?target_route=home/);
   assert.match(plugin, /notifyListeners\("navigateToHome", new JSObject\(\), true\)/);
