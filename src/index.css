@@ -4370,6 +4370,7 @@ html.desktop-mode .study-mode-page {
 
 /* Floating Clock owns a single viewport-sized scroll surface. The app frame
    must not add its generic safe-area padding or compete as a second scroller. */
+.app-frame-scroll--floating-clock,
 .app-frame-scroll:has(.floating-clock-shell) {
   height: 100%;
   min-height: 0;
