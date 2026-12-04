@@ -172,6 +172,12 @@ const Index = () => {
   const [sectionTransitionDirection, setSectionTransitionDirection] = useState<SectionTransitionDirection | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const appFrameScrollRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (tab !== 'learn' || learningState.activeTopic !== 'floating-clock') return;
+    const scrollContainer = appFrameScrollRef.current;
+    if (scrollContainer) scrollContainer.scrollTop = 0;
+  }, [tab, learningState.activeTopic]);
   const bottomNavRef = useRef<HTMLElement>(null);
   const sectionSwipeRef = useRef<{
     pointerId: number;
@@ -1290,7 +1296,9 @@ const Index = () => {
         <Watermark />
         <div
           ref={appFrameScrollRef}
-          className="app-frame-scroll"
+          className={learningState.activeTopic === 'floating-clock'
+            ? 'app-frame-scroll app-frame-scroll--floating-clock'
+            : 'app-frame-scroll'}
           onPointerDown={handleSectionPointerDown}
           onPointerMove={handleSectionPointerMove}
           onPointerUp={handleSectionPointerUp}
