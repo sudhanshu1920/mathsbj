@@ -100,7 +100,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-  assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
+  assert.match(overlay, /String actionGlyph = expanded \\? "↻" : operationRunning/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
@@ -267,7 +267,7 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
-  assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
+  assert.match(overlay, /String actionGlyph = expanded \\? "↻" : operationRunning/);
   assert.match(overlay, /floating_clock_stop_timer_description[\s\S]*floating_clock_start_description/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.doesNotMatch(refresh, /operationStopped|floating_clock_reset_description/);
