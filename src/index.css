@@ -4366,3 +4366,18 @@ html.desktop-mode .study-mode-page {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Floating Clock controls stay docked below Android's edge-to-edge status bar. */
+.floating-clock-topbar {
+  position: sticky;
+  top: max(28px, env(safe-area-inset-top, 0px));
+  z-index: 30;
+  isolation: isolate;
+  background: hsl(var(--background) / 0.92);
+  border-bottom: 1px solid hsl(var(--border) / 0.55);
+  border-radius: 0 0 12px 12px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px hsl(var(--background) / 0.16);
+}
