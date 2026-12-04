@@ -14,6 +14,8 @@ test('Android native splash is readiness-driven and does not auto-hide or show a
   assert.match(config, /showSpinner:\s*false/);
   assert.match(release, /!Capacitor\.isNativePlatform\(\)/);
   assert.match(release, /document\.fonts\.ready/);
+  assert.match(release, /MAX_NATIVE_SPLASH_WAIT_MS = 2200/);
+  assert.match(release, /setTimeout\(releaseAfterPaint, MAX_NATIVE_SPLASH_WAIT_MS\)/);
   assert.match(release, /requestAnimationFrame\([\s\S]*requestAnimationFrame\(/);
   assert.match(release, /SplashScreen\.hide\(\)/);
   assert.match(release, /released\.current/);
