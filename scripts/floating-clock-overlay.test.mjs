@@ -746,6 +746,17 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
 });
 
 
+test("display configuration changes invalidate cached overlay dimensions before clamping", () => {
+  const configuration = between(overlay, "void onConfigurationChanged()", "void flash()");
+  assert.match(configuration, /appliedSizePct = -1/);
+  assert.match(configuration, /appliedCompactWidthDp = -1/);
+  assert.match(configuration, /appliedCompactHeightDp = -1/);
+  assert.match(configuration, /refresh\(\)/);
+  assert.match(configuration, /clampPosition\(\)/);
+  assert.match(service, /onConfigurationChanged\(Configuration configuration\)[\s\S]*?overlay\.onConfigurationChanged\(\)/);
+  assert.match(service, /android\.intent\.action\.CONFIGURATION_CHANGED[\s\S]*?overlay\.onConfigurationChanged\(\)/);
+});
+
 test("WindowManager detach synchronizes overlay visibility, notification and WebView state", () => {
   const updateLayout = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate(");
   assert.match(updateLayout, /catch \(WindowManager\.BadTokenException \| IllegalArgumentException \| SecurityException error\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
