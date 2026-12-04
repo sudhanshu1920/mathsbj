@@ -544,6 +544,7 @@ final class FloatingClockOverlay {
         boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
         float startPanelAlpha = panelWasVisible ? panel.getAlpha() : 0f;
         float startActionAlpha = timerAction.getVisibility() == View.VISIBLE ? timerAction.getAlpha() : 0f;
+        float startDigitTextSize = value.getTextSize();
         JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
         int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
@@ -595,6 +596,17 @@ final class FloatingClockOverlay {
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
         appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
         applyCompactDigitScale(targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct);
+        int animationHeaderWidth = headerLayout.width;
+        int animationHeaderHeight = headerLayout.height;
+        headerLayout.width = targetWidth;
+        headerLayout.height = targetHeaderHeight;
+        header.setLayoutParams(headerLayout);
+        fitCompactDigitsToContainer();
+        float targetDigitTextSize = value.getTextSize();
+        headerLayout.width = animationHeaderWidth;
+        headerLayout.height = animationHeaderHeight;
+        header.setLayoutParams(headerLayout);
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, startDigitTextSize);
         applyCompactControlCustomization(settings);
         GradientDrawable surface = cardContainer.getBackground() instanceof GradientDrawable
             ? (GradientDrawable) cardContainer.getBackground() : background(false, settings);
@@ -604,7 +616,7 @@ final class FloatingClockOverlay {
         float panelStartAlpha = startPanelAlpha;
         timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(actionStartAlpha);
         if (targetExpanded) runningDot.setVisibility(View.VISIBLE);
-        if (reducedMotion) { finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY); return; }
+        if (reducedMotion) { finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY, targetDigitTextSize); return; }
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         morphAnimator = animator; animator.setDuration(260L);
         animator.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
@@ -622,6 +634,8 @@ final class FloatingClockOverlay {
             params.x = Math.round(startWindowX + (endWindowX - startWindowX) * t);
             params.y = Math.round(startWindowY + (endWindowY - startWindowY) * t);
             surface.setCornerRadius(startRadius + (endRadius - startRadius) * t);
+            value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                startDigitTextSize + (targetDigitTextSize - startDigitTextSize) * t);
             float outgoing = Math.max(0f, Math.min(1f, t / 0.35f));
             float incoming = Math.max(0f, Math.min(1f, (t - 0.30f) / 0.70f));
             timerAction.setAlpha(targetExpanded ? actionStartAlpha * (1f - outgoing)
@@ -636,14 +650,15 @@ final class FloatingClockOverlay {
             private boolean cancelled;
             @Override public void onAnimationCancel(android.animation.Animator animation) { cancelled = true; }
             @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (!cancelled && morphAnimator == animator && attached) finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY);
+                if (!cancelled && morphAnimator == animator && attached)
+                    finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY, targetDigitTextSize);
             }
         });
         animator.start();
         if (targetExpanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
     }
 
-    private void finishMorph(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY) {
+    private void finishMorph(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize) {
         morphInProgress = false; morphAnimator = null; handler.removeCallbacks(collapse);
         int sizePct = Math.max(80, Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
         float scale = expandedScaleForSize(sizePct);
@@ -660,6 +675,7 @@ final class FloatingClockOverlay {
         cardContainer.setLayerType(View.LAYER_TYPE_NONE, null);
         timerAction.setVisibility(targetExpanded ? View.GONE : View.VISIBLE);
         timerAction.setAlpha(1f); timerAction.setScaleX(1f); timerAction.setScaleY(1f);
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetDigitTextSize);
         runningDot.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); runningDot.setAlpha(1f);
         panel.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); panel.setAlpha(1f); panel.setTranslationY(0f);
         if (cardContainer.getBackground() instanceof GradientDrawable) {
@@ -1317,10 +1333,8 @@ final class FloatingClockOverlay {
     private void fitCompactDigitsToContainer() {
         if (value == null || header == null || value.getText().length() == 0) return;
         ViewGroup.LayoutParams layout = header.getLayoutParams();
-        int headerWidth = header.getWidth() > 0 ? header.getWidth()
-            : layout == null ? 0 : layout.width;
-        int headerHeight = header.getHeight() > 0 ? header.getHeight()
-            : layout == null ? 0 : layout.height;
+        int headerWidth = layout != null && layout.width > 0 ? layout.width : header.getWidth();
+        int headerHeight = layout != null && layout.height > 0 ? layout.height : header.getHeight();
         int availableWidth = headerWidth - value.getPaddingLeft() - value.getPaddingRight();
         int availableHeight = headerHeight - value.getPaddingTop() - value.getPaddingBottom();
         if (availableWidth <= 0 || availableHeight <= 0) return;
