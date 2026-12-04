@@ -99,6 +99,7 @@ final class FloatingClockOverlay {
     private int snapStartX;
     private int snapStartY;
     private long snapStartAt;
+    private final PathInterpolator snapInterpolator = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
     private int snapEndX;
     private int snapEndY;
     private String appliedTheme;
@@ -108,7 +109,7 @@ final class FloatingClockOverlay {
         @Override public void run() {
             if (!attached) return;
             float t = Math.min(1f, (SystemClock.uptimeMillis() - snapStartAt) / 260f);
-            float eased = new PathInterpolator(0.22f, 1f, 0.36f, 1f).getInterpolation(t);
+            float eased = snapInterpolator.getInterpolation(t);
             params.x = Math.round(snapStartX + (snapEndX - snapStartX) * eased);
             params.y = Math.round(snapStartY + (snapEndY - snapStartY) * eased);
             updateLayout();
@@ -800,7 +801,7 @@ final class FloatingClockOverlay {
             engine.updateSettings(next);
             refresh();
             FloatingClockPlugin.emitState(engine.getState());
-            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_UPDATE));
+            service.refreshCountdownAlarm();
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update position lock.", error);
         }
