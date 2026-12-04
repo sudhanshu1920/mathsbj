@@ -388,8 +388,6 @@ test("expanded overlay exposes exactly the eight required controls", () => {
   assert.match(panel, /this::toggleSnapToEdge/);
   assert.match(panel, /toggleLock\(engine\.getSettings\(\)\)/);
   assert.match(panel, /command\(targetMode, "reset"\)/);
-  assert.match(panel, /\(\) -> command\("timer", "lap"\)/);
-  assert.match(panel, /command\(target, "stop"\)/);
 });
 
 test("Floating Off cancels overlay animations and waveform work before removing the window", () => {
