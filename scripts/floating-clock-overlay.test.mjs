@@ -32,7 +32,7 @@ test("Floating Clock reuses the shared Learning topic header and scrolls it with
   assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
   assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
   assert.doesNotMatch(css, /\.floating-clock-topbar/);
-  assert.match(css, /\\.floating-clock-page-scroll\\s*\\{[\s\S]*?padding:\\s*0 1rem/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?padding:\s*0 1rem/);
   assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
 });
 
