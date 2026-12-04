@@ -22,11 +22,36 @@ const FloatingClockPanel = () => {
   const [seconds, setSeconds] = useState('00');
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingOverlayEnable = useRef(false);
+  const pendingSettingsRef = useRef<ClockSettings | null>(null);
+  const latestSettingsRef = useRef(settings);
+  const settingsFrameRef = useRef<number | null>(null);
+  const saveSettingsRef = useRef(saveSettings);
+  saveSettingsRef.current = saveSettings;
+  const persistSettings = (nextSettings: ClockSettings): Promise<void> => {
+    if (settingsFrameRef.current !== null) {
+      cancelAnimationFrame(settingsFrameRef.current);
+      settingsFrameRef.current = null;
+    }
+    pendingSettingsRef.current = null;
+    latestSettingsRef.current = nextSettings;
+    return saveSettingsRef.current(nextSettings);
+  };
   const preview = useMemo(() => {
     if (state.mode === 'clock') return formatClockTime(new Date(), DEFAULT_CLOCK_SETTINGS.use24h, DEFAULT_CLOCK_SETTINGS.showSeconds);
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
   }, [state]);
+
+  useEffect(() => {
+    if (!pendingSettingsRef.current) latestSettingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (settingsFrameRef.current !== null) cancelAnimationFrame(settingsFrameRef.current);
+      if (pendingSettingsRef.current) void saveSettingsRef.current(pendingSettingsRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setDuration(settings.lastCountdownMs);
@@ -51,20 +76,30 @@ const FloatingClockPanel = () => {
   }, [native, controller]);
 
   const changeSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
-    void saveSettings({ ...settings, [key]: value } as ClockSettings);
+    const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
+    pendingSettingsRef.current = nextSettings;
+    latestSettingsRef.current = nextSettings;
+    if (settingsFrameRef.current !== null) return;
+    settingsFrameRef.current = requestAnimationFrame(() => {
+      settingsFrameRef.current = null;
+      const pending = pendingSettingsRef.current;
+      pendingSettingsRef.current = null;
+      if (pending) void persistSettings(pending);
+    });
   };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
   const startCountdown = async (ms: number) => {
     if (ms <= 0) return;
     setDuration(ms);
-    await saveSettings({ ...settings, lastCountdownMs: ms });
+    await persistSettings({ ...latestSettingsRef.current, lastCountdownMs: ms });
     await command({ type: 'countdown', action: 'start', durationMs: ms });
   };
   const savePreset = () => {
     const ms = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
     if (ms <= 0) return;
-    const presetsMs = [...settings.presetsMs.filter((value) => value !== ms), ms].slice(-6);
-    void saveSettings({ ...settings, lastCountdownMs: ms, presetsMs });
+    const currentSettings = latestSettingsRef.current;
+    const presetsMs = [...currentSettings.presetsMs.filter((value) => value !== ms), ms].slice(-6);
+    void persistSettings({ ...currentSettings, lastCountdownMs: ms, presetsMs });
     setDuration(ms);
   };
   const toggleOverlay = async (enabled: boolean) => {
@@ -271,9 +306,9 @@ const FloatingClockPanel = () => {
     </Tabs>
   );
 
-  const resetDigits = () => void saveSettings({ ...settings, compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 });
-  const resetLogo = () => void saveSettings({ ...settings, compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 });
-  const resetButton = () => void saveSettings({ ...settings, compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 });
+  const resetDigits = () => void persistSettings({ ...latestSettingsRef.current, compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 });
+  const resetLogo = () => void persistSettings({ ...latestSettingsRef.current, compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 });
+  const resetButton = () => void persistSettings({ ...latestSettingsRef.current, compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 });
   const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp', ariaLabel?: string) => (
     <label className="block min-w-0 space-y-2 text-xs">
       <span className="flex items-center justify-between gap-2 whitespace-nowrap">
@@ -289,7 +324,7 @@ const FloatingClockPanel = () => {
       <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">{strings.display}</h3>
-          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => void saveSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] })}>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] })}>
             <RotateCcw size={13} />Reset All
           </Button>
         </div>

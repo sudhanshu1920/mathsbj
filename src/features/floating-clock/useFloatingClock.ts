@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
 import { getFloatingClockController } from './controller';
@@ -12,8 +12,14 @@ export function useFloatingClock() {
   const [permissionsLoading, setPermissionsLoading] = useState(controller.native);
   const [stateLoading, setStateLoading] = useState(controller.native);
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
+  const settingsWriteVersion = useRef(0);
+  const settingsWritePending = useRef(false);
+  const refreshSequence = useRef(0);
+  const mounted = useRef(false);
 
   const refresh = useCallback(async () => {
+    const requestSequence = ++refreshSequence.current;
+    const settingsVersionAtStart = settingsWriteVersion.current;
     setPermissionsLoading(controller.native);
     setStateLoading(controller.native);
     try {
@@ -22,33 +28,47 @@ export function useFloatingClock() {
         controller.getPermissionStatus(),
         controller.refreshSettings(),
       ]);
+      if (requestSequence !== refreshSequence.current) return;
       setState(nextState);
       setPermissions(nextPermissions);
-      setSettings(nextSettings);
-      setPermissionsLoading(false);
-      setStateLoading(false);
+      if (settingsVersionAtStart === settingsWriteVersion.current && !settingsWritePending.current) {
+        setSettings(nextSettings);
+      }
     } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+      if (requestSequence === refreshSequence.current) {
+        toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+      }
+    } finally {
+      if (requestSequence === refreshSequence.current) {
+        setPermissionsLoading(false);
+        setStateLoading(false);
+      }
     }
   }, [controller]);
 
   useEffect(() => {
     let active = true;
+    mounted.current = true;
     void refresh();
     const update = (next: ClockState) => {
       if (!active) return;
       setState(next);
-      if (controller.native) {
+      if (controller.native && !settingsWritePending.current) {
+        const settingsVersionAtStart = settingsWriteVersion.current;
         void controller.refreshSettings().then((nextSettings) => {
-          if (active) setSettings(nextSettings);
-        }).catch(() => toast.error(FLOATING_CLOCK_STRINGS.refreshError));
+          if (active && !settingsWritePending.current && settingsVersionAtStart === settingsWriteVersion.current) {
+            setSettings(nextSettings);
+          }
+        }).catch(() => {
+          if (active) toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+        });
       }
     };
     const listeners = Promise.all([
       controller.addListener('stateChanged', update),
       controller.addListener('overlayVisibilityChanged', update),
-      controller.addListener('permissionsChanged', () => { void refresh(); }),
-      App.addListener('resume', () => { void refresh(); }),
+      controller.addListener('permissionsChanged', () => { if (active) void refresh(); }),
+      App.addListener('resume', () => { if (active) void refresh(); }),
     ]);
     const tick = window.setInterval(() => {
       if (!controller.native) void controller.getState().then(update);
@@ -56,6 +76,8 @@ export function useFloatingClock() {
     }, 1000);
     return () => {
       active = false;
+      mounted.current = false;
+      refreshSequence.current += 1;
       window.clearInterval(tick);
       void listeners.then((handles) => handles.forEach((handle) => { void handle.remove(); }));
     };
@@ -63,17 +85,28 @@ export function useFloatingClock() {
 
   const command = useCallback(async (action: ClockCommand) => {
     try {
-      setState(await controller.command(action));
+      const nextState = await controller.command(action);
+      if (mounted.current) setState(nextState);
     } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.commandError);
+      if (mounted.current) toast.error(FLOATING_CLOCK_STRINGS.commandError);
     }
   }, [controller]);
   const saveSettings = useCallback(async (next: ClockSettings) => {
+    const writeVersion = ++settingsWriteVersion.current;
+    settingsWritePending.current = true;
+    setSettings(next);
     try {
       await controller.saveSettings(next);
-      setSettings(controller.getSettings());
+      if (writeVersion === settingsWriteVersion.current) {
+        settingsWritePending.current = false;
+        if (mounted.current) setSettings(controller.getSettings());
+      }
     } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
+      if (writeVersion === settingsWriteVersion.current) {
+        settingsWritePending.current = false;
+        if (mounted.current) setSettings(controller.getSettings());
+        if (mounted.current) toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
+      }
     }
   }, [controller]);
 

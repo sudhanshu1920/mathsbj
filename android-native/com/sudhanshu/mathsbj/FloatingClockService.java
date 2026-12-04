@@ -137,11 +137,24 @@ public final class FloatingClockService extends Service {
         } else if (ACTION_UPDATE.equals(action)) {
             if (overlay != null && overlay.isVisible()) overlay.refresh();
         } else if ("android.intent.action.CONFIGURATION_CHANGED".equals(action)) {
-            if (overlay != null) overlay.reposition();
+            if (overlay != null) overlay.onConfigurationChanged();
         }
 
         if (engine.shouldRunService() || alerting) {
+            // Promote first: a service launched from the countdown alarm must enter
+            // foreground promptly before rebuilding and attaching the overlay window.
             startForegroundSafely();
+            // A process restart can restore persisted overlayVisible=true while the
+            // previous WindowManager view no longer exists. Reattach it before
+            // publishing notification/WebView visibility for the recovered state.
+            if (engine.getState().optBoolean("overlayVisible", false)
+                && (overlay == null || !overlay.isVisible())) {
+                if (Settings.canDrawOverlays(this)) {
+                    showOverlay();
+                } else {
+                    onOverlayWindowUnavailable();
+                }
+            }
             handler.removeCallbacks(tick);
             handler.post(tick);
             updateAlarm();
@@ -438,6 +451,12 @@ public final class FloatingClockService extends Service {
         return Math.max(0L, elapsed);
     }
 
+    void onOverlayWindowUnavailable() {
+        engine.setVisible(false);
+        updateOngoingNotification();
+        FloatingClockPlugin.emitVisibility(false);
+    }
+
     void refreshCountdownAlarm() {
         updateAlarm();
         updateOngoingNotification();
@@ -462,6 +481,6 @@ public final class FloatingClockService extends Service {
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        if (overlay != null) overlay.reposition();
+        if (overlay != null) overlay.onConfigurationChanged();
     }
 }

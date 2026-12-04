@@ -247,24 +247,49 @@ function registerFloatingClockPlugin(mainActivity) {
 }
 
 function registerFloatingClockIntentHandling(mainActivity) {
-  if (/public void onNewIntent\((?:android\.content\.)?Intent intent\)/.test(mainActivity)) return mainActivity;
+  const handler = `
+        if (intent != null && intent.getData() != null) {
+            android.net.Uri data = intent.getData();
+            if ("mathmaster".equals(data.getScheme())
+                && "learn".equals(data.getHost())
+                && "1".equals(data.getQueryParameter("floatingClock"))) {
+                FloatingClockPlugin.emitOpenFloatingClock();
+            }
+        }
+`;
+  const methodMatch = /public\s+void\s+onNewIntent\s*\((?:android\.content\.)?Intent\s+intent\)\s*\{/.exec(mainActivity);
+  if (methodMatch) {
+    const openBrace = mainActivity.indexOf('{', methodMatch.index);
+    let depth = 0;
+    let methodEnd = -1;
+    for (let index = openBrace; index < mainActivity.length; index += 1) {
+      if (mainActivity[index] === '{') depth += 1;
+      else if (mainActivity[index] === '}') {
+        depth -= 1;
+        if (depth === 0) { methodEnd = index; break; }
+      }
+    }
+    if (methodEnd < 0) throw new Error('MainActivity.onNewIntent has an unclosed method body.');
+    let body = mainActivity.slice(openBrace + 1, methodEnd);
+    if (body.includes('FloatingClockPlugin.emitOpenFloatingClock()')) return mainActivity;
+    if (!body.includes('setIntent(intent);')) body = '\n        setIntent(intent);' + body;
+    if (!body.includes('super.onNewIntent(intent);')) body = '\n        super.onNewIntent(intent);' + body;
+    const superCall = body.indexOf('super.onNewIntent(intent);');
+    const insertAt = superCall >= 0 ? superCall + 'super.onNewIntent(intent);'.length : 0;
+    body = body.slice(0, insertAt) + handler + body.slice(insertAt);
+    return mainActivity.slice(0, openBrace + 1) + body + mainActivity.slice(methodEnd);
+  }
+
   const closingBrace = mainActivity.lastIndexOf('}');
   if (closingBrace < 0) throw new Error('MainActivity.java has no class closing brace.');
-  const handler = `
+  const newMethod = `
     @Override
     public void onNewIntent(android.content.Intent intent) {
         setIntent(intent);
         super.onNewIntent(intent);
-        if (intent == null || intent.getData() == null) return;
-        android.net.Uri data = intent.getData();
-        if ("mathmaster".equals(data.getScheme())
-            && "learn".equals(data.getHost())
-            && "1".equals(data.getQueryParameter("floatingClock"))) {
-            FloatingClockPlugin.emitOpenFloatingClock();
-        }
-    }
+${handler}    }
 `;
-  return mainActivity.slice(0, closingBrace) + handler + mainActivity.slice(closingBrace);
+  return mainActivity.slice(0, closingBrace) + newMethod + mainActivity.slice(closingBrace);
 }
 
 function ensureFloatingClockComponents(manifest) {
