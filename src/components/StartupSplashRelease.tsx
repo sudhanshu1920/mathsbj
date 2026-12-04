@@ -13,9 +13,10 @@ const MAX_NATIVE_SPLASH_WAIT_MS = 2200;
 const StartupSplashRelease = () => {
   const { loading } = useAuth();
   const released = useRef(false);
+  const releaseRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    if (released.current || !Capacitor.isNativePlatform()) return;
+    if (!Capacitor.isNativePlatform()) return;
 
     let cancelled = false;
     let firstFrame = 0;
@@ -30,20 +31,22 @@ const StartupSplashRelease = () => {
         });
       });
     };
+    releaseRef.current = releaseAfterPaint;
 
-    // A bounded fallback prevents a slow auth read or document.fonts.ready
-    // promise from leaving Android on the launch image for many seconds.
+    // Absolute timeout from mount: auth/font readiness can never extend it.
     const timeoutId = window.setTimeout(releaseAfterPaint, MAX_NATIVE_SPLASH_WAIT_MS);
-    if (!loading) {
-      void document.fonts.ready.catch(() => undefined).then(releaseAfterPaint);
-    }
-
     return () => {
       cancelled = true;
+      releaseRef.current = () => undefined;
       window.clearTimeout(timeoutId);
       if (firstFrame) window.cancelAnimationFrame(firstFrame);
       if (secondFrame) window.cancelAnimationFrame(secondFrame);
     };
+  }, []);
+
+  useEffect(() => {
+    if (loading || !Capacitor.isNativePlatform()) return;
+    void document.fonts.ready.catch(() => undefined).then(() => releaseRef.current());
   }, [loading]);
 
   return null;
