@@ -770,6 +770,15 @@ test("display configuration changes invalidate cached overlay dimensions before 
   assert.match(service, /android\.intent\.action\.CONFIGURATION_CHANGED[\s\S]*?overlay\.onConfigurationChanged\(\)/);
 });
 
+test("service restart reattaches a persisted visible overlay before publishing running state", () => {
+  const start = between(service, "@Override public int onStartCommand", "private void startForegroundSafely()");
+  assert.match(start, /engine\.getState\(\)\.optBoolean\("overlayVisible", false\)/);
+  assert.match(start, /\(overlay == null \|\| !overlay\.isVisible\(\)\)/);
+  assert.match(start, /if \(Settings\.canDrawOverlays\(this\)\) \{\s*showOverlay\(\);\s*\} else \{\s*onOverlayWindowUnavailable\(\);/);
+  assert.ok(start.indexOf("showOverlay();") < start.indexOf("if (engine.shouldRunService() || alerting)"),
+    "overlay must be reattached before service foreground/notification state is published");
+});
+
 test("overlay permission revocation synchronizes notification and WebView visibility after dismiss", () => {
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.match(refresh, /if \(!android\.provider\.Settings\.canDrawOverlays\(context\)\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
