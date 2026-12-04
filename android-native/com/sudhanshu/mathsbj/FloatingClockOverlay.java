@@ -1218,20 +1218,24 @@ final class FloatingClockOverlay {
             }
         }
 
-        // Position controls are deliberately independent of their measured
-        // baseline and of each other's size. Keep the requested fine-grained
-        // dp offsets instead of collapsing them to the few pixels left by
-        // the 34dp-high header. Parent clipping is disabled for this purpose.
-        int safeX = Math.max(-48, Math.min(48, offsetXDp));
-        int safeY = Math.max(-24, Math.min(24, offsetYDp));
-        float translationX = dp(safeX) * widgetScale;
-        float translationY = dp(safeY) * widgetScale;
-        if (Math.abs(element.getTranslationX() - translationX) > 0.5f) {
-            element.setTranslationX(translationX);
-        }
-        if (Math.abs(element.getTranslationY() - translationY) > 0.5f) {
-            element.setTranslationY(translationY);
-        }
+        // Scale the user's fine offsets with the widget, then clamp each
+        // control to the card's usable inner bounds to prevent edge collisions.
+        int headerWidth = header.getWidth() > 0 ? header.getWidth()
+            : dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * Math.round(widgetScale * 100f) / 100;
+        int headerHeight = header.getHeight() > 0 ? header.getHeight()
+            : dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38))));
+        float safeMargin = dp(3) * widgetScale;
+        float minimumX = safeMargin - logicalLeft;
+        float maximumX = Math.max(minimumX,
+            headerWidth - logicalLeft - targetWidth - safeMargin);
+        float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
+        float minimumY = Math.min(0f, (headerHeight - targetHeight) / 2f - safeMargin);
+        float maximumY = Math.max(0f, (headerHeight - targetHeight) / 2f - safeMargin);
+        float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
+        float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
+        float translationY = Math.max(minimumY, Math.min(maximumY, requestedY));
+        if (Math.abs(element.getTranslationX() - translationX) > 0.5f) element.setTranslationX(translationX);
+        if (Math.abs(element.getTranslationY() - translationY) > 0.5f) element.setTranslationY(translationY);
     }
 
     private void applyDigitPosition(JSONObject settings, boolean timerDigits) {
@@ -1248,15 +1252,18 @@ final class FloatingClockOverlay {
                 float textHalf = value.getPaint().measureText(value.getText().toString()) / 2f;
                 float centerX = width / 2f;
                 int safeWidgetSize = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
-                float leftLimit = dp(52) * safeWidgetSize / 100f;
-                float rightLimit = width - dp(14) * safeWidgetSize / 100f;
-                float minX = Math.max(-dp(24), leftLimit - (centerX - textHalf));
-                float maxX = Math.min(dp(24), rightLimit - (centerX + textHalf));
+                float scaleFactor = safeWidgetSize / 100f;
+                float leftLimit = dp(52) * scaleFactor;
+                float rightLimit = width - dp(14) * scaleFactor;
+                float minX = Math.max(-dp(24) * scaleFactor, leftLimit - (centerX - textHalf));
+                float maxX = Math.min(dp(24) * scaleFactor, rightLimit - (centerX + textHalf));
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
-                float maxY = Math.min(dp(24), Math.max(0f, (height - fontHeight) / 2f - dp(1)));
+                float maxY = Math.min(dp(24) * scaleFactor, Math.max(0f, (height - fontHeight) / 2f - dp(1)));
                 float centerCorrection = (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
-                value.setTranslationX(-centerCorrection + dp(Math.max(minX, Math.min(maxX, requestedX))));
-                value.setTranslationY(dp(Math.max(-maxY, Math.min(maxY, requestedY))));
+                float safeOffsetX = Math.max(minX, Math.min(maxX, dp(requestedX) * scaleFactor));
+                float safeOffsetY = Math.max(-maxY, Math.min(maxY, dp(requestedY) * scaleFactor));
+                value.setTranslationX(-centerCorrection + safeOffsetX);
+                value.setTranslationY(safeOffsetY);
             }
         }
         if (expandedTime != null) {
