@@ -360,7 +360,7 @@ test("rapid compact taps remain a deterministic two-state toggle", () => {
 
 test("Floating Off hides only the overlay and leaves the shared timer engine intact", () => {
   const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
-  assert.match(hide, /overlay\.dismiss\(\)/);
+  assert.match(hide, /overlay\.dismissAnimated\(\)/);
   assert.match(hide, /engine\.setVisible\(false\)/);
   assert.doesNotMatch(hide, /stopAll\(|\.reset\(/);
   const home = between(service, "private void openMathMaster()", "private long timerElapsed(");
