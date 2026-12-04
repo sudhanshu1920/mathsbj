@@ -750,8 +750,7 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
-  assert.match(overlay, /new OverlayVectorDrawable\(icon, iconColor, dp\(21\)\)/);
-  assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
+  assert.match(overlay, /FloatingClockIcons\.createImageView\(context, icon, iconColor, dp\(21\)\)/);
 });
 
 test("Floating Off synchronizes visibility immediately and lets the exit animation finish", () => {
