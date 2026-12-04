@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
+const plugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
@@ -654,4 +655,8 @@ test("Floating Clock slider bridge updates are coalesced per animation frame", (
   assert.match(panel, /requestAnimationFrame\(\(\) =>/);
   assert.match(panel, /if \(settingsFrameRef\.current !== null\) return/);
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
+});
+
+test("native open action retains the route event until the WebView listener is ready", () => {
+  assert.match(plugin, /notifyListeners\("openFloatingClock", new JSObject\(\), true\)/);
 });
