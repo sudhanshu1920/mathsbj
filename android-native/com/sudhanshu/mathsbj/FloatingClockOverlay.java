@@ -75,10 +75,6 @@ final class FloatingClockOverlay {
     private float pinchStartDistance;
     private int pinchStartSizePct;
     private int pinchSizePct;
-    private int pinchStartX;
-    private int pinchStartY;
-    private int pinchStartWidth;
-    private int pinchStartHeight;
     private String panelMode = "";
     private boolean panelRunning;
     private boolean panelLocked;
@@ -809,10 +805,6 @@ final class FloatingClockOverlay {
         pinchStartSizePct = Math.max(80,
             Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
         pinchSizePct = pinchStartSizePct;
-        pinchStartX = params.x;
-        pinchStartY = params.y;
-        pinchStartWidth = cardContainer.getWidth();
-        pinchStartHeight = cardContainer.getHeight();
     }
 
     private void updatePinch(MotionEvent event) {
@@ -824,21 +816,16 @@ final class FloatingClockOverlay {
             Math.round(pinchStartSizePct * distance / pinchStartDistance)));
         if (nextSizePct == pinchSizePct) return;
 
-        float scaleChange = (nextSizePct - pinchStartSizePct) / (float) pinchStartSizePct;
-        params.x = pinchStartX - Math.round(pinchStartWidth * scaleChange / 2f);
-        params.y = pinchStartY - Math.round(pinchStartHeight * scaleChange / 2f);
         pinchSizePct = nextSizePct;
-        appliedSizePct = nextSizePct;
-        applyCompactScaledMetrics(nextSizePct / 100f);
+        // Reuse the canonical sizing path so the card, WindowManager bounds,
+        // digit metrics and position anchor all update as one measured change.
+        // The old pinch-only path resized the header but left the card/window
+        // at their previous fixed dimensions, which could clip the enlarged view.
+        applyScaleAndPalette(engine.getSettings());
         applyCompactDigitScale(nextSizePct);
         cardContainer.setBackground(background(false));
         clampPosition();
         updateLayout();
-        root.post(() -> {
-            if (!attached || !pinching) return;
-            clampPosition();
-            updateLayout();
-        });
     }
 
     private void finishPinch() {
