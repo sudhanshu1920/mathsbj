@@ -5,6 +5,7 @@ import test from "node:test";
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
 const plugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
 const useClock = readFileSync(new URL("../src/features/floating-clock/useFloatingClock.ts", import.meta.url), "utf8");
+const widget = readFileSync(new URL("../src/features/floating-clock/FloatingClockWidget.tsx", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
@@ -686,4 +687,10 @@ test("React applies settings optimistically and ignores stale write completions"
   assert.match(useClock, /const settingsWriteVersion = useRef\(0\)/);
   assert.match(useClock, /setSettings\(next\)/);
   assert.match(useClock, /writeVersion === settingsWriteVersion\.current/);
+});
+
+
+test("React compact preview has no trailing status dot or reserved dot slot", () => {
+  assert.doesNotMatch(widget, /h-1\.5 w-1\.5 motion-safe:animate-pulse rounded-full bg-emerald-300/);
+  assert.match(widget, /<ModeIcon[\s\S]*?<button[\s\S]*?<span className="min-w-\[66px\] flex-1/);
 });
