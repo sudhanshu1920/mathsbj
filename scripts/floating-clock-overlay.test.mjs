@@ -807,3 +807,10 @@ test("async settings saves settle write guards without updating UI after unmount
   assert.match(save, /if \(mounted\.current\) setSettings\(controller\.getSettings\(\)\)/);
   assert.match(save, /if \(mounted\.current\) toast\.error\(FLOATING_CLOCK_STRINGS\.settingsSaveError\)/);
 });
+
+test("expanded morph retains normalized applied scale and avoids a redundant first-refresh relayout", () => {
+  const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
+  assert.match(transition, /float expandedScale = expandedScaleForSize\(requestedSizePct\)/);
+  assert.match(transition, /appliedSizePct = targetExpanded \? Math\.round\(expandedScale \* 100f\) : requestedSizePct/);
+  assert.doesNotMatch(transition, /appliedSizePct = requestedSizePct;/);
+});
