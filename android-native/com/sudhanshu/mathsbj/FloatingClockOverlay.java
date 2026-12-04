@@ -780,6 +780,7 @@ final class FloatingClockOverlay {
         try {
             JSONObject command = new JSONObject().put("type", "setMode").put("mode", mode);
             engine.command(command);
+            service.refreshCountdownAlarm();
             refresh();
             FloatingClockPlugin.emitState(engine.getState());
         } catch (org.json.JSONException error) {
