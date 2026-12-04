@@ -19,10 +19,12 @@ const StartupSplashRelease = () => {
     if (!Capacitor.isNativePlatform()) return;
 
     let cancelled = false;
+    let releaseScheduled = false;
     let firstFrame = 0;
     let secondFrame = 0;
     const releaseAfterPaint = () => {
-      if (cancelled || released.current) return;
+      if (cancelled || released.current || releaseScheduled) return;
+      releaseScheduled = true;
       firstFrame = window.requestAnimationFrame(() => {
         secondFrame = window.requestAnimationFrame(() => {
           if (cancelled || released.current) return;
