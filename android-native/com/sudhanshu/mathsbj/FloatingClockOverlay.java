@@ -835,7 +835,7 @@ final class FloatingClockOverlay {
             refresh();
             if (enabled) snapToNearestEdge();
             FloatingClockPlugin.emitState(engine.getState());
-            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_UPDATE));
+            service.refreshCountdownAlarm();
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update snap preference.", error);
         }
