@@ -775,8 +775,8 @@ test("service restart reattaches a persisted visible overlay before publishing r
   assert.match(start, /engine\.getState\(\)\.optBoolean\("overlayVisible", false\)/);
   assert.match(start, /\(overlay == null \|\| !overlay\.isVisible\(\)\)/);
   assert.match(start, /if \(Settings\.canDrawOverlays\(this\)\) \{\s*showOverlay\(\);\s*\} else \{\s*onOverlayWindowUnavailable\(\);/);
-  assert.ok(start.indexOf("showOverlay();") < start.indexOf("if (engine.shouldRunService() || alerting)"),
-    "overlay must be reattached before service foreground/notification state is published");
+  assert.ok(start.indexOf("startForegroundSafely();") < start.indexOf("showOverlay();"),
+    "alarm-triggered service restart must enter foreground before rebuilding the overlay");
 });
 
 test("overlay permission revocation synchronizes notification and WebView visibility after dismiss", () => {
