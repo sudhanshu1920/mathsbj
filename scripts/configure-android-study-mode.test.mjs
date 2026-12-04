@@ -206,12 +206,12 @@ test('extends an existing MainActivity onNewIntent handler without dropping its 
   await configureAndroidStudyMode(root);
   const configured = await readFile(activityPath, 'utf8');
   assert.equal((configured.match(/public void onNewIntent/g) || []).length, 1);
-  assert.equal((configured.match(/super\\.onNewIntent\\(intent\\);/g) || []).length, 1);
-  assert.equal((configured.match(/setIntent\\(intent\\);/g) || []).length, 1);
-  assert.equal((configured.match(/FloatingClockPlugin\\.emitOpenFloatingClock\\(\\)/g) || []).length, 1);
-  assert.match(configured, /mathmaster[\\s\\S]*floatingClock/);
+  assert.equal((configured.match(/super\.onNewIntent\(intent\);/g) || []).length, 1);
+  assert.equal((configured.match(/setIntent\(intent\);/g) || []).length, 1);
+  assert.equal((configured.match(/FloatingClockPlugin\.emitOpenFloatingClock\(\)/g) || []).length, 1);
+  assert.match(configured, /mathmaster[\s\S]*floatingClock/);
 
   await configureAndroidStudyMode(root);
   const repeated = await readFile(activityPath, 'utf8');
-  assert.equal((repeated.match(/FloatingClockPlugin\\.emitOpenFloatingClock\\(\\)/g) || []).length, 1);
+  assert.equal((repeated.match(/FloatingClockPlugin\.emitOpenFloatingClock\(\)/g) || []).length, 1);
 });
