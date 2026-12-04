@@ -27,6 +27,7 @@ const NATIVE_FILES = [
   'ScreenTimeIslandOverlay.java',
   'FloatingClockStore.java',
   'FloatingClockEngine.java',
+  'FloatingClockIcons.java',
   'FloatingClockOverlay.java',
   'FloatingClockAlarmReceiver.java',
   'FloatingClockService.java',
