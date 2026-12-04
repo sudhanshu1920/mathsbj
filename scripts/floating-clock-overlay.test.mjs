@@ -118,7 +118,9 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
   assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
   assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
-  assert.match(compactHeader, /headerControls\.addView\(runningDot, new LinearLayout\.LayoutParams\(dp\(10\), dp\(30\)\)\)/);
+  assert.doesNotMatch(compactHeader, /runningDot|statusPulseAnimator|collapseGlyph|headerEndControls/);
+  assert.match(compactHeader, /headerControls\.addView\(modeIcon/);
+  assert.match(compactHeader, /headerControls\.addView\(timerAction/);
   assert.doesNotMatch(compactHeader, /Gravity\.END|headerEndControls|collapseGlyph/);
   assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
   assert.doesNotMatch(compactHeader, /Gravity\.END/);
@@ -603,7 +605,7 @@ test("expanded time header stays mathematically centered with symmetric side ins
   const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
   assert.match(sizing, /if \(expanded\) \{\s+value\.setPadding\(dp\(48\), 0, dp\(48\), 0\)/);
   assert.match(overlay, /new FrameLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
-  assert.match(overlay, /headerControls\.addView\(runningDot/);
+  assert.doesNotMatch(overlay, /runningDot|statusPulseAnimator/);
   assert.doesNotMatch(overlay, /headerEndControls|collapseGlyph/);
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
@@ -638,12 +640,13 @@ test("native Home action reuses the existing Activity and routes to the canonica
 
 test("compact and expanded headers remove right-side indicators without shifting centered time", () => {
   const build = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.match(build, /runningDot\.setVisibility\(View\.GONE\)/);
-  assert.match(build, /headerControls\.addView\(runningDot/);
+  assert.doesNotMatch(build, /runningDot|statusPulseAnimator/);
+  assert.match(build, /headerControls\.addView\(modeIcon/);
+  assert.match(build, /headerControls\.addView\(timerAction/);
   assert.doesNotMatch(build, /headerEndControls|collapseGlyph|Gravity\.END/);
   assert.match(build, /header\.addView\(value, valueParams\)/);
   assert.match(build, /Gravity\.CENTER/);
-  assert.match(overlay, /runningDot\.setVisibility\(expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.doesNotMatch(overlay, /runningDot|statusPulseAnimator/);
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
