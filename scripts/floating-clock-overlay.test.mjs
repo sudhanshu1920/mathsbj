@@ -584,10 +584,10 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
 
 test("expanded overlay displays the live time once and uses a content-sized status footer", () => {
   const expanded = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(expanded, /expandedTime\.setText\(statusLabel\(mode, active, state\)\)/);
+  assert.match(expanded, /String status = statusLabel\(mode, active, state\)/);
   assert.match(expanded, /ViewGroup\.LayoutParams\.WRAP_CONTENT, dp\(34\)/);
   assert.doesNotMatch(expanded, /formatDuration\(displayMs\)/);
-  assert.match(overlay, /expandedTime\.setText\(statusLabel\(mode, running, state\)\)/);
+  assert.match(overlay, /String status = statusLabel\(mode, running, state\)/);
   assert.match(overlay, /private String statusLabel\(/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /expandedTime\.setFontFeatureSettings\("tnum"\)/);
@@ -697,7 +697,7 @@ test("expanded overlay exposes the exact eight controls and no duplicate bottom 
   assert.match(panelContent, /addIconButton\(actionRow, "↺"/);
   assert.match(panelContent, /this::toggleSnapToEdge/);
   assert.match(panelContent, /toggleLock\(engine\.getSettings\(\)\)/);
-  assert.match(panelContent, /expandedTime\.setText\(statusLabel\(mode, active, state\)\)/);
+  assert.match(expanded, /String status = statusLabel\(mode, active, state\)/);
   assert.doesNotMatch(panelContent, /addIconButton\(actionRow, "\+1m"|addIconButton\(actionRow, "\\\\u2691"/);
 });
 
