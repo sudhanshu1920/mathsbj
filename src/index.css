@@ -4419,5 +4419,15 @@ html.desktop-mode .study-mode-page {
 }
 
 .floating-clock-page-scroll > .floating-clock-page {
+  width: min(100%, 64rem);
   margin-inline: auto;
+}
+
+.floating-clock-topbar > h2 {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 10rem);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
