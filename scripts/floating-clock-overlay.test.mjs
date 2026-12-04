@@ -697,7 +697,7 @@ test("expanded overlay exposes the exact eight controls and no duplicate bottom 
   assert.match(panelContent, /addIconButton\(actionRow, "↺"/);
   assert.match(panelContent, /this::toggleSnapToEdge/);
   assert.match(panelContent, /toggleLock\(engine\.getSettings\(\)\)/);
-  assert.match(expanded, /String status = statusLabel\(mode, active, state\)/);
+  assert.match(panelContent, /String status = statusLabel\(mode, active, state\)/);
   assert.doesNotMatch(panelContent, /addIconButton\(actionRow, "\+1m"|addIconButton\(actionRow, "\\\\u2691"/);
 });
 
