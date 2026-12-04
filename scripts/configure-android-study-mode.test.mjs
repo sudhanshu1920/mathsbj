@@ -73,6 +73,7 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.match(manifest, /android:launchMode="singleTask"/);
   assert.match(activity, /onNewIntent\(android\.content\.Intent intent\)/);
   assert.match(activity, /FloatingClockPlugin\.emitOpenFloatingClock\(\)/);
+  assert.match(activity, /FloatingClockPlugin\.emitNavigateToHome\(\)/);
   assert.match(activity, /setIntent\(intent\)/);
 
   for (const permission of [

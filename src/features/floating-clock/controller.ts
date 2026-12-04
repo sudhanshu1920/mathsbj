@@ -29,7 +29,7 @@ interface NativeFloatingClockPlugin {
   stopAll(): Promise<ClockState>;
   getState(): Promise<ClockState>;
   command(options: ClockCommand): Promise<ClockState>;
-  updateSettings(settings: ClockSettings): Promise<void>;
+  updateSettings(settings: Partial<ClockSettings>): Promise<void>;
   addListener(eventName: FloatingClockEvent, listener: FloatingClockEventListener): Promise<PluginListenerHandle>;
 }
 
@@ -269,19 +269,21 @@ class NativeFloatingClockController implements FloatingClockController {
   readonly native = true;
   private settings = clampSettings(readSaved().settings);
   private settingsRevision = 0;
+  private settingsReadSequence = 0;
   private settingsWriteQueue: Promise<void> = Promise.resolve();
 
   async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
   async refreshSettings(): Promise<ClockSettings> {
+    const readSequence = ++this.settingsReadSequence;
     const revisionAtStart = this.settingsRevision;
     // Never read native settings while an earlier write is still in flight.
     await this.settingsWriteQueue;
-    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
 
     const refreshed = clampSettings(await NativeFloatingClock.getSettings());
-    // A save may have started while the native read was pending.
-    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+    // Ignore stale reads when a newer native state event or a JS write has arrived.
+    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
 
     this.settings = refreshed;
     try {
@@ -292,7 +294,15 @@ class NativeFloatingClockController implements FloatingClockController {
     return this.getSettings();
   }
   async saveSettings(settings: ClockSettings): Promise<void> {
+    const previousSettings = this.settings;
     const nextSettings = clampSettings(settings);
+    const patch: Partial<ClockSettings> = {};
+    for (const key of Object.keys(nextSettings) as (keyof ClockSettings)[]) {
+      if (JSON.stringify(previousSettings[key]) !== JSON.stringify(nextSettings[key])) {
+        Object.assign(patch, { [key]: nextSettings[key] });
+      }
+    }
+
     this.settingsRevision += 1;
     this.settings = nextSettings;
     try {
@@ -301,10 +311,18 @@ class NativeFloatingClockController implements FloatingClockController {
       // Native settings remain authoritative even when web storage is unavailable.
     }
 
-    // Serialize native writes so rapid slider/preset/reset actions cannot land out of order.
-    const write = this.settingsWriteQueue.then(() => NativeFloatingClock.updateSettings(nextSettings));
+    // Write only changed keys: native overlay actions can update other preferences
+    // concurrently without being overwritten by a stale full-settings snapshot.
+    const write = this.settingsWriteQueue.then(() =>
+      Object.keys(patch).length > 0 ? NativeFloatingClock.updateSettings(patch) : Promise.resolve());
     this.settingsWriteQueue = write.catch(() => undefined);
-    await write;
+    try {
+      await write;
+      await this.refreshSettings();
+    } catch (error) {
+      await this.refreshSettings().catch(() => this.getSettings());
+      throw error;
+    }
   }
   getPermissionStatus(): Promise<FloatingClockPermissions> { return NativeFloatingClock.getPermissionStatus(); }
   requestOverlayPermission(): Promise<void> { return NativeFloatingClock.requestOverlayPermission(); }

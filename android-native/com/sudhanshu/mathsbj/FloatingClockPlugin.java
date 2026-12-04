@@ -259,6 +259,12 @@ public final class FloatingClockPlugin extends Plugin {
         }
     }
 
+    static void emitNavigateToHome() {
+        FloatingClockPlugin plugin = activePlugin;
+        if (plugin == null) return;
+        plugin.notifyListeners("navigateToHome", new JSObject(), true);
+    }
+
     static void emitVisibility(boolean visible) {
         FloatingClockPlugin plugin = activePlugin;
         if (plugin == null) return;

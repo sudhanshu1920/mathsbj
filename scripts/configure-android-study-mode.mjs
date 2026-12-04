@@ -250,10 +250,13 @@ function registerFloatingClockIntentHandling(mainActivity) {
   const handler = `
         if (intent != null && intent.getData() != null) {
             android.net.Uri data = intent.getData();
-            if ("mathmaster".equals(data.getScheme())
-                && "learn".equals(data.getHost())
-                && "1".equals(data.getQueryParameter("floatingClock"))) {
-                FloatingClockPlugin.emitOpenFloatingClock();
+            if ("mathmaster".equals(data.getScheme()) && "learn".equals(data.getHost())) {
+                if ("1".equals(data.getQueryParameter("floatingClock"))) {
+                    FloatingClockPlugin.emitOpenFloatingClock();
+                } else if ("home".equals(data.getQueryParameter("target_route"))
+                    || (intent != null && "home".equals(intent.getStringExtra("target_route")))) {
+                    FloatingClockPlugin.emitNavigateToHome();
+                }
             }
         }
 `;
@@ -271,7 +274,20 @@ function registerFloatingClockIntentHandling(mainActivity) {
     }
     if (methodEnd < 0) throw new Error('MainActivity.onNewIntent has an unclosed method body.');
     let body = mainActivity.slice(openBrace + 1, methodEnd);
-    if (body.includes('FloatingClockPlugin.emitOpenFloatingClock()')) return mainActivity;
+    if (body.includes('FloatingClockPlugin.emitOpenFloatingClock()')) {
+      if (body.includes('FloatingClockPlugin.emitNavigateToHome()')) return mainActivity;
+      const homeHandler = `
+        if (intent != null && intent.getData() != null) {
+            android.net.Uri data = intent.getData();
+            if ("mathmaster".equals(data.getScheme()) && "learn".equals(data.getHost())
+                && ("home".equals(data.getQueryParameter("target_route"))
+                    || (intent != null && "home".equals(intent.getStringExtra("target_route"))))) {
+                FloatingClockPlugin.emitNavigateToHome();
+            }
+        }
+`;
+      return mainActivity.slice(0, methodEnd) + homeHandler + mainActivity.slice(methodEnd);
+    }
     if (!body.includes('setIntent(intent);')) body = '\n        setIntent(intent);' + body;
     if (!body.includes('super.onNewIntent(intent);')) body = '\n        super.onNewIntent(intent);' + body;
     const superCall = body.indexOf('super.onNewIntent(intent);');

@@ -80,7 +80,7 @@ test("floating timer enlarges only compact digits and preserves the original com
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
   assert.match(overlay, /timerAction\.setContentDescription/);
 });
 
@@ -99,11 +99,11 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
   assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
-  assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
+  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning \? "Ⅱ" : "▶"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, "compactCycle"\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, running \? "pause" : "start"\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
 });
 
 test("compact digit sizing is independent from widget scaling and expanded typography", () => {
@@ -251,7 +251,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
-test("compact control is exactly one binary Start/Stop toggle", () => {
+test("compact control reflects pause and resume while monotonic engine actions remain stable", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
   assert.match(timer, /"compactCycle"\.equals\(action\)/);
@@ -266,15 +266,15 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   assert.match(countdown, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
-  assert.match(overlay, /command\(mode, "compactCycle"\)/);
-  assert.match(overlay, /String actionGlyph = operationRunning \? "\\u25a0" : "\\u25b6"/);
-  assert.match(overlay, /floating_clock_stop_timer_description[\s\S]*floating_clock_start_description/);
+  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
+  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning/);
+  assert.match(overlay, /Pause timer or countdown[\s\S]*Resume timer or countdown/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.doesNotMatch(refresh, /operationStopped|floating_clock_reset_description/);
   const expandedPanel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   assert.match(expandedPanel, /floating_clock_reset_description/, "Reset remains available in Expanded Mode");
   assert.match(overlay, /timerAction\.animate\(\)\.scaleX\(1f\)\.scaleY\(1f\)\.alpha\(1f\)\.setDuration\(150L\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
@@ -360,7 +360,7 @@ test("rapid compact taps remain a deterministic two-state toggle", () => {
 
 test("Floating Off hides only the overlay and leaves the shared timer engine intact", () => {
   const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
-  assert.match(hide, /overlay\.dismiss\(\)/);
+  assert.match(hide, /overlay\.dismissAnimated\(\)/);
   assert.match(hide, /engine\.setVisible\(false\)/);
   assert.doesNotMatch(hide, /stopAll\(|\.reset\(/);
   const home = between(service, "private void openMathMaster()", "private long timerElapsed(");
@@ -380,16 +380,14 @@ test("Snap to Edge is position-only and never issues a timer command", () => {
 test("expanded overlay exposes exactly the eight required controls", () => {
   const panel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   const controls = panel.match(/addIconButton\((?:modeRow|actionRow),/g) ?? [];
-  assert.equal(controls.length, 9, "eight primary controls plus the countdown-specific add-minute variant");
-  assert.match(panel, /if \("countdown"\.equals\(mode\)\)[\s\S]*?addIconButton\(actionRow, "\+1m"/);
+  assert.equal(controls.length, 8, "the expanded panel must expose exactly eight controls");
   assert.match(panel, /setMode\("timer"\)/);
   assert.match(panel, /setMode\("countdown"\)/);
   assert.match(panel, /FloatingClockService\.ACTION_OPEN_APP/);
   assert.match(panel, /FloatingClockService\.ACTION_HIDE/);
-  assert.match(panel, /command\(target, active \? "pause" : "start"\)/);
-  assert.match(panel, /command\(target, "reset"\)/);
-  assert.match(panel, /\(\) -> command\("timer", "lap"\)/);
-  assert.match(panel, /command\(target, "stop"\)/);
+  assert.match(panel, /this::toggleSnapToEdge/);
+  assert.match(panel, /toggleLock\(engine\.getSettings\(\)\)/);
+  assert.match(panel, /command\(targetMode, "reset"\)/);
 });
 
 test("Floating Off cancels overlay animations and waveform work before removing the window", () => {
@@ -539,7 +537,7 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
-  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
   assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
 test("compact child customization never changes the outer overlay bounds or position", () => {
@@ -577,19 +575,19 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
   assert.match(transition, /float startPanelAlpha = panelWasVisible \? panel\.getAlpha\(\) : 0f/);
-  assert.match(transition, /float startActionAlpha = timerAction\.getVisibility\(\) == View\.VISIBLE \? timerAction\.getAlpha\(\) : 0f/);
   assert.match(transition, /cancelMorphAnimator\(\)/);
   assert.match(transition, /panelStartAlpha \+ \(1f - panelStartAlpha\) \* incoming/);
-  assert.match(transition, /actionStartAlpha \+ \(1f - actionStartAlpha\) \* outgoing/);
+  assert.match(transition, /timerAction\.setVisibility\(View\.VISIBLE\); timerAction\.setAlpha\(1f\)/);
+  assert.doesNotMatch(transition, /timerAction\.setAlpha\(targetExpanded/);
 });
 
 
 test("expanded overlay displays the live time once and uses a content-sized status footer", () => {
   const expanded = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(expanded, /expandedTime\.setText\(statusLabel\(mode, active, state\)\)/);
+  assert.match(expanded, /String status = statusLabel\(mode, active, state\)/);
   assert.match(expanded, /ViewGroup\.LayoutParams\.WRAP_CONTENT, dp\(34\)/);
   assert.doesNotMatch(expanded, /formatDuration\(displayMs\)/);
-  assert.match(overlay, /expandedTime\.setText\(statusLabel\(mode, running, state\)\)/);
+  assert.match(overlay, /String status = statusLabel\(mode, running, state\)/);
   assert.match(overlay, /private String statusLabel\(/);
   assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
   assert.match(overlay, /expandedTime\.setFontFeatureSettings\("tnum"\)/);
@@ -603,8 +601,8 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /animator\.setDuration\(260L\)/);
   assert.match(overlay, /button\.setTextSize\(18f\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
-  assert.match(overlay, /view\.setScaleX\(0\.93f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
+  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
   assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
   assert.match(overlay, /button\.setMinWidth\(0\)/);
   assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
@@ -689,13 +687,63 @@ test("native open action retains the route event until the WebView listener is r
 });
 
 
-test("expanded countdown uses a dedicated add-minute action and timer uses a flag lap action", () => {
+test("expanded overlay exposes the exact eight controls and no duplicate bottom time", () => {
   const panelContent = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(panelContent, /if \("countdown"\.equals\(mode\)\)/);
-  assert.match(panelContent, /addIconButton\(actionRow, "\+1m"/);
-  assert.match(panelContent, /this::addMinute/);
-  assert.match(panelContent, /addIconButton\(actionRow, "\\u2691"/);
-  assert.match(overlay, /command\.put\("addMs", 60_000L\)/);
+  assert.match(panelContent, /addIconButton\(modeRow, "◷", "Timer mode"/);
+  assert.match(panelContent, /addIconButton\(modeRow, "⌛", "Countdown mode"/);
+  assert.match(panelContent, /Open Math Master Home/);
+  assert.match(panelContent, /Turn floating clock off/);
+  assert.match(panelContent, /active \? "Ⅱ" : "▶"/);
+  assert.match(panelContent, /addIconButton\(actionRow, "↺"/);
+  assert.match(panelContent, /this::toggleSnapToEdge/);
+  assert.match(panelContent, /toggleLock\(engine\.getSettings\(\)\)/);
+  assert.match(panelContent, /String status = statusLabel\(mode, active, state\)/);
+  assert.match(panelContent, /expandedTimeCapsule\.setOnTouchListener/);
+  assert.match(panelContent, /view\.setScaleX\(0\.92f\)/);
+  assert.doesNotMatch(panelContent, /addIconButton\(actionRow, "\+1m"|addIconButton\(actionRow, "\\\\u2691"/);
+});
+
+test("restart and reset remain distinct monotonic timer/countdown operations", () => {
+  assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)[\s\S]*?new JSONArray\(\)/);
+  assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?countdown\.put\("endsAtMs", duration > 0L \? now \+ duration : JSONObject\.NULL\)[\s\S]*?countdown\.put\("running", duration > 0L\)/);
+  assert.match(overlay, /command\(mode, "restart"\)/);
+  assert.match(overlay, /command\(targetMode, "reset"\)/);
+});
+
+test("snap and lock actions persist preferences and immediately publish native state", () => {
+  const snap = between(overlay, "private void toggleSnapToEdge()", "private boolean handleDrag(");
+  const lock = between(overlay, "private void toggleLock(", "private void toggleSnapToEdge()");
+  for (const method of [snap, lock]) {
+    assert.match(method, /engine\.updateSettings\(next\)/);
+    assert.match(method, /FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
+    assert.match(method, /service\.refreshCountdownAlarm\(\)/);
+  }
+  assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
+  assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
+  assert.match(overlay, /snapStartAt\) \/ 260f/);
+  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
+  assert.match(overlay, /new OverlayVectorDrawable\(icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
+});
+
+test("Floating Off synchronizes visibility immediately and lets the exit animation finish", () => {
+  const hide = between(service, "private void hideOverlay()", "private void updateAlarm()");
+  assert.match(overlay, /void dismissAnimated\(\)/);
+  assert.match(overlay, /boolean isVisible\(\) \{ return attached && !dismissing; \}/);
+  assert.match(overlay, /if \(dismissing\) \{[\s\S]*?cardContainer\.animate\(\)\.cancel\(\)/);
+  assert.match(hide, /overlay\.dismissAnimated\(\)/);
+  assert.match(hide, /engine\.setVisible\(false\)/);
+  assert.match(hide, /FloatingClockPlugin\.emitVisibility\(false\)/);
+  assert.match(hide, /180L/);
+  assert.match(hide, /!engine\.shouldRunService\(\) && !alerting/);
+});
+
+test("native Home action uses a retained SPA navigation event", () => {
+  assert.match(service, /mathmaster:\/\/learn\?target_route=home/);
+  assert.match(plugin, /notifyListeners\("navigateToHome", new JSObject\(\), true\)/);
+  assert.match(setup, /FloatingClockPlugin\.emitNavigateToHome\(\)/);
+  assert.match(index, /addListener\('navigateToHome'/);
+  assert.match(index, /target_route=home/);
 });
 
 test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
@@ -735,11 +783,25 @@ test("React compact preview has no trailing status dot or reserved dot slot", ()
 });
 
 
+test("native and React settings changes merge by changed key without stale full-object overwrites", () => {
+  assert.match(controller, /const patch: Partial<ClockSettings> = \{\}/);
+  assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(controller, /settingsReadSequence = 0/);
+  assert.match(controller, /readSequence !== this\.settingsReadSequence/);
+  assert.match(engine, /JSONObject defaults = FloatingClockStore\.readSettings\(context\)/);
+  assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
+  assert.match(useClock, /if \(settingsWritePending\.current\) \{[\s\S]*?settingsPromise = Promise\.resolve\(controller\.getSettings\(\)\)/);
+  assert.match(useClock, /settingsRefreshQueued\.current = true/);
+  assert.match(useClock, /if \(settingsRefreshQueued\.current\)/);
+  assert.match(panel, /pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>/);
+  assert.match(panel, /for \(const key of pendingSettingsDirtyKeysRef\.current\)/);
+});
+
 test("native settings refreshes cannot overwrite optimistic or pending settings writes", () => {
   assert.match(useClock, /const settingsWritePending = useRef\(false\)/);
   assert.match(useClock, /const settingsVersionAtStart = settingsWriteVersion\.current/);
   assert.match(useClock, /settingsVersionAtStart === settingsWriteVersion\.current && !settingsWritePending\.current/);
-  assert.match(useClock, /controller\.native && !settingsWritePending\.current/);
+  assert.match(useClock, /controller\.native/);
   assert.match(useClock, /if \(active && !settingsWritePending\.current && settingsVersionAtStart === settingsWriteVersion\.current\)/);
   assert.match(useClock, /settingsWritePending\.current = true/);
   assert.match(useClock, /settingsWritePending\.current = false/);
@@ -811,7 +873,7 @@ test("native controller serializes settings writes and rejects stale refresh res
   assert.match(nativeController, /private settingsWriteQueue: Promise<void> = Promise\.resolve\(\)/);
   assert.match(nativeController, /await this\.settingsWriteQueue/);
   assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
-  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) => NativeFloatingClock\.updateSettings\(nextSettings\)\)/);
+  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) =>[\s\S]*?NativeFloatingClock\.updateSettings\(patch\)/);
   assert.match(nativeController, /this\.settingsWriteQueue = write\.catch\(\(\) => undefined\)/);
 });
 
