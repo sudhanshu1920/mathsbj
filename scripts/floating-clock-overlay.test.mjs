@@ -788,6 +788,7 @@ test("native and React settings changes merge by changed key without stale full-
   assert.match(controller, /readSequence !== this\.settingsReadSequence/);
   assert.match(engine, /JSONObject defaults = FloatingClockStore\.readSettings\(context\)/);
   assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
+  assert.match(useClock, /if \(settingsWritePending\.current\) \{[\s\S]*?settingsPromise = Promise\.resolve\(controller\.getSettings\(\)\)/);
   assert.match(useClock, /settingsRefreshQueued\.current = true/);
   assert.match(useClock, /if \(settingsRefreshQueued\.current\)/);
   assert.match(panel, /pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>/);
