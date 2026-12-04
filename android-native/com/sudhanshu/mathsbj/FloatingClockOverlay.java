@@ -1632,7 +1632,7 @@ final class FloatingClockOverlay {
             action.run();
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1f);
-        params.setMargins(dp(3), 0, dp(3), 0);
+        params.setMargins(dp(4), 0, dp(4), 0);
         row.addView(button, params);
     }
 
