@@ -6,6 +6,7 @@ const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/Fl
 const plugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
 const useClock = readFileSync(new URL("../src/features/floating-clock/useFloatingClock.ts", import.meta.url), "utf8");
 const widget = readFileSync(new URL("../src/features/floating-clock/FloatingClockWidget.tsx", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../src/features/floating-clock/FloatingClockPanel.tsx", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
@@ -697,6 +698,17 @@ test("compact offsets scale proportionally and remain clamped to the card's inne
   assert.match(overlay, /value\.setEllipsize\(null\)/);
 });
 
+test("immediate Floating Clock saves cancel pending slider writes and merge from latest settings", () => {
+  assert.match(panel, /const persistSettings = \(nextSettings: ClockSettings\): Promise<void> =>/);
+  assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
+  assert.match(panel, /pendingSettingsRef\.current = null/);
+  assert.match(panel, /latestSettingsRef\.current = nextSettings/);
+  assert.match(panel, /await persistSettings\(\{ \.\.\.latestSettingsRef\.current, lastCountdownMs: ms \}\)/);
+  assert.match(panel, /const currentSettings = latestSettingsRef\.current/);
+  assert.match(panel, /void persistSettings\(\{ \.\.\.currentSettings, lastCountdownMs: ms, presetsMs \}\)/);
+  assert.match(panel, /persistSettings\(\{ \.\.\.latestSettingsRef\.current, compactDigitSizePct:/);
+});
+ 
 test("React applies settings optimistically and ignores stale write completions", () => {
   assert.match(useClock, /const settingsWriteVersion = useRef\(0\)/);
   assert.match(useClock, /setSettings\(next\)/);
