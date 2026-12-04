@@ -892,11 +892,13 @@ final class FloatingClockOverlay {
 
     private int cardWidthPx() {
         if (cardContainer == null) return 0;
+        if (!morphInProgress && params != null && params.width > 0) return params.width;
         return cardContainer.getWidth() > 0 ? cardContainer.getWidth() : cardContainer.getMeasuredWidth();
     }
 
     private int cardHeightPx() {
         if (cardContainer == null) return 0;
+        if (!morphInProgress && params != null && params.height > 0) return params.height;
         return cardContainer.getHeight() > 0 ? cardContainer.getHeight() : cardContainer.getMeasuredHeight();
     }
 
