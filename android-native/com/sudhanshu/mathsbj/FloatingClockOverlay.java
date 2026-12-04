@@ -212,7 +212,7 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         if (!morphInProgress) timerAction.setVisibility(View.VISIBLE);
-        String actionGlyph = expanded ? "↻" : operationRunning ? "■" : "▶";
+        String actionGlyph = expanded ? "↻" : operationRunning ? "Ⅱ" : "▶";
         if (!actionGlyph.equals(timerActionGlyph)) {
             timerActionGlyph = actionGlyph;
             timerAction.animate().cancel();
@@ -227,8 +227,7 @@ final class FloatingClockOverlay {
             }
         }
         timerAction.setContentDescription(expanded ? "Restart timer or countdown"
-            : context.getString(operationRunning
-                ? R.string.floating_clock_stop_timer_description : R.string.floating_clock_start_description));
+            : operationRunning ? "Pause timer or countdown" : "Resume timer or countdown");
         timerAction.setTextColor(Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
@@ -971,7 +970,13 @@ final class FloatingClockOverlay {
             if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
             command(mode, "restart");
         } else {
-            command(mode, "compactCycle");
+            JSONObject current = engine.getState();
+            JSONObject timer = current.optJSONObject("timer");
+            JSONObject countdown = current.optJSONObject("countdown");
+            boolean running = "countdown".equals(mode)
+                ? countdown != null && countdown.optBoolean("running", false)
+                : timer != null && timer.optBoolean("running", false);
+            command(mode, running ? "pause" : "start");
         }
     }
 
