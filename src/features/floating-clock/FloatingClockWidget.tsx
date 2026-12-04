@@ -86,11 +86,9 @@ const FloatingClockWidget = () => {
       }}
     >
       <ModeIcon size={14} aria-label={`${strings[state.mode]} mode`} />
-      <span className="min-w-[66px] text-center font-mono tabular-nums text-sm font-bold">{value}</span>
-      {(state.timer.running || state.countdown.running) && <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-emerald-300" aria-label={strings.running} />}
       <button
         type="button"
-        className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10"
         aria-label={state.mode === 'timer' || state.mode === 'countdown' ? strings.pause : strings.openFloatingClock}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => {
@@ -103,6 +101,7 @@ const FloatingClockWidget = () => {
           ? <Minus size={13} aria-hidden="true" />
           : <Grip size={13} aria-hidden="true" />}
       </button>
+      <span className="min-w-[66px] flex-1 text-center font-mono tabular-nums text-sm font-bold">{value}</span>
       {!pipWindow && (window as PictureInPictureWindow).documentPictureInPicture && (
         <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10"
           aria-label={strings.openPictureInPicture} onPointerDown={(event) => event.stopPropagation()}
