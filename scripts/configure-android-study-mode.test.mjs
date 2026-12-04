@@ -194,7 +194,7 @@ test('extends an existing MainActivity onNewIntent handler without dropping its 
   let activity = await readFile(activityPath, 'utf8');
   activity = activity.replace(
     /\n}\s*$/,
-    `\\n    @Override
+    `\n    @Override
     public void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         if (intent == null) return;
