@@ -26,6 +26,9 @@ test('auth startup settles on auth events and handles session-read failure witho
   const auth = await read('src/contexts/AuthContext.tsx');
 
   assert.match(auth, /authEventReceived = true/);
+  assert.match(auth, /authBootstrapTimer[\s\S]*?\}, 3000\)/);
+  assert.match(auth, /authReadTimedOut/);
+  assert.match(auth, /clearAuthBootstrapTimer\(\)/);
   assert.match(auth, /setLoading\(false\);[\s\S]*startUserSync/);
   assert.match(auth, /if \(!active \|\| authEventReceived\) return/);
   assert.match(auth, /getSession\(\)[\s\S]*\.catch\(\(\) => \{/);
