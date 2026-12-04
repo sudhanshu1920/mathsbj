@@ -488,7 +488,6 @@ final class FloatingClockOverlay {
         captureBaseMetrics(panel);
         float expandedScale = expandedScaleForSize(engine.getSettings().optInt("sizePct", 100));
         applyScaledMetrics(panel, expandedScale);
-        applyCompactScaledMetrics(expandedScale);
     }
 
     void collapseForAppLaunch() {
