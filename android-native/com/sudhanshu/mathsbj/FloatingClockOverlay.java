@@ -219,7 +219,7 @@ final class FloatingClockOverlay {
         boolean countdownMode = "countdown".equals(mode);
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
-        boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
+        boolean operationRunning = timerMode ? timerRunning : countdownMode ? countdownRunning : timerRunning;
         if (!morphInProgress) timerAction.setVisibility(View.VISIBLE);
         String actionGlyph = expanded ? "↻" : operationRunning ? "Ⅱ" : "▶";
         if (!actionGlyph.equals(timerActionGlyph)) {
@@ -483,7 +483,7 @@ final class FloatingClockOverlay {
         JSONObject countdown = state.optJSONObject("countdown");
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
-        boolean active = "timer".equals(mode) ? timerRunning : "countdown".equals(mode) && countdownRunning;
+        boolean active = "timer".equals(mode) ? timerRunning : "countdown".equals(mode) ? countdownRunning : timerRunning;
         panelRunning = active;
         panelLocked = settings.optBoolean("lockPosition", false);
         panelSnapToEdge = settings.optBoolean("snapToEdge", true);
