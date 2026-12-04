@@ -611,19 +611,26 @@ final class FloatingClockOverlay {
             ? (GradientDrawable) cardContainer.getBackground() : background(false, settings);
         float startRadius = surface.getCornerRadius();
         float endRadius = targetExpanded ? dp(22) : Math.min(dp(settings.optInt("cornerRadiusDp", 32)), targetHeight / 2f);
+        final int animationStartWidth = currentWidth;
+        final int animationStartHeight = currentHeight;
+        final int animationTargetWidth = targetWidth;
+        final int animationTargetHeight = targetHeight;
+        final int animationTargetX = targetX;
+        final int animationTargetY = targetY;
+        final float animationTargetDigitTextSize = targetDigitTextSize;
         float actionStartAlpha = startActionAlpha;
         float panelStartAlpha = startPanelAlpha;
         timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(actionStartAlpha);
         if (targetExpanded) runningDot.setVisibility(View.VISIBLE);
-        if (reducedMotion) { finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY, targetDigitTextSize); return; }
+        if (reducedMotion) { finishMorph(targetExpanded, animationTargetWidth, animationTargetHeight, animationTargetX, animationTargetY, animationTargetDigitTextSize); return; }
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         morphAnimator = animator; animator.setDuration(260L);
         animator.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
         animator.addUpdateListener(animation -> {
             if (!attached || morphAnimator != animator) return;
             float t = (Float) animation.getAnimatedValue();
-            int width = Math.max(1, Math.round(currentWidth + (targetWidth - currentWidth) * t));
-            int height = Math.max(1, Math.round(currentHeight + (targetHeight - currentHeight) * t));
+            int width = Math.max(1, Math.round(animationStartWidth + (animationTargetWidth - animationStartWidth) * t));
+            int height = Math.max(1, Math.round(animationStartHeight + (animationTargetHeight - animationStartHeight) * t));
             FrameLayout.LayoutParams frame = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
             frame.width = width; frame.height = height; frame.gravity = Gravity.CENTER; cardContainer.setLayoutParams(frame);
             ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = width;
@@ -634,7 +641,7 @@ final class FloatingClockOverlay {
             params.y = Math.round(startWindowY + (endWindowY - startWindowY) * t);
             surface.setCornerRadius(startRadius + (endRadius - startRadius) * t);
             value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                startDigitTextSize + (targetDigitTextSize - startDigitTextSize) * t);
+                startDigitTextSize + (animationTargetDigitTextSize - startDigitTextSize) * t);
             float outgoing = Math.max(0f, Math.min(1f, t / 0.35f));
             float incoming = Math.max(0f, Math.min(1f, (t - 0.30f) / 0.70f));
             timerAction.setAlpha(targetExpanded ? actionStartAlpha * (1f - outgoing)
