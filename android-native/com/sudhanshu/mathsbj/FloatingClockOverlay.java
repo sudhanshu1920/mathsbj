@@ -558,6 +558,18 @@ final class FloatingClockOverlay {
         expandedTimeCapsule.setBackground(statusSurface);
         expandedTimeCapsule.setClickable(true);
         expandedTimeCapsule.setFocusable(true);
+        expandedTimeCapsule.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                view.animate().cancel();
+                view.setScaleX(0.92f);
+                view.setScaleY(0.92f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
+            }
+            return false;
+        });
         expandedTimeCapsule.setOnClickListener(view -> setExpanded(false));
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
