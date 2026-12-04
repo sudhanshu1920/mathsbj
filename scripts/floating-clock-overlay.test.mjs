@@ -779,6 +779,15 @@ test("React compact preview has no trailing status dot or reserved dot slot", ()
 });
 
 
+test("native and React settings changes merge by changed key without stale full-object overwrites", () => {
+  assert.match(controller, /const patch: Partial<ClockSettings> = \{\}/);
+  assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(engine, /JSONObject defaults = FloatingClockStore\.readSettings\(context\)/);
+  assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
+  assert.match(useClock, /settingsRefreshQueued\.current = true/);
+  assert.match(useClock, /if \(settingsRefreshQueued\.current\)/);
+});
+
 test("native settings refreshes cannot overwrite optimistic or pending settings writes", () => {
   assert.match(useClock, /const settingsWritePending = useRef\(false\)/);
   assert.match(useClock, /const settingsVersionAtStart = settingsWriteVersion\.current/);
