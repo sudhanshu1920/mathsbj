@@ -265,6 +265,21 @@ final class FloatingClockOverlay {
         updateLayout();
     }
 
+    void onConfigurationChanged() {
+        if (!attached) return;
+        // Display bounds, density and safe insets may have changed. Invalidate
+        // cached measurements so refresh() remeasures the compact or expanded
+        // card against the new display instead of merely clamping old bounds.
+        appliedSizePct = -1;
+        appliedCompactWidthDp = -1;
+        appliedCompactHeightDp = -1;
+        refresh();
+        if (!attached) return;
+        clampPosition();
+        updateLayout();
+        savePosition();
+    }
+
     void flash() {
         if (!attached) return;
         cardContainer.setBackground(background(true));
