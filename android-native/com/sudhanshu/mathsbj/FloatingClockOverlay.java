@@ -527,7 +527,6 @@ final class FloatingClockOverlay {
         cancelMorphAnimator();
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
-        snapAnimating = false;
         timerAction.animate().cancel();
         timerAction.setScaleX(1f);
         timerAction.setScaleY(1f);
