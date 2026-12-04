@@ -564,7 +564,8 @@ final class FloatingClockOverlay {
         int endWindowY = targetY - (maximumHeight - targetHeight) / 2;
         params.width = maximumWidth; params.height = maximumHeight; params.x = startWindowX; params.y = startWindowY;
         cardContainer.setLayerType(View.LAYER_TYPE_HARDWARE, null); updateLayout();
-        appliedSizePct = requestedSizePct;
+        // Keep the applied value in the same normalized scale domain used by applyScaleAndPalette().
+        appliedSizePct = targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
         appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
         applyCompactDigitScale(targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct);
