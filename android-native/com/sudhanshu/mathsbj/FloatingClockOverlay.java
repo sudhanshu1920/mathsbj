@@ -976,6 +976,9 @@ final class FloatingClockOverlay {
             boolean running = "countdown".equals(mode)
                 ? countdown != null && countdown.optBoolean("running", false)
                 : timer != null && timer.optBoolean("running", false);
+            if ("countdown".equals(mode) && countdown != null && countdown.optBoolean("finished", false)) {
+                service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+            }
             command(mode, running ? "pause" : "start");
         }
     }
