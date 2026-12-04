@@ -100,9 +100,9 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning/);
+  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning \? "Ⅱ" : "▶"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, "compactCycle"\)/);
+  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, running \? "pause" : "start"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
 });
 
@@ -251,7 +251,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
-test("compact control is exactly one binary Start/Stop toggle", () => {
+test("compact control reflects pause and resume while monotonic engine actions remain stable", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
   assert.match(timer, /"compactCycle"\.equals\(action\)/);
@@ -266,9 +266,9 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   assert.match(countdown, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
-  assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
   assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning/);
-  assert.match(overlay, /floating_clock_stop_timer_description[\s\S]*floating_clock_start_description/);
+  assert.match(overlay, /Pause timer or countdown[\s\S]*Resume timer or countdown/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.doesNotMatch(refresh, /operationStopped|floating_clock_reset_description/);
   const expandedPanel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
