@@ -264,7 +264,11 @@ final class FloatingClockOverlay {
             if (waveformRight != null) waveformRight.stop();
             rebuildPanelContent(mode, state, settings, displayMs);
         }
-        if (expandedTime != null && expanded) expandedTime.setText(statusLabel(mode, running, state));
+        if (expandedTime != null && expanded) {
+            String status = statusLabel(mode, running, state);
+            if (settings.optBoolean("lockPosition", false)) status += "  ·  🔒";
+            expandedTime.setText(status);
+        }
         applyDigitPosition(settings, timerMode || countdownMode);
         applyCompactControlCustomization(settings);
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
@@ -530,7 +534,9 @@ final class FloatingClockOverlay {
         expandedTime.setIncludeFontPadding(false);
         expandedTime.setSingleLine(true);
         expandedTime.setPadding(dp(15), dp(7), dp(15), dp(7));
-        expandedTime.setText(statusLabel(mode, active, state));
+        String status = statusLabel(mode, active, state);
+        if (settings.optBoolean("lockPosition", false)) status += "  ·  🔒";
+        expandedTime.setText(status);
         GradientDrawable statusSurface = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{Color.argb(185, 11, 67, 54), Color.argb(205, 5, 35, 32)});
@@ -1588,10 +1594,7 @@ final class FloatingClockOverlay {
     private String statusLabel(String mode, boolean running, JSONObject state) {
         if ("clock".equals(mode)) return "CLOCK  ·  LIVE";
         if ("countdown".equals(mode)) return running ? "COUNTDOWN  ·  RUNNING" : "COUNTDOWN  ·  PAUSED";
-        JSONObject timer = state.optJSONObject("timer");
-        JSONArray laps = timer == null ? null : timer.optJSONArray("laps");
-        int lapCount = laps == null ? 0 : laps.length();
-        return "TIMER  ·  " + (running ? "RUNNING" : "PAUSED") + "  ·  LAP " + lapCount;
+        return "TIMER  ·  " + (running ? "RUNNING" : "PAUSED");
     }
 
     private TextView iconText(String text, String description) {
