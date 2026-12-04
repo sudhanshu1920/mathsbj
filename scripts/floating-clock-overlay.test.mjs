@@ -746,6 +746,15 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
 });
 
 
+test("WindowManager detach synchronizes overlay visibility, notification and WebView state", () => {
+  const updateLayout = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate(");
+  assert.match(updateLayout, /catch \(WindowManager\.BadTokenException \| IllegalArgumentException \| SecurityException error\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
+  const unavailable = between(service, "void onOverlayWindowUnavailable()", "void refreshCountdownAlarm()");
+  assert.match(unavailable, /engine\.setVisible\(false\)/);
+  assert.match(unavailable, /updateOngoingNotification\(\)/);
+  assert.match(unavailable, /FloatingClockPlugin\.emitVisibility\(false\)/);
+});
+
 test("expanded panel rebuild never reapplies compact header metrics", () => {
   const rebuild = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   assert.match(rebuild, /applyScaledMetrics\(panel, expandedScale\)/);
