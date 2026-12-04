@@ -58,12 +58,15 @@ test('configures complete installed-app visibility, native services and Capacito
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const result = await configureAndroidStudyMode(root);
-  assert.equal(result.javaFiles, 23);
+  assert.equal(result.javaFiles, 24);
   assert.equal(result.foregroundMonitoring, 'usage-access-only');
   assert.deepEqual(result.variants, ['universal']);
   assert.equal(result.packageVisibility, 'all-installed-packages');
   assert.equal(result.localUsageAnalytics, true);
   assert.equal(result.floatingClock, true);
+  const iconHelper = await readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/FloatingClockIcons.java'), 'utf8');
+  assert.match(iconHelper, /class FloatingClockIcons/);
+  assert.match(iconHelper, /ImageView\.ScaleType\.FIT_CENTER/);
 
   const manifestPath = path.join(root, 'app/src/main/AndroidManifest.xml');
   const activityPath = path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/MainActivity.java');
