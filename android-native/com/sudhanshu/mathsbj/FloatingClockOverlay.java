@@ -1006,7 +1006,7 @@ final class FloatingClockOverlay {
         int previousHeight = cardContainer.getHeight();
         boolean dimensionsChanged = compactWidthDp != appliedCompactWidthDp
             || compactHeightDp != appliedCompactHeightDp;
-        if (!expanded && dimensionsChanged) {
+        if (dimensionsChanged) {
             ViewMetrics headerBase = baseMetrics.get(header);
             ViewMetrics dateBase = baseMetrics.get(date);
             if (headerBase != null) {
@@ -1221,16 +1221,17 @@ final class FloatingClockOverlay {
         // Scale the user's fine offsets with the widget, then clamp each
         // control to the card's usable inner bounds to prevent edge collisions.
         int headerWidth = header.getWidth() > 0 ? header.getWidth()
-            : dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * Math.round(widgetScale * 100f) / 100;
+            : Math.round(dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * widgetScale);
         int headerHeight = header.getHeight() > 0 ? header.getHeight()
-            : dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38))));
+            : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * widgetScale);
         float safeMargin = dp(3) * widgetScale;
         float minimumX = safeMargin - logicalLeft;
         float maximumX = Math.max(minimumX,
             headerWidth - logicalLeft - targetWidth - safeMargin);
         float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
-        float minimumY = Math.min(0f, (headerHeight - targetHeight) / 2f - safeMargin);
-        float maximumY = Math.max(0f, (headerHeight - targetHeight) / 2f - safeMargin);
+        float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - safeMargin);
+        float minimumY = -verticalRoom;
+        float maximumY = verticalRoom;
         float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
         float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
         float translationY = Math.max(minimumY, Math.min(maximumY, requestedY));
