@@ -4,6 +4,7 @@ import test from "node:test";
 
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
 const plugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
+const useClock = readFileSync(new URL("../src/features/floating-clock/useFloatingClock.ts", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockEngine.java", import.meta.url), "utf8");
 const store = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockStore.java", import.meta.url), "utf8");
 const service = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockService.java", import.meta.url), "utf8");
@@ -659,4 +660,30 @@ test("Floating Clock slider bridge updates are coalesced per animation frame", (
 
 test("native open action retains the route event until the WebView listener is ready", () => {
   assert.match(plugin, /notifyListeners\("openFloatingClock", new JSObject\(\), true\)/);
+});
+
+
+test("expanded countdown uses a dedicated add-minute action and timer uses a flag lap action", () => {
+  const panelContent = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
+  assert.match(panelContent, /if \("countdown"\.equals\(mode\)\)/);
+  assert.match(panelContent, /addIconButton\(actionRow, "\+1m"/);
+  assert.match(panelContent, /this::addMinute/);
+  assert.match(panelContent, /addIconButton\(actionRow, "\\u2691"/);
+  assert.match(overlay, /command\.put\("addMs", 60_000L\)/);
+});
+
+test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
+  assert.match(overlay, /float translationX = dp\(safeX\) \* widgetScale/);
+  assert.match(overlay, /float verticalRoom = Math\.max\(0f, \(headerHeight - targetHeight\) \/ 2f - safeMargin\)/);
+  assert.match(overlay, /float scaleFactor = safeWidgetSize \/ 100f/);
+  assert.match(overlay, /dp\(requestedX\) \* scaleFactor/);
+  assert.match(overlay, /Math\.min\(radiusPx, maximumRadius\)/);
+  assert.match(overlay, /value\.setMaxLines\(1\)/);
+  assert.match(overlay, /value\.setEllipsize\(null\)/);
+});
+
+test("React applies settings optimistically and ignores stale write completions", () => {
+  assert.match(useClock, /const settingsWriteVersion = useRef\(0\)/);
+  assert.match(useClock, /setSettings\(next\)/);
+  assert.match(useClock, /writeVersion === settingsWriteVersion\.current/);
 });
