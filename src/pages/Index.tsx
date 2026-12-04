@@ -1296,7 +1296,7 @@ const Index = () => {
         <Watermark />
         <div
           ref={appFrameScrollRef}
-          className={learningState.activeTopic === 'floating-clock'
+          className={tab === 'learn' && learningState.activeTopic === 'floating-clock'
             ? 'app-frame-scroll app-frame-scroll--floating-clock'
             : 'app-frame-scroll'}
           onPointerDown={handleSectionPointerDown}
