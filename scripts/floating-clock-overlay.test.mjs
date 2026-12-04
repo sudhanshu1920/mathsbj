@@ -661,6 +661,8 @@ test("Floating Clock slider bridge updates are coalesced per animation frame", (
 
 test("native open action retains the route event until the WebView listener is ready", () => {
   assert.match(plugin, /notifyListeners\("openFloatingClock", new JSObject\(\), true\)/);
+  assert.match(plugin, /pendingOpenFloatingClock = true/);
+  assert.match(plugin, /if \(pendingOpenFloatingClock\)/);
 });
 
 
