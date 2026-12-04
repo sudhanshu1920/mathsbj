@@ -68,6 +68,7 @@ final class FloatingClockOverlay {
     private WaveformView waveformRight;
     private WindowManager.LayoutParams params;
     private boolean attached;
+    private boolean dismissing;
     private boolean expanded;
     private float downX;
     private float downY;
@@ -163,6 +164,13 @@ final class FloatingClockOverlay {
 
     boolean show() {
         if (attached) {
+            if (dismissing) {
+                cardContainer.animate().cancel();
+                dismissing = false;
+                cardContainer.setAlpha(1f);
+                cardContainer.setScaleX(1f);
+                cardContainer.setScaleY(1f);
+            }
             refresh();
             return true;
         }
@@ -184,7 +192,7 @@ final class FloatingClockOverlay {
         }
     }
 
-    boolean isVisible() { return attached; }
+    boolean isVisible() { return attached && !dismissing; }
 
     void refresh() {
         if (!attached) return;
@@ -325,7 +333,8 @@ final class FloatingClockOverlay {
     }
 
     void dismissAnimated() {
-        if (!attached) return;
+        if (!attached || dismissing) return;
+        dismissing = true;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
         cancelMorphAnimator();
@@ -338,12 +347,13 @@ final class FloatingClockOverlay {
         cardContainer.animate().cancel();
         cardContainer.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f)
             .setDuration(140L).withEndAction(() -> {
-                if (attached) dismiss();
+                if (attached && dismissing) dismiss();
             }).start();
     }
 
     void dismiss() {
         if (!attached) return;
+        dismissing = false;
         attached = false;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
