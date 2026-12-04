@@ -320,13 +320,31 @@ final class FloatingClockOverlay {
         }, 700L);
     }
 
+    void dismissAnimated() {
+        if (!attached) return;
+        handler.removeCallbacks(collapse);
+        handler.removeCallbacks(snapFrame);
+        cancelMorphAnimator();
+        if (waveformLeft != null) waveformLeft.stop();
+        if (waveformRight != null) waveformRight.stop();
+        if (reducedMotion || cardContainer == null) {
+            dismiss();
+            return;
+        }
+        cardContainer.animate().cancel();
+        cardContainer.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f)
+            .setDuration(140L).withEndAction(() -> {
+                if (attached) dismiss();
+            }).start();
+    }
+
     void dismiss() {
         if (!attached) return;
         attached = false;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
         cancelMorphAnimator();
-        if (panel != null) panel.animate().cancel();
+        if (panel != null) panel.animate().cancel();\n        if (cardContainer != null) cardContainer.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
         try { windowManager.removeViewImmediate(root); }
