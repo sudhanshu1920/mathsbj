@@ -144,6 +144,9 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   assert.match(transition, /params\.width = maximumWidth; params\.height = maximumHeight/);
   assert.match(transition, /frame\.width = width; frame\.height = height/);
   assert.match(transition, /surface\.setCornerRadius\(startRadius \+ \(endRadius - startRadius\) \* t\)/);
+  assert.match(transition, /float startDigitTextSize = value\.getTextSize\(\)/);
+  assert.match(transition, /startDigitTextSize \+ \(targetDigitTextSize - startDigitTextSize\) \* t/);
+  assert.match(overlay, /finishMorph\(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize\)/);
   assert.match(transition, /float outgoing = Math\.max\(0f, Math\.min\(1f, t \/ 0\.35f\)\)/);
   assert.match(transition, /float incoming = Math\.max\(0f, Math\.min\(1f, \(t - 0\.30f\) \/ 0\.70f\)\)/);
   assert.match(transition, /updateLayout\(\)/);
