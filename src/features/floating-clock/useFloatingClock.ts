@@ -13,8 +13,10 @@ export function useFloatingClock() {
   const [stateLoading, setStateLoading] = useState(controller.native);
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
   const settingsWriteVersion = useRef(0);
+  const settingsWritePending = useRef(false);
 
   const refresh = useCallback(async () => {
+    const settingsVersionAtStart = settingsWriteVersion.current;
     setPermissionsLoading(controller.native);
     setStateLoading(controller.native);
     try {
@@ -25,7 +27,9 @@ export function useFloatingClock() {
       ]);
       setState(nextState);
       setPermissions(nextPermissions);
-      setSettings(nextSettings);
+      if (settingsVersionAtStart === settingsWriteVersion.current && !settingsWritePending.current) {
+        setSettings(nextSettings);
+      }
       setPermissionsLoading(false);
       setStateLoading(false);
     } catch {
@@ -39,9 +43,12 @@ export function useFloatingClock() {
     const update = (next: ClockState) => {
       if (!active) return;
       setState(next);
-      if (controller.native) {
+      if (controller.native && !settingsWritePending.current) {
+        const settingsVersionAtStart = settingsWriteVersion.current;
         void controller.refreshSettings().then((nextSettings) => {
-          if (active) setSettings(nextSettings);
+          if (active && !settingsWritePending.current && settingsVersionAtStart === settingsWriteVersion.current) {
+            setSettings(nextSettings);
+          }
         }).catch(() => toast.error(FLOATING_CLOCK_STRINGS.refreshError));
       }
     };
@@ -71,12 +78,19 @@ export function useFloatingClock() {
   }, [controller]);
   const saveSettings = useCallback(async (next: ClockSettings) => {
     const writeVersion = ++settingsWriteVersion.current;
+    settingsWritePending.current = true;
     setSettings(next);
     try {
       await controller.saveSettings(next);
-      if (writeVersion === settingsWriteVersion.current) setSettings(controller.getSettings());
+      if (writeVersion === settingsWriteVersion.current) {
+        settingsWritePending.current = false;
+        setSettings(controller.getSettings());
+      }
     } catch {
-      if (writeVersion === settingsWriteVersion.current) setSettings(controller.getSettings());
+      if (writeVersion === settingsWriteVersion.current) {
+        settingsWritePending.current = false;
+        setSettings(controller.getSettings());
+      }
       toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
     }
   }, [controller]);
