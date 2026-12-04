@@ -1254,10 +1254,13 @@ final class FloatingClockOverlay {
 
         // Scale the user's fine offsets with the widget, then clamp each
         // control to the card's usable inner bounds to prevent edge collisions.
-        int headerWidth = header.getWidth() > 0 ? header.getWidth()
-            : Math.round(dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * widgetScale);
-        int headerHeight = header.getHeight() > 0 ? header.getHeight()
-            : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * widgetScale);
+        ViewGroup.LayoutParams headerParams = header.getLayoutParams();
+        int headerWidth = headerParams != null && headerParams.width > 0 ? headerParams.width
+            : header.getWidth() > 0 ? header.getWidth()
+                : Math.round(dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * widgetScale);
+        int headerHeight = headerParams != null && headerParams.height > 0 ? headerParams.height
+            : header.getHeight() > 0 ? header.getHeight()
+                : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * widgetScale);
         float safeMargin = dp(3) * widgetScale;
         float minimumX = safeMargin - logicalLeft;
         float maximumX = Math.max(minimumX,
