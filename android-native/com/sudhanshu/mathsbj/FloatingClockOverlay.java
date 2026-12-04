@@ -536,7 +536,10 @@ final class FloatingClockOverlay {
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
         appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
         morphInProgress = true;
-        if (targetExpanded) panel.setVisibility(View.VISIBLE);
+        if (targetExpanded) {
+            panelMode = "";
+            panel.setVisibility(View.VISIBLE);
+        }
         refresh();
         float expandedScale = expandedScaleForSize(requestedSizePct);
         int compactWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184)));
