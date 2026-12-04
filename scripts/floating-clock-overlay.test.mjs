@@ -116,9 +116,9 @@ test("compact timer digits use the full capsule as a stable mathematical center 
   assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
   assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
   assert.match(compactHeader, /headerControls\.addView\(runningDot, new LinearLayout\.LayoutParams\(dp\(10\), dp\(30\)\)\)/);
-  assert.match(compactHeader, /headerControls\.addView\(runningDot, new LinearLayout\.LayoutParams\(dp\(10\), dp\(30\)\)\)/);
+  assert.doesNotMatch(compactHeader, /Gravity\.END|headerEndControls|collapseGlyph/);
   assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
-  assert.match(compactHeader, /Gravity\.END \| Gravity\.CENTER_VERTICAL/);
+  assert.doesNotMatch(compactHeader, /Gravity\.END/);
   assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
@@ -477,7 +477,7 @@ test("Learning Mode Floating Clock page preview remains fixed when compact timer
 test("compact appearance settings do not scale or dim the expanded floating panel", () => {
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.match(refresh, /cardContainer\.setAlpha\(1f\)/);
-  assert.match(refresh, /applyCompactOpacity\(settings\)/);
+  assert.match(refresh, /applyAppearanceImmediate\(settings\)/);
 
   const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
   assert.match(scaling, /int sizePct = expanded \? Math\.round\(expandedScaleForSize\(requestedSizePct\) \* 100f\)/);
@@ -550,7 +550,7 @@ test("native settings updates preserve compact logo and action button size and p
 });
 
 test("reversing a collapse preserves the current panel opacity and morph transform", () => {
-  const transition = between(overlay, "private void setExpanded(boolean value)", "private void command(");
+  const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
   assert.match(transition, /float startPanelAlpha = panelWasVisible \? panel\.getAlpha\(\) : 0f/);
   assert.match(transition, /float startActionAlpha = timerAction\.getVisibility\(\) == View\.VISIBLE \? timerAction\.getAlpha\(\) : 0f/);
