@@ -697,12 +697,13 @@ test("Floating Clock uses a locked viewport shell with one header inset and an i
   assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
 });
 
-test("native overlay assigns intrinsic bounds to every custom icon drawable", () => {
-  assert.equal((overlay.match(/setCompoundDrawablesWithIntrinsicBounds\(null,/g) ?? []).length, 3);
-  assert.doesNotMatch(overlay, /setCompoundDrawables\(null,\s*new OverlayVectorDrawable/);
+test("native overlay routes every custom icon through explicit drawable bounds", () => {
+  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4);
+  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
+  assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
   assert.match(overlay, /case "↺":\s*case "↻":/);
-  assert.match(overlay, /getIntrinsicWidth\(\) \{ return size; \}/);
-  assert.match(overlay, /getIntrinsicHeight\(\) \{ return size; \}/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
 
@@ -756,7 +757,8 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
-  assert.match(overlay, /new OverlayVectorDrawable\(icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /setTopIcon\(button, icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
