@@ -891,14 +891,21 @@ const Index = () => {
     let disposed = false;
     let listenerHandle: { remove: () => Promise<void> } | null = null;
     let routeListener: { remove: () => Promise<void> } | null = null;
-    const routeListenerPromise = registerPlugin<{
-      addListener: (eventName: 'openFloatingClock', listener: () => void) => Promise<{ remove: () => Promise<void> }>;
-    }>('FloatingClock').addListener('openFloatingClock', () => {
-      if (!disposed) openLearningFromStudyShield('mathmaster://learn?floatingClock=1');
-    });
-    void routeListenerPromise.then((handle) => {
-      if (disposed) void handle.remove();
-      else routeListener = handle;
+    const floatingClockPlugin = registerPlugin<{
+      addListener: (eventName: 'openFloatingClock' | 'navigateToHome', listener: () => void) => Promise<{ remove: () => Promise<void> }>;
+    }>('FloatingClock');
+    const routeListenerPromise = Promise.all([
+      floatingClockPlugin.addListener('openFloatingClock', () => {
+        if (!disposed) openLearningFromStudyShield('mathmaster://learn?floatingClock=1');
+      }),
+      floatingClockPlugin.addListener('navigateToHome', () => {
+        if (!disposed) openLearningFromStudyShield('mathmaster://learn?target_route=home');
+      }),
+    ]);
+    void routeListenerPromise.then((handles) => {
+      const composite = { remove: async () => { await Promise.all(handles.map((handle) => handle.remove())); } };
+      if (disposed) void composite.remove();
+      else routeListener = composite;
     }).catch(() => undefined);
     const listenerPromise = App.addListener('appUrlOpen', ({ url }) => {
       if (!disposed) openLearningFromStudyShield(url);
