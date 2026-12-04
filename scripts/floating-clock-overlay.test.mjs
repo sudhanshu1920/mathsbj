@@ -672,6 +672,7 @@ test("Floating Clock uses an explicit locked viewport shell with one safe-area i
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
   assert.match(index, /app-frame-scroll--floating-clock/);
+  assert.match(index, /tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
   assert.match(index, /w-full min-w-0 px-0 pt-0 relative z-10 flex-1 grid grid-cols-1/);
   assert.match(index, /scrollContainer\.scrollTop = 0/);
   assert.doesNotMatch(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)/);
