@@ -1121,8 +1121,8 @@ final class FloatingClockOverlay {
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
         int requestedSizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
         int sizePct = expanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
-        int radiusDp = expanded ? 25 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
-        float radiusPx = dp(radiusDp) * sizePct / 100f;
+        int radiusDp = expanded ? 22 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
+        float radiusPx = expanded ? dp(radiusDp) : dp(radiusDp) * sizePct / 100f;
         int measuredWidth = cardWidthPx();
         int measuredHeight = cardHeightPx();
         if (measuredWidth <= 0) {
