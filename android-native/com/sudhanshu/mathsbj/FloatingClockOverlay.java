@@ -429,43 +429,38 @@ final class FloatingClockOverlay {
         panelLocked = settings.optBoolean("lockPosition", false);
 
         LinearLayout modeRow = row();
-        addIconButton(modeRow, "\u23f1\uFE0E", context.getString(R.string.floating_clock_timer_mode),
-            () -> setMode("timer"), "timer".equals(mode));
-        addIconButton(modeRow, "\u231b\uFE0E", context.getString(R.string.floating_clock_countdown_mode),
-            () -> setMode("countdown"), "countdown".equals(mode));
-        addIconButton(modeRow, "\u2302", context.getString(R.string.floating_clock_open_app_description),
-            () -> service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP)), false);
-        addIconButton(modeRow, "\u2715", context.getString(R.string.floating_clock_hide_description),
-            () -> service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_HIDE)), false);
+        addIconButton(modeRow, "◷", "Timer mode", () -> setMode("timer"), "timer".equals(mode));
+        addIconButton(modeRow, "⌛", "Countdown mode", () -> setMode("countdown"), "countdown".equals(mode));
+        addIconButton(modeRow, "⌂", "Open Math Master Home", () -> {
+            collapseForAppLaunch();
+            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_OPEN_APP));
+        }, false);
+        addIconButton(modeRow, "×", "Turn floating clock off", () ->
+            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_HIDE)), false);
         panel.addView(modeRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
 
         LinearLayout actionRow = row();
+        String targetMode = "countdown".equals(mode) ? "countdown" : "timer";
         String toggleDescription = active
             ? context.getString(R.string.floating_clock_pause_description)
             : context.getString(R.string.floating_clock_start_description);
-        addIconButton(actionRow, active ? "\u275a\u275a" : "\u25b6", toggleDescription, () -> {
-            String target = "clock".equals(mode) ? "timer" : mode;
-            if ("clock".equals(mode)) setMode(target);
-            command(target, active ? "pause" : "start");
+        addIconButton(actionRow, active ? "Ⅱ" : "▶", toggleDescription, () -> {
+            if ("countdown".equals(targetMode)) {
+                service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+                JSONObject current = engine.getState().optJSONObject("countdown");
+                if (current != null && current.optBoolean("finished", false)) command(targetMode, "restart");
+                else command(targetMode, active ? "pause" : "start");
+            } else command(targetMode, active ? "pause" : "start");
         }, active);
-        addIconButton(actionRow, "\u21ba", context.getString(R.string.floating_clock_reset_description), () -> {
-            String target = "countdown".equals(mode) ? "countdown" : "timer";
-            if ("clock".equals(mode)) setMode(target);
-            command(target, "reset");
+        addIconButton(actionRow, "↺", context.getString(R.string.floating_clock_reset_description), () -> {
+            if ("countdown".equals(targetMode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+            command(targetMode, "reset");
         }, false);
-        boolean canLap = "timer".equals(mode) && timerRunning;
-        if ("countdown".equals(mode)) {
-            addIconButton(actionRow, "+1m", context.getString(R.string.floating_clock_add_minute_description),
-                this::addMinute, false, true);
-        } else {
-            addIconButton(actionRow, "\u2691", context.getString(R.string.floating_clock_lap_description),
-                () -> command("timer", "lap"), false, canLap);
-        }
-        addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
-            String target = "countdown".equals(mode) ? "countdown" : "timer";
-            if ("clock".equals(mode)) setMode(target);
-            command(target, "stop");
-        }, false);
+        boolean snapEnabled = settings.optBoolean("snapToEdge", true);
+        addIconButton(actionRow, "⌖", "Snap to edge", this::toggleSnapToEdge, snapEnabled);
+        boolean locked = settings.optBoolean("lockPosition", false);
+        addIconButton(actionRow, locked ? "▣" : "▢", locked ? "Unlock position" : "Lock position",
+            () -> toggleLock(engine.getSettings()), locked);
         panel.addView(actionRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
 
         LinearLayout waveformRow = row();
@@ -752,8 +747,25 @@ final class FloatingClockOverlay {
             next.put("lockPosition", !settings.optBoolean("lockPosition", false));
             engine.updateSettings(next);
             refresh();
+            FloatingClockPlugin.emitState(engine.getState());
+            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_UPDATE));
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update position lock.", error);
+        }
+    }
+
+    private void toggleSnapToEdge() {
+        try {
+            JSONObject next = engine.getSettings();
+            boolean enabled = !next.optBoolean("snapToEdge", true);
+            next.put("snapToEdge", enabled);
+            engine.updateSettings(next);
+            refresh();
+            if (enabled) snapToNearestEdge();
+            FloatingClockPlugin.emitState(engine.getState());
+            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_UPDATE));
+        } catch (org.json.JSONException error) {
+            android.util.Log.e("FloatingClockOverlay", "Could not update snap preference.", error);
         }
     }
 
@@ -902,7 +914,8 @@ final class FloatingClockOverlay {
             setMode("timer");
             mode = "timer";
         }
-        command(mode, "compactCycle");
+        if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+        command(mode, "restart");
     }
 
     private void snapToNearestEdge() {
