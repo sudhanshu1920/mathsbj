@@ -297,6 +297,20 @@ public final class FloatingClockService extends Service {
         engine.setVisible(false);
         updateOngoingNotification();
         FloatingClockPlugin.emitVisibility(false);
+        // Keep the service alive just long enough for the 140ms exit animation.
+        // A running timer or completion alert still owns the foreground service.
+        if (!engine.shouldRunService() && !alerting) {
+            handler.postDelayed(() -> {
+                if (engine != null && !engine.shouldRunService() && !alerting) {
+                    handler.removeCallbacks(tick);
+                    if (foregroundStarted) {
+                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                        foregroundStarted = false;
+                    }
+                    stopSelf();
+                }
+            }, 180L);
+        }
     }
 
     private void updateAlarm() {
