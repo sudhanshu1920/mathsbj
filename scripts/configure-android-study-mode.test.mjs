@@ -185,3 +185,33 @@ test('production signed APK workflow generates native Study Mode sources before 
     'Study Mode native sources must be generated before the release APK compilation step',
   );
 });
+
+
+test('extends an existing MainActivity onNewIntent handler without dropping its lifecycle callback', async (t) => {
+  const root = await createAndroidFixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const activityPath = path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/MainActivity.java');
+  let activity = await readFile(activityPath, 'utf8');
+  activity = activity.replace(
+    '\\n}',
+    `\\n    @Override
+    public void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null) return;
+    }
+}`,
+  );
+  await writeFile(activityPath, activity);
+
+  await configureAndroidStudyMode(root);
+  const configured = await readFile(activityPath, 'utf8');
+  assert.equal((configured.match(/public void onNewIntent/g) || []).length, 1);
+  assert.equal((configured.match(/super\\.onNewIntent\\(intent\\);/g) || []).length, 1);
+  assert.equal((configured.match(/setIntent\\(intent\\);/g) || []).length, 1);
+  assert.equal((configured.match(/FloatingClockPlugin\\.emitOpenFloatingClock\\(\\)/g) || []).length, 1);
+  assert.match(configured, /mathmaster[\\s\\S]*floatingClock/);
+
+  await configureAndroidStudyMode(root);
+  const repeated = await readFile(activityPath, 'utf8');
+  assert.equal((repeated.match(/FloatingClockPlugin\\.emitOpenFloatingClock\\(\\)/g) || []).length, 1);
+});
