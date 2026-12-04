@@ -193,8 +193,8 @@ test('extends an existing MainActivity onNewIntent handler without dropping its 
   const activityPath = path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/MainActivity.java');
   let activity = await readFile(activityPath, 'utf8');
   activity = activity.replace(
-    '\n}',
-    `\n    @Override
+    /\\n}\\s*$/,
+    `\\n    @Override
     public void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         if (intent == null) return;
