@@ -4395,9 +4395,9 @@ html.desktop-mode .study-mode-page {
   isolation: isolate;
   flex: 0 0 auto;
   width: 100%;
-  min-height: calc(var(--app-topbar-min-height) + max(28px, env(safe-area-inset-top, 0px)));
+  min-height: calc(var(--app-topbar-min-height) + env(safe-area-inset-top, 0px));
   margin: 0;
-  padding: max(28px, env(safe-area-inset-top, 0px)) var(--app-topbar-pad-x) var(--app-topbar-pad-y);
+  padding: env(safe-area-inset-top, 0px) var(--app-topbar-pad-x) var(--app-topbar-pad-y);
   border: 0;
   border-bottom: 1px solid hsl(var(--border) / 0.55);
   border-radius: 0;
