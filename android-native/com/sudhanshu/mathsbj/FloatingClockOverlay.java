@@ -206,10 +206,13 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         if (!morphInProgress) timerAction.setVisibility(View.VISIBLE);
-        String actionGlyph = expanded ? "↻" : operationRunning ? "\\u25a0" : "\\u25b6";
-        if (!actionGlyph.contentEquals(timerAction.getText())) {
+        String actionGlyph = expanded ? "↻" : operationRunning ? "■" : "▶";
+        if (!actionGlyph.equals(timerActionGlyph)) {
+            timerActionGlyph = actionGlyph;
             timerAction.animate().cancel();
-            timerAction.setText("");\n            timerAction.setCompoundDrawables(null, new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
+            timerAction.setText("");
+            timerAction.setCompoundDrawables(null,
+                new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -217,7 +220,9 @@ final class FloatingClockOverlay {
                 timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
             }
         }
-        timerAction.setContentDescription(expanded ? "Restart timer or countdown" : context.getString(operationRunning\n            ? R.string.floating_clock_stop_timer_description : R.string.floating_clock_start_description));
+        timerAction.setContentDescription(expanded ? "Restart timer or countdown"
+            : context.getString(operationRunning
+                ? R.string.floating_clock_stop_timer_description : R.string.floating_clock_start_description));
         timerAction.setTextColor(Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
