@@ -269,19 +269,21 @@ class NativeFloatingClockController implements FloatingClockController {
   readonly native = true;
   private settings = clampSettings(readSaved().settings);
   private settingsRevision = 0;
+  private settingsReadSequence = 0;
   private settingsWriteQueue: Promise<void> = Promise.resolve();
 
   async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
   async refreshSettings(): Promise<ClockSettings> {
+    const readSequence = ++this.settingsReadSequence;
     const revisionAtStart = this.settingsRevision;
     // Never read native settings while an earlier write is still in flight.
     await this.settingsWriteQueue;
-    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
 
     const refreshed = clampSettings(await NativeFloatingClock.getSettings());
-    // A save may have started while the native read was pending.
-    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+    // Ignore stale reads when a newer native state event or a JS write has arrived.
+    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
 
     this.settings = refreshed;
     try {
