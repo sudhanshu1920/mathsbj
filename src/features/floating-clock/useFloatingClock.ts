@@ -57,7 +57,9 @@ export function useFloatingClock() {
           if (active && !settingsWritePending.current && settingsVersionAtStart === settingsWriteVersion.current) {
             setSettings(nextSettings);
           }
-        }).catch(() => toast.error(FLOATING_CLOCK_STRINGS.refreshError));
+        }).catch(() => {
+          if (active) toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+        });
       }
     };
     const listeners = Promise.all([
