@@ -65,8 +65,8 @@ export function useFloatingClock() {
     const listeners = Promise.all([
       controller.addListener('stateChanged', update),
       controller.addListener('overlayVisibilityChanged', update),
-      controller.addListener('permissionsChanged', () => { void refresh(); }),
-      App.addListener('resume', () => { void refresh(); }),
+      controller.addListener('permissionsChanged', () => { if (active) void refresh(); }),
+      App.addListener('resume', () => { if (active) void refresh(); }),
     ]);
     const tick = window.setInterval(() => {
       if (!controller.native) void controller.getState().then(update);
