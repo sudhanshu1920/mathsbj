@@ -14,8 +14,10 @@ export function useFloatingClock() {
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
   const settingsWriteVersion = useRef(0);
   const settingsWritePending = useRef(false);
+  const refreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestSequence = ++refreshSequence.current;
     const settingsVersionAtStart = settingsWriteVersion.current;
     setPermissionsLoading(controller.native);
     setStateLoading(controller.native);
@@ -25,15 +27,21 @@ export function useFloatingClock() {
         controller.getPermissionStatus(),
         controller.refreshSettings(),
       ]);
+      if (requestSequence !== refreshSequence.current) return;
       setState(nextState);
       setPermissions(nextPermissions);
       if (settingsVersionAtStart === settingsWriteVersion.current && !settingsWritePending.current) {
         setSettings(nextSettings);
       }
-      setPermissionsLoading(false);
-      setStateLoading(false);
     } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+      if (requestSequence === refreshSequence.current) {
+        toast.error(FLOATING_CLOCK_STRINGS.refreshError);
+      }
+    } finally {
+      if (requestSequence === refreshSequence.current) {
+        setPermissionsLoading(false);
+        setStateLoading(false);
+      }
     }
   }, [controller]);
 
@@ -64,6 +72,7 @@ export function useFloatingClock() {
     }, 1000);
     return () => {
       active = false;
+      refreshSequence.current += 1;
       window.clearInterval(tick);
       void listeners.then((handles) => handles.forEach((handle) => { void handle.remove(); }));
     };
