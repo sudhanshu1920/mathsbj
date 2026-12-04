@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
 import { getFloatingClockController } from './controller';
@@ -12,6 +12,7 @@ export function useFloatingClock() {
   const [permissionsLoading, setPermissionsLoading] = useState(controller.native);
   const [stateLoading, setStateLoading] = useState(controller.native);
   const [settings, setSettings] = useState<ClockSettings>(() => controller.getSettings());
+  const settingsWriteVersion = useRef(0);
 
   const refresh = useCallback(async () => {
     setPermissionsLoading(controller.native);
@@ -69,10 +70,13 @@ export function useFloatingClock() {
     }
   }, [controller]);
   const saveSettings = useCallback(async (next: ClockSettings) => {
+    const writeVersion = ++settingsWriteVersion.current;
+    setSettings(next);
     try {
       await controller.saveSettings(next);
-      setSettings(controller.getSettings());
+      if (writeVersion === settingsWriteVersion.current) setSettings(controller.getSettings());
     } catch {
+      if (writeVersion === settingsWriteVersion.current) setSettings(controller.getSettings());
       toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
     }
   }, [controller]);
