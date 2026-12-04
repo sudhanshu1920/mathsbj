@@ -59,6 +59,7 @@ final class FloatingClockOverlay {
     private TextView date;
     private TextView modeIcon;
     private TextView timerAction;
+    private String timerActionGlyph = "";
     private TextView expandedTime;
     private FrameLayout expandedTimeContainer;
     private FrameLayout expandedTimeCapsule;
@@ -208,7 +209,7 @@ final class FloatingClockOverlay {
         String actionGlyph = expanded ? "↻" : operationRunning ? "\\u25a0" : "\\u25b6";
         if (!actionGlyph.contentEquals(timerAction.getText())) {
             timerAction.animate().cancel();
-            timerAction.setText(actionGlyph);
+            timerAction.setText("");\n            timerAction.setCompoundDrawables(null, new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -1713,6 +1714,11 @@ final class FloatingClockOverlay {
                     paint.setStyle(Paint.Style.FILL);
                     path.moveTo(7, 4); path.lineTo(19, 12); path.lineTo(7, 20); path.close();
                     canvas.drawPath(path, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    break;
+                case "■":
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawRoundRect(new RectF(7, 7, 17, 17), 1.5f, 1.5f, paint);
                     paint.setStyle(Paint.Style.STROKE);
                     break;
                 case "Ⅱ":
