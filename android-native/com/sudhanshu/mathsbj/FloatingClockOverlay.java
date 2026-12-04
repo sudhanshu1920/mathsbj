@@ -4,6 +4,10 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.ColorFilter;
+import android.graphics.drawable.Drawable;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -1576,7 +1580,7 @@ final class FloatingClockOverlay {
     private void addIconButton(LinearLayout row, String icon, String description, Runnable action,
                                boolean active, boolean enabled) {
         Button button = new Button(context);
-        button.setText(icon);
+        button.setText("");
         button.setContentDescription(description);
         button.setTextColor(enabled ? Color.rgb(221, 255, 242) : Color.rgb(104, 143, 129));
         button.setTextSize(18f);
@@ -1586,6 +1590,9 @@ final class FloatingClockOverlay {
         button.setMinHeight(0);
         button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         button.setAllCaps(false);
+        int iconColor = primaryIconColor(description, active);
+        button.setCompoundDrawables(null, new OverlayVectorDrawable(icon, iconColor, dp(21)), null, null);
+        button.setCompoundDrawablePadding(0);
         button.setMinWidth(dpSize(40));
         button.setMinHeight(dpSize(42));
         button.setPadding(dp(2), 0, dp(2), 0);
@@ -1634,6 +1641,115 @@ final class FloatingClockOverlay {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1f);
         params.setMargins(dp(4), 0, dp(4), 0);
         row.addView(button, params);
+    }
+
+    private int primaryIconColor(String description, boolean active) {
+        if (description.equals(context.getString(R.string.floating_clock_start_description))
+            || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
+        if ("Unlock position".equals(description)) return Color.rgb(255, 208, 112);
+        return active ? Color.rgb(62, 244, 169) : Color.rgb(221, 255, 242);
+    }
+
+    /** Monochrome, resolution-independent vector strokes for the expanded controls. */
+    private final class OverlayVectorDrawable extends Drawable {
+        private final String glyph;
+        private final int color;
+        private final int size;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        OverlayVectorDrawable(String value, int tint, int dimension) {
+            glyph = value;
+            color = tint;
+            size = dimension;
+            paint.setColor(color);
+            paint.setStrokeWidth(1.9f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStyle(Paint.Style.STROKE);
+        }
+
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.width() <= 0 || bounds.height() <= 0) return;
+            int save = canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
+            Path path = new Path();
+            switch (glyph) {
+                case "◷":
+                    canvas.drawCircle(12, 13, 7.2f, paint);
+                    canvas.drawLine(12, 2.5f, 12, 5, paint);
+                    canvas.drawLine(9, 2.5f, 15, 2.5f, paint);
+                    canvas.drawLine(12, 13, 12, 8.5f, paint);
+                    canvas.drawLine(12, 13, 16, 15, paint);
+                    break;
+                case "⌛":
+                    path.moveTo(6, 3); path.lineTo(18, 3);
+                    path.moveTo(6, 21); path.lineTo(18, 21);
+                    path.moveTo(7, 4); path.cubicTo(7, 9, 10, 10, 12, 12);
+                    path.cubicTo(14, 10, 17, 9, 17, 4);
+                    path.moveTo(7, 20); path.cubicTo(7, 15, 10, 14, 12, 12);
+                    path.cubicTo(14, 14, 17, 15, 17, 20);
+                    canvas.drawPath(path, paint);
+                    break;
+                case "⌂":
+                    path.moveTo(3, 11); path.lineTo(12, 3); path.lineTo(21, 11);
+                    path.moveTo(5.5f, 9.5f); path.lineTo(5.5f, 21); path.lineTo(18.5f, 21); path.lineTo(18.5f, 9.5f);
+                    path.moveTo(10, 21); path.lineTo(10, 14); path.lineTo(14, 14); path.lineTo(14, 21);
+                    canvas.drawPath(path, paint);
+                    break;
+                case "×":
+                    canvas.drawLine(6, 6, 18, 18, paint);
+                    canvas.drawLine(18, 6, 6, 18, paint);
+                    break;
+                case "▶":
+                    paint.setStyle(Paint.Style.FILL);
+                    path.moveTo(7, 4); path.lineTo(19, 12); path.lineTo(7, 20); path.close();
+                    canvas.drawPath(path, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    break;
+                case "Ⅱ":
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawRoundRect(new RectF(6, 4, 10, 20), 1.2f, 1.2f, paint);
+                    canvas.drawRoundRect(new RectF(14, 4, 18, 20), 1.2f, 1.2f, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    break;
+                case "↺":
+                    canvas.drawArc(new RectF(4, 4, 20, 20), 48, 300, false, paint);
+                    path.moveTo(4, 4); path.lineTo(4, 10); path.lineTo(10, 9);
+                    canvas.drawPath(path, paint);
+                    break;
+                case "⌖":
+                    path.moveTo(6, 4); path.lineTo(6, 14); path.cubicTo(6, 19, 9, 21, 12, 21);
+                    path.cubicTo(15, 21, 18, 19, 18, 14); path.lineTo(18, 4);
+                    path.moveTo(4, 4); path.lineTo(8, 4); path.moveTo(16, 4); path.lineTo(20, 4);
+                    canvas.drawPath(path, paint);
+                    break;
+                case "▣":
+                    path.moveTo(6, 10); path.lineTo(18, 10); path.lineTo(18, 21); path.lineTo(6, 21); path.close();
+                    canvas.drawPath(path, paint);
+                    canvas.drawArc(new RectF(8, 3, 16, 14), 180, 180, false, paint);
+                    canvas.drawCircle(12, 15, 1, paint);
+                    break;
+                case "▢":
+                    path.moveTo(6, 10); path.lineTo(18, 10); path.lineTo(18, 21); path.lineTo(6, 21); path.close();
+                    canvas.drawPath(path, paint);
+                    path.reset(); path.moveTo(8, 10); path.lineTo(8, 7); path.cubicTo(8, 1, 19, 1, 16, 10);
+                    canvas.drawPath(path, paint);
+                    break;
+                default:
+                    canvas.drawCircle(12, 12, 8, paint);
+                    break;
+            }
+            canvas.restoreToCount(save);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private final class WaveformView extends View {
