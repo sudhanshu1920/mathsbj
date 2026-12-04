@@ -53,7 +53,6 @@ final class FloatingClockOverlay {
     private FrameLayout header;
     private TextView value;
     private TextView date;
-    private TextView runningDot;
     private TextView modeIcon;
     private TextView timerAction;
     private TextView expandedTime;
@@ -61,7 +60,6 @@ final class FloatingClockOverlay {
     private FrameLayout expandedTimeCapsule;
     private WaveformView waveformLeft;
     private WaveformView waveformRight;
-    private ValueAnimator statusPulseAnimator;
     private WindowManager.LayoutParams params;
     private boolean attached;
     private boolean expanded;
@@ -248,24 +246,6 @@ final class FloatingClockOverlay {
             value.setText(formatDuration(displayMs));
             date.setText("");
         }
-        runningDot.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        runningDot.setText("\u25cf");
-        runningDot.setTextColor(running ? Color.rgb(46, 229, 157)
-            : (countdown != null && countdown.optBoolean("finished", false)
-                ? Color.rgb(112, 255, 188) : Color.rgb(86, 145, 123)));
-        if (running && expanded) {
-            if (statusPulseAnimator == null) {
-                statusPulseAnimator = ValueAnimator.ofFloat(0.55f, 1f);
-                statusPulseAnimator.setDuration(850L);
-                statusPulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
-                statusPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
-                statusPulseAnimator.addUpdateListener(animator -> runningDot.setAlpha((Float) animator.getAnimatedValue()));
-            }
-            if (!statusPulseAnimator.isStarted()) statusPulseAnimator.start();
-        } else {
-            if (statusPulseAnimator != null) statusPulseAnimator.cancel();
-            runningDot.setAlpha(0.72f);
-        }
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
         cardContainer.setAlpha(1f);
         applyAppearanceImmediate(settings);
@@ -306,7 +286,6 @@ final class FloatingClockOverlay {
         if (panel != null) panel.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
-        if (statusPulseAnimator != null) { statusPulseAnimator.cancel(); statusPulseAnimator = null; }
         try { windowManager.removeViewImmediate(root); }
         catch (RuntimeException ignored) {
             // WindowManager may already have removed the overlay after permission revocation.
@@ -364,10 +343,6 @@ final class FloatingClockOverlay {
         value.setMinWidth(dp(76));
         value.setPadding(dp(48), 0, dp(48), 0);
         value.setFontFeatureSettings("tnum");
-        runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
-        runningDot.setTextColor(Color.rgb(46, 229, 157));
-        runningDot.setGravity(Gravity.CENTER);
-        runningDot.setVisibility(View.GONE);
         // The time view spans the entire capsule and owns the true center anchor.
         // Side controls are overlaid at the edges, never used to calculate the
         // available text width; changing digit size therefore cannot move center.
@@ -381,7 +356,6 @@ final class FloatingClockOverlay {
         headerControls.setClipChildren(false);
         headerControls.setClipToPadding(false);
         headerControls.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
-        headerControls.addView(runningDot, new LinearLayout.LayoutParams(dp(10), dp(30)));
         headerControls.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
@@ -621,7 +595,6 @@ final class FloatingClockOverlay {
         float actionStartAlpha = startActionAlpha;
         float panelStartAlpha = startPanelAlpha;
         timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(actionStartAlpha);
-        if (targetExpanded) runningDot.setVisibility(View.VISIBLE);
         if (reducedMotion) { finishMorph(targetExpanded, animationTargetWidth, animationTargetHeight, animationTargetX, animationTargetY, animationTargetDigitTextSize); return; }
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         morphAnimator = animator; animator.setDuration(260L);
@@ -682,7 +655,6 @@ final class FloatingClockOverlay {
         timerAction.setVisibility(targetExpanded ? View.GONE : View.VISIBLE);
         timerAction.setAlpha(1f); timerAction.setScaleX(1f); timerAction.setScaleY(1f);
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetDigitTextSize);
-        runningDot.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); runningDot.setAlpha(1f);
         panel.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); panel.setAlpha(1f); panel.setTranslationY(0f);
         if (cardContainer.getBackground() instanceof GradientDrawable) {
             ((GradientDrawable) cardContainer.getBackground()).setCornerRadius(targetExpanded ? dp(22)
