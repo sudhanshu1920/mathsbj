@@ -30,7 +30,7 @@ test('auth startup settles on auth events and handles session-read failure witho
   assert.match(auth, /authReadTimedOut/);
   assert.match(auth, /clearAuthBootstrapTimer\(\)/);
   assert.match(auth, /setLoading\(false\);[\s\S]*startUserSync/);
-  assert.match(auth, /if \(!active \|\| authEventReceived\) return/);
+  assert.match(auth, /if \(!active \|\| authEventReceived \|\| authReadTimedOut\) return/);
   assert.match(auth, /getSession\(\)[\s\S]*\.catch\(\(\) => \{/);
   assert.match(auth, /setGuest\(true\);[\s\S]*setLoading\(false\)/);
   assert.match(auth, /active = false;[\s\S]*unsubscribe\(\)/);
