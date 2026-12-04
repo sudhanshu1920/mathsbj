@@ -15,6 +15,7 @@ export function useFloatingClock() {
   const settingsWriteVersion = useRef(0);
   const settingsWritePending = useRef(false);
   const refreshSequence = useRef(0);
+  const mounted = useRef(false);
 
   const refresh = useCallback(async () => {
     const requestSequence = ++refreshSequence.current;
@@ -47,6 +48,7 @@ export function useFloatingClock() {
 
   useEffect(() => {
     let active = true;
+    mounted.current = true;
     void refresh();
     const update = (next: ClockState) => {
       if (!active) return;
@@ -74,6 +76,7 @@ export function useFloatingClock() {
     }, 1000);
     return () => {
       active = false;
+      mounted.current = false;
       refreshSequence.current += 1;
       window.clearInterval(tick);
       void listeners.then((handles) => handles.forEach((handle) => { void handle.remove(); }));
@@ -82,9 +85,10 @@ export function useFloatingClock() {
 
   const command = useCallback(async (action: ClockCommand) => {
     try {
-      setState(await controller.command(action));
+      const nextState = await controller.command(action);
+      if (mounted.current) setState(nextState);
     } catch {
-      toast.error(FLOATING_CLOCK_STRINGS.commandError);
+      if (mounted.current) toast.error(FLOATING_CLOCK_STRINGS.commandError);
     }
   }, [controller]);
   const saveSettings = useCallback(async (next: ClockSettings) => {
@@ -95,14 +99,14 @@ export function useFloatingClock() {
       await controller.saveSettings(next);
       if (writeVersion === settingsWriteVersion.current) {
         settingsWritePending.current = false;
-        setSettings(controller.getSettings());
+        if (mounted.current) setSettings(controller.getSettings());
       }
     } catch {
       if (writeVersion === settingsWriteVersion.current) {
         settingsWritePending.current = false;
-        setSettings(controller.getSettings());
+        if (mounted.current) setSettings(controller.getSettings());
+        if (mounted.current) toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
       }
-      toast.error(FLOATING_CLOCK_STRINGS.settingsSaveError);
     }
   }, [controller]);
 
