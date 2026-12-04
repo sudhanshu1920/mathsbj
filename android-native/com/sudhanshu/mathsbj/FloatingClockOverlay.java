@@ -747,6 +747,10 @@ final class FloatingClockOverlay {
                     updatePinch(event);
                     return true;
                 }
+                // Once a pinch has ended, consume the remaining one-finger gesture.
+                // Reusing the original ACTION_DOWN coordinates here would turn the
+                // tail of a pinch into an unintended drag.
+                if (suppressTapAfterPinch) return true;
                 float dx = event.getRawX() - downX;
                 float dy = event.getRawY() - downY;
                 // Track movement even while position is locked so a swipe is never dispatched as a tap.
