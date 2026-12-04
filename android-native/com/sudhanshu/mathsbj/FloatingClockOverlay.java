@@ -105,8 +105,8 @@ final class FloatingClockOverlay {
     private final Runnable snapFrame = new Runnable() {
         @Override public void run() {
             if (!attached) return;
-            float t = (SystemClock.uptimeMillis() - snapStartAt) / 280f;
-            float eased = ScreenTimeIslandSpring.valueAt(t * 0.28f, 0.28f, 0.90f);
+            float t = Math.min(1f, (SystemClock.uptimeMillis() - snapStartAt) / 260f);
+            float eased = new PathInterpolator(0.22f, 1f, 0.36f, 1f).getInterpolation(t);
             params.x = Math.round(snapStartX + (snapEndX - snapStartX) * eased);
             params.y = Math.round(snapStartY + (snapEndY - snapStartY) * eased);
             updateLayout();
