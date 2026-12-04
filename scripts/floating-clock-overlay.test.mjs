@@ -771,7 +771,7 @@ test("display configuration changes invalidate cached overlay dimensions before 
 });
 
 test("overlay permission revocation synchronizes notification and WebView visibility after dismiss", () => {
-  const refresh = between(overlay, "void refresh()", "private void updateDisplayText(");
+  const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.match(refresh, /if \(!android\.provider\.Settings\.canDrawOverlays\(context\)\) \{\s*dismiss\(\);\s*service\.onOverlayWindowUnavailable\(\);/);
   const unavailable = between(service, "void onOverlayWindowUnavailable()", "void refreshCountdownAlarm()");
   assert.match(unavailable, /engine\.setVisible\(false\)/);
