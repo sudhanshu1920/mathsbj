@@ -695,4 +695,6 @@ test("React applies settings optimistically and ignores stale write completions"
 test("React compact preview has no trailing status dot or reserved dot slot", () => {
   assert.doesNotMatch(widget, /h-1\.5 w-1\.5 motion-safe:animate-pulse rounded-full bg-emerald-300/);
   assert.match(widget, /<ModeIcon[\s\S]*?<button[\s\S]*?<span className="min-w-\[66px\] flex-1/);
+  assert.match(widget, /<Pause size=\{13\}/);
+  assert.match(widget, /<Play size=\{13\}/);
 });
