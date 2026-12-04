@@ -657,7 +657,7 @@ final class FloatingClockOverlay {
             @Override public void onAnimationCancel(android.animation.Animator animation) { cancelled = true; }
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 if (!cancelled && morphAnimator == animator && attached)
-                    finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY, targetDigitTextSize);
+                    finishMorph(targetExpanded, animationTargetWidth, animationTargetHeight, animationTargetX, animationTargetY, animationTargetDigitTextSize);
             }
         });
         animator.start();
