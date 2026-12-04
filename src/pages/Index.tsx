@@ -908,7 +908,9 @@ const Index = () => {
       else routeListener = composite;
     }).catch(() => undefined);
     const listenerPromise = App.addListener('appUrlOpen', ({ url }) => {
-      if (!disposed) openLearningFromStudyShield(url);
+      // The native route event handles Home explicitly; avoid applying the same
+      // deep link twice when Capacitor also forwards it as appUrlOpen.
+      if (!disposed && !url.includes('target_route=home')) openLearningFromStudyShield(url);
     });
 
     void listenerPromise.then((handle) => {
