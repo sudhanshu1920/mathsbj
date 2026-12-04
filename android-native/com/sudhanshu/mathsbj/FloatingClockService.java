@@ -140,6 +140,18 @@ public final class FloatingClockService extends Service {
             if (overlay != null) overlay.onConfigurationChanged();
         }
 
+        // A process restart can restore persisted overlayVisible=true while the
+        // previous WindowManager view no longer exists. Reattach it before publishing
+        // the service state so notification/WebView visibility matches the real window.
+        if (engine.getState().optBoolean("overlayVisible", false)
+            && (overlay == null || !overlay.isVisible())) {
+            if (Settings.canDrawOverlays(this)) {
+                showOverlay();
+            } else {
+                onOverlayWindowUnavailable();
+            }
+        }
+
         if (engine.shouldRunService() || alerting) {
             startForegroundSafely();
             handler.removeCallbacks(tick);
