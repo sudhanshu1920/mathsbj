@@ -603,14 +603,16 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /glass\.setCornerRadius\(dp\(22\)\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /animator\.setDuration\(260L\)/);
-  assert.match(overlay, /button\.setTextSize\(18f\)/);
+  assert.match(overlay, /FrameLayout button = new FrameLayout\(context\)/);
+  assert.match(overlay, /button\.setClipChildren\(false\)/);
+  assert.match(overlay, /button\.setClipToPadding\(false\)/);
+  assert.match(overlay, /ImageView iconView = FloatingClockIcons\.createImageView\(context, icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /button\.addView\(iconView, new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
   assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
-  assert.match(overlay, /button\.setMinWidth\(0\)/);
-  assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
-  assert.match(overlay, /boolean primary = description\.equals/);
-  assert.match(overlay, /boolean destructive = description\.equals/);
+  assert.match(overlay, /return 0xFF042F2E/);
+  assert.match(overlay, /return active \? 0xFF6EE7B7 : 0xFFF0FDF4/);
 });
 
 
