@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Clock3, Grip, Minus, PictureInPicture2, Timer } from 'lucide-react';
+import { Clock3, Grip, Pause, PictureInPicture2, Play, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 import { useFloatingClock } from './useFloatingClock';
 import { elapsedTimerMs, formatClockTime, formatDuration, remainingCountdownMs } from './clockEngine';
@@ -97,9 +97,11 @@ const FloatingClockWidget = () => {
           else window.dispatchEvent(new CustomEvent('floating-clock-open'));
         }}
       >
-        {state.mode !== 'clock' && (state.timer.running || state.countdown.running)
-          ? <Minus size={13} aria-hidden="true" />
-          : <Grip size={13} aria-hidden="true" />}
+        {state.mode === 'clock'
+          ? <Grip size={13} aria-hidden="true" />
+          : state.timer.running || state.countdown.running
+            ? <Pause size={13} aria-hidden="true" />
+            : <Play size={13} aria-hidden="true" />}
       </button>
       <span className="min-w-[66px] flex-1 text-center font-mono tabular-nums text-sm font-bold">{value}</span>
       {!pipWindow && (window as PictureInPictureWindow).documentPictureInPicture && (
