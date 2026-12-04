@@ -226,7 +226,6 @@ final class FloatingClockEngine {
 
         if ("restart".equals(action)) {
             long duration = Math.max(0L, settings.optLong("lastCountdownMs", 0L));
-            stopCountdownAlert();
             countdown.put("remainingMs", duration);
             countdown.put("endsAtMs", duration > 0L ? now + duration : JSONObject.NULL);
             countdown.put("running", duration > 0L);
