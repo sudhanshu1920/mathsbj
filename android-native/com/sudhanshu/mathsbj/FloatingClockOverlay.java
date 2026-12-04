@@ -78,6 +78,7 @@ final class FloatingClockOverlay {
     private String panelMode = "";
     private boolean panelRunning;
     private boolean panelLocked;
+    private boolean panelSnapToEdge;
     private ValueAnimator morphAnimator;
     private boolean morphInProgress;
     private boolean reducedMotion;
@@ -199,8 +200,8 @@ final class FloatingClockOverlay {
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
-        if (!morphInProgress) timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
-        String actionGlyph = operationRunning ? "\u25a0" : "\u25b6";
+        if (!morphInProgress) timerAction.setVisibility(View.VISIBLE);
+        String actionGlyph = "↻";
         if (!actionGlyph.contentEquals(timerAction.getText())) {
             timerAction.animate().cancel();
             timerAction.setText(actionGlyph);
@@ -211,11 +212,8 @@ final class FloatingClockOverlay {
                 timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
             }
         }
-        timerAction.setContentDescription(context.getString(operationRunning
-            ? R.string.floating_clock_stop_timer_description
-            : R.string.floating_clock_start_description));
-        timerAction.setTextColor(operationRunning
-            ? Color.rgb(112, 255, 188) : Color.rgb(221, 255, 242));
+        timerAction.setContentDescription("Restart timer or countdown");
+        timerAction.setTextColor(Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -245,7 +243,7 @@ final class FloatingClockOverlay {
         cardContainer.setAlpha(1f);
         applyAppearanceImmediate(settings);
         boolean locked = settings.optBoolean("lockPosition", false);
-        if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
+        if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked || settings.optBoolean("snapToEdge", true) != panelSnapToEdge)) {
             if (waveformLeft != null) waveformLeft.stop();
             if (waveformRight != null) waveformRight.stop();
             rebuildPanelContent(mode, state, settings, displayMs);
@@ -280,7 +278,7 @@ final class FloatingClockOverlay {
             panel.setVisibility(expanded ? View.VISIBLE : View.GONE);
             panel.setAlpha(1f);
             panel.setTranslationY(0f);
-            timerAction.setVisibility(expanded ? View.GONE : View.VISIBLE);
+            timerAction.setVisibility(View.VISIBLE);
             timerAction.setAlpha(1f);
             timerAction.setScaleX(1f);
             timerAction.setScaleY(1f);
@@ -351,6 +349,19 @@ final class FloatingClockOverlay {
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
         timerAction.setOnClickListener(view -> performTimerAction());
+        timerAction.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                view.animate().cancel();
+                view.setScaleX(0.92f);
+                view.setScaleY(0.92f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
+            }
+            return false;
+        });
         GradientDrawable actionSurface = new GradientDrawable();
         actionSurface.setColor(Color.argb(115, 18, 93, 79));
         actionSurface.setCornerRadius(dp(9));
@@ -427,6 +438,7 @@ final class FloatingClockOverlay {
         boolean active = "timer".equals(mode) ? timerRunning : "countdown".equals(mode) && countdownRunning;
         panelRunning = active;
         panelLocked = settings.optBoolean("lockPosition", false);
+        panelSnapToEdge = settings.optBoolean("snapToEdge", true);
 
         LinearLayout modeRow = row();
         addIconButton(modeRow, "◷", "Timer mode", () -> setMode("timer"), "timer".equals(mode));
@@ -676,7 +688,7 @@ final class FloatingClockOverlay {
         params.width = targetWidth; params.height = targetHeight; params.x = targetX; params.y = targetY;
         cardContainer.setScaleX(1f); cardContainer.setScaleY(1f); cardContainer.setTranslationY(0f);
         cardContainer.setLayerType(View.LAYER_TYPE_NONE, null);
-        timerAction.setVisibility(targetExpanded ? View.GONE : View.VISIBLE);
+        timerAction.setVisibility(View.VISIBLE);
         timerAction.setAlpha(1f); timerAction.setScaleX(1f); timerAction.setScaleY(1f);
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetDigitTextSize);
         panel.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); panel.setAlpha(1f); panel.setTranslationY(0f);
@@ -1619,8 +1631,8 @@ final class FloatingClockOverlay {
             }
             action.run();
         });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        params.setMargins(dp(3), dp(1), dp(3), dp(1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        params.setMargins(dp(3), 0, dp(3), 0);
         row.addView(button, params);
     }
 
