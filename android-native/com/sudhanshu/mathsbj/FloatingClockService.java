@@ -427,14 +427,14 @@ public final class FloatingClockService extends Service {
         try {
             if (overlay != null && overlay.isVisible()) overlay.collapseForAppLaunch();
             Intent open = new Intent(Intent.ACTION_VIEW,
-                android.net.Uri.parse("mathmaster://learn?floatingClock=1"));
+                android.net.Uri.parse("mathmaster://learn?target_route=home"));
             open.setPackage(getPackageName());
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(open);
         } catch (RuntimeException error) {
             Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (launch != null) {
-                launch.setData(android.net.Uri.parse("mathmaster://learn?floatingClock=1"));
+                launch.setData(android.net.Uri.parse("mathmaster://learn?target_route=home"));
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 startActivity(launch);
             }
