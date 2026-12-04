@@ -68,11 +68,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let active = true;
     let authEventReceived = false;
+    let authReadTimedOut = false;
+    let authBootstrapTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      if (!active || authEventReceived) return;
+      authReadTimedOut = true;
+      setSession(null);
+      setUser(null);
+      setGuest(true);
+      setLoading(false);
+      startUserSync(null);
+    }, 3000);
+    const clearAuthBootstrapTimer = () => {
+      if (authBootstrapTimer) clearTimeout(authBootstrapTimer);
+      authBootstrapTimer = null;
+    };
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       if (!active) return;
       // INITIAL_SESSION is the authoritative event when it arrives before getSession().
       // Settling here prevents the native launch splash from waiting on a duplicate read.
       authEventReceived = true;
+      clearAuthBootstrapTimer();
       setSession(s);
       setUser(s?.user ?? null);
       setGuest(!s?.user);
@@ -83,14 +98,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Keep the explicit read as a fallback, but never let its later result overwrite
     // a newer auth event. A rejected storage/session read must not strand startup.
     void supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!active || authEventReceived) return;
+      if (!active || authEventReceived || authReadTimedOut) return;
+      clearAuthBootstrapTimer();
       setSession(s);
       setUser(s?.user ?? null);
       setGuest(!s?.user);
       setLoading(false);
       startUserSync(s?.user ?? null);
     }).catch(() => {
-      if (!active || authEventReceived) return;
+      if (!active || authEventReceived || authReadTimedOut) return;
+      clearAuthBootstrapTimer();
       setSession(null);
       setUser(null);
       setGuest(true);
@@ -100,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      clearAuthBootstrapTimer();
       sub.subscription.unsubscribe();
       stopCurrentSync();
     };
