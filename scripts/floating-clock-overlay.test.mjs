@@ -732,3 +732,40 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
   assert.match(useClock, /settingsWritePending\.current = true/);
   assert.match(useClock, /settingsWritePending\.current = false/);
 });
+
+
+test("expanded panel rebuild never reapplies compact header metrics", () => {
+  const rebuild = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
+  assert.match(rebuild, /applyScaledMetrics\(panel, expandedScale\)/);
+  assert.doesNotMatch(rebuild, /applyCompactScaledMetrics\(expandedScale\)/,
+    "rebuilding expanded controls must not reset the expanded header to compact base dimensions");
+});
+
+test("native controller serializes settings writes and rejects stale refresh results", () => {
+  const nativeController = between(controller, "class NativeFloatingClockController", "let controller:");
+  assert.match(nativeController, /private settingsRevision = 0/);
+  assert.match(nativeController, /private settingsWriteQueue: Promise<void> = Promise\.resolve\(\)/);
+  assert.match(nativeController, /await this\.settingsWriteQueue/);
+  assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
+  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) => NativeFloatingClock\.updateSettings\(nextSettings\)\)/);
+  assert.match(nativeController, /this\.settingsWriteQueue = write\.catch\(\(\) => undefined\)/);
+});
+
+test("revision guard keeps a stale native read from replacing a newer saved snapshot", async () => {
+  let revision = 0;
+  let settings = { sizePct: 100 };
+  let releaseRead;
+  const nativeRead = new Promise((resolve) => { releaseRead = resolve; });
+  const refresh = (async () => {
+    const startedAt = revision;
+    const fetched = await nativeRead;
+    if (startedAt !== revision) return settings;
+    settings = fetched;
+    return settings;
+  })();
+  revision += 1;
+  settings = { sizePct: 160 };
+  releaseRead({ sizePct: 90 });
+  assert.deepEqual(await refresh, { sizePct: 160 });
+  assert.deepEqual(settings, { sizePct: 160 });
+});
