@@ -534,12 +534,13 @@ final class FloatingClockOverlay {
         int currentWidth = Math.max(1, cardContainer.getWidth());
         int currentHeight = Math.max(1, cardContainer.getHeight());
         if (currentWidth <= 1) currentWidth = Math.max(dp(176), params.width > 0 ? params.width : dp(184));
-        if (currentHeight <= 1) currentHeight = dp(38);
+        if (currentHeight <= 1) currentHeight = params.height > 0 ? params.height : dp(38);
         int currentWindowWidth = params.width > 0 ? params.width : currentWidth;
         int currentWindowHeight = params.height > 0 ? params.height : currentHeight;
         int centerX = params.x + currentWindowWidth / 2, centerY = params.y + currentWindowHeight / 2;
         int startVisualX = centerX - currentWidth / 2, startVisualY = centerY - currentHeight / 2;
-        int startHeaderHeight = Math.max(1, header.getHeight());
+        int startHeaderHeight = header.getHeight() > 0 ? header.getHeight()
+            : Math.max(1, header.getLayoutParams().height > 0 ? header.getLayoutParams().height : dp(38));
         boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
         float startPanelAlpha = panelWasVisible ? panel.getAlpha() : 0f;
         float startActionAlpha = timerAction.getVisibility() == View.VISIBLE ? timerAction.getAlpha() : 0f;
