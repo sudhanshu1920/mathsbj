@@ -1732,6 +1732,7 @@ final class FloatingClockOverlay {
         private final int color;
         private final int size;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int drawableAlpha = 255;
 
         OverlayVectorDrawable(String value, int tint, int dimension) {
             glyph = value;
@@ -1753,7 +1754,7 @@ final class FloatingClockOverlay {
             if (bounds.width() <= 0 || bounds.height() <= 0) return;
             int save = canvas.save();
             paint.setColor(color);
-            paint.setAlpha(255);
+            paint.setAlpha(drawableAlpha);
             canvas.translate(bounds.left, bounds.top);
             canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
             Path path = new Path();
@@ -1832,7 +1833,11 @@ final class FloatingClockOverlay {
             canvas.restoreToCount(save);
         }
 
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setAlpha(int alpha) {
+            drawableAlpha = Math.max(0, Math.min(255, alpha));
+            paint.setAlpha(drawableAlpha);
+            invalidateSelf();
+        }
         @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
