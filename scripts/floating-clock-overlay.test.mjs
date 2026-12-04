@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const overlay = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockOverlay.java", import.meta.url), "utf8");
+const icons = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockIcons.java", import.meta.url), "utf8");
 const plugin = readFileSync(new URL("../android-native/com/sudhanshu/mathsbj/FloatingClockPlugin.java", import.meta.url), "utf8");
 const useClock = readFileSync(new URL("../src/features/floating-clock/useFloatingClock.ts", import.meta.url), "utf8");
 const widget = readFileSync(new URL("../src/features/floating-clock/FloatingClockWidget.tsx", import.meta.url), "utf8");
@@ -664,24 +665,39 @@ test("compact and expanded headers remove right-side indicators without shifting
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
 });
 
-test("Floating Clock uses a locked viewport shell with one header inset and an isolated scroll body", () => {
+test("Floating Clock uses an explicit locked viewport shell with one safe-area inset", () => {
   assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
-  assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(index, /app-frame-scroll--floating-clock/);
+  assert.match(index, /scrollContainer\.scrollTop = 0/);
+  assert.doesNotMatch(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)/);
+  assert.match(css, /\.app-frame-scroll--floating-clock\s*\{[^}]*padding-top:\s*0 !important[^}]*overflow:\s*hidden !important/s);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100%[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*env\(safe-area-inset-top, 0px\)/);
+  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*max\(28px, env\(safe-area-inset-top/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
-  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
 });
 
-test("native overlay assigns intrinsic bounds to every custom icon drawable", () => {
-  assert.equal((overlay.match(/setCompoundDrawablesWithIntrinsicBounds\(null,/g) ?? []).length, 3);
-  assert.doesNotMatch(overlay, /setCompoundDrawables\(null,\s*new OverlayVectorDrawable/);
-  assert.match(overlay, /case "↺":\s*case "↻":/);
-  assert.match(overlay, /getIntrinsicWidth\(\) \{ return size; \}/);
-  assert.match(overlay, /getIntrinsicHeight\(\) \{ return size; \}/);
-  assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
+test("all compact and expanded native icon slots use fixed-size ImageViews and opaque Canvas vectors", () => {
+  assert.match(overlay, /private ImageView modeIconImage/);
+  assert.match(overlay, /private ImageView timerActionImage/);
+  assert.match(overlay, /FloatingClockIcons\.createImageView\(context, "◷", 0xFFBEF4DE, dp\(18\)\)/);
+  assert.match(overlay, /FloatingClockIcons\.createImageView\(context, "▶", 0xFFF0FDF4, dp\(16\)\)/);
+  assert.match(overlay, /button\.addView\(iconView, new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)\)/);
+  assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds|setCompoundDrawables\(/);
+  assert.match(overlay, /ImageView iconView = FloatingClockIcons\.createImageView\(context, icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /return 0xFF042F2E/);
+  assert.match(icons, /getIntrinsicWidth\(\) \{ return intrinsicSize; \}/);
+  assert.match(icons, /getIntrinsicHeight\(\) \{ return intrinsicSize; \}/);
+  assert.match(icons, /if \(bounds\.isEmpty\(\)\) return/);
+  assert.match(icons, /canvas\.translate\(bounds\.left, bounds\.top\)/);
+  assert.match(icons, /canvas\.scale\(bounds\.width\(\) \/ 24f, bounds\.height\(\) \/ 24f\)/);
+  assert.match(icons, /paint\.setAlpha\(255\)/);
+  assert.match(icons, /0xFF000000 \| \(argb & 0x00FFFFFF\)/);
+  for (const glyph of ['"◷"', '"◴"', '"⌛"', '"⌂"', '"×"', '"▶"', '"Ⅱ"', '"↺"', '"⌖"', '"▣"', '"▢"']) {
+    assert.ok(icons.includes(glyph), `missing native vector path for ${glyph}`);
+  }
 });
 
 test("Floating Clock slider bridge updates are coalesced per animation frame", () => {
