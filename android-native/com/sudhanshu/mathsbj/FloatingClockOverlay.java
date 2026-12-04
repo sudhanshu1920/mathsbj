@@ -210,11 +210,13 @@ final class FloatingClockOverlay {
         String actionGlyph = operationRunning ? "\u25a0" : "\u25b6";
         if (!actionGlyph.contentEquals(timerAction.getText())) {
             timerAction.animate().cancel();
-            timerAction.setScaleX(0.82f);
-            timerAction.setScaleY(0.82f);
-            timerAction.setAlpha(0.65f);
             timerAction.setText(actionGlyph);
-            timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
+            if (!morphInProgress) {
+                timerAction.setScaleX(0.82f);
+                timerAction.setScaleY(0.82f);
+                timerAction.setAlpha(0.65f);
+                timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
+            }
         }
         timerAction.setContentDescription(context.getString(operationRunning
             ? R.string.floating_clock_stop_timer_description
@@ -355,6 +357,8 @@ final class FloatingClockOverlay {
         value.setShadowLayer(dp(10), 0f, 0f, Color.argb(115, 46, 229, 157));
         value.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         value.setSingleLine(true);
+        value.setMaxLines(1);
+        value.setEllipsize(null);
         value.setIncludeFontPadding(false);
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(76));
@@ -522,6 +526,11 @@ final class FloatingClockOverlay {
         if (!attached || expanded == targetExpanded) return;
         cancelMorphAnimator();
         handler.removeCallbacks(collapse);
+        handler.removeCallbacks(snapFrame);
+        snapAnimating = false;
+        timerAction.animate().cancel();
+        timerAction.setScaleX(1f);
+        timerAction.setScaleY(1f);
         int currentWidth = Math.max(1, cardContainer.getWidth());
         int currentHeight = Math.max(1, cardContainer.getHeight());
         if (currentWidth <= 1) currentWidth = Math.max(dp(176), params.width > 0 ? params.width : dp(184));
@@ -667,7 +676,9 @@ final class FloatingClockOverlay {
         FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cp.width = width; cp.height = height; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
         params.width = width; params.height = height; params.x = centerX - width / 2; params.y = centerY - height / 2;
-        cardContainer.setLayerType(View.LAYER_TYPE_NONE, null); updateLayout();
+        cardContainer.setLayerType(View.LAYER_TYPE_NONE, null);
+        morphInProgress = false;
+        updateLayout();
     }
 
     private void command(String mode, String action) {
