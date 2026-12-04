@@ -769,3 +769,13 @@ test("revision guard keeps a stale native read from replacing a newer saved snap
   assert.deepEqual(await refresh, { sizePct: 160 });
   assert.deepEqual(settings, { sizePct: 160 });
 });
+
+
+test("Floating Clock refresh ignores stale overlapping responses and always settles loading", () => {
+  assert.match(useClock, /const refreshSequence = useRef\(0\)/);
+  assert.match(useClock, /const requestSequence = \+\+refreshSequence\.current/);
+  assert.match(useClock, /if \(requestSequence !== refreshSequence\.current\) return/);
+  assert.match(useClock, /finally \{[\s\S]*?if \(requestSequence === refreshSequence\.current\)/);
+  assert.match(useClock, /setPermissionsLoading\(false\);[\s\S]*?setStateLoading\(false\)/);
+  assert.match(useClock, /refreshSequence\.current \+= 1/);
+});
