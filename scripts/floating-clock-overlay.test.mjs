@@ -670,10 +670,11 @@ test("Floating Clock uses an explicit locked viewport shell with one safe-area i
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
   assert.match(index, /app-frame-scroll--floating-clock/);
+  assert.match(index, /w-full min-w-0 px-0 pt-0 relative z-10 flex-1 grid grid-cols-1/);
   assert.match(index, /scrollContainer\.scrollTop = 0/);
   assert.doesNotMatch(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)/);
   assert.match(css, /\.app-frame-scroll--floating-clock\s*\{[^}]*padding-top:\s*0 !important[^}]*overflow:\s*hidden !important/s);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100%[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*env\(safe-area-inset-top, 0px\)/);
   assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*max\(28px, env\(safe-area-inset-top/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
