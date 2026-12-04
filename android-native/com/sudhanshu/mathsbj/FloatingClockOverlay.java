@@ -1473,7 +1473,7 @@ final class FloatingClockOverlay {
 
     private int maxAllowedSizePct() {
         float density = context.getResources().getDisplayMetrics().density;
-        float availableWidthDp = screenBounds()[0] / Math.max(0.1f, density) - 24f;
+        float availableWidthDp = safeArea().width() / Math.max(0.1f, density) - 24f;
         float baseWidthDp = expanded ? 264f
             : effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184));
         return Math.max(80, Math.min(200, (int) Math.floor(availableWidthDp / baseWidthDp * 100f)));
@@ -1482,7 +1482,7 @@ final class FloatingClockOverlay {
     private int effectiveCompactWidthDp(int requestedWidthDp) {
         float density = context.getResources().getDisplayMetrics().density;
         int availableWidthDp = Math.max(1,
-            (int) Math.floor(screenBounds()[0] / Math.max(0.1f, density) - 24f));
+            (int) Math.floor(safeArea().width() / Math.max(0.1f, density) - 24f));
         int deviceMaximum = Math.max(1, Math.min(320, availableWidthDp));
         int deviceMinimum = Math.min(176, deviceMaximum);
         int normalizedRequest = Math.max(176, Math.min(320, requestedWidthDp));
