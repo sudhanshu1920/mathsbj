@@ -57,7 +57,8 @@ final class FloatingClockOverlay {
     private FrameLayout header;
     private TextView value;
     private TextView date;
-    private TextView modeIcon;\n    private String modeIconGlyph = "";
+    private TextView modeIcon;
+    private String modeIconGlyph = "";
     private TextView timerAction;
     private String timerActionGlyph = "";
     private TextView expandedTime;
@@ -198,8 +199,13 @@ final class FloatingClockOverlay {
         long now = android.os.SystemClock.elapsedRealtime();
         String mode = state.optString("mode", "clock");
         compactDigitSizePct = Math.max(80, Math.min(180, settings.optInt("compactDigitSizePct", 100)));
-        String icon = "countdown".equals(mode) ? "\u231b" : "\u23f1";
-        modeIcon.setText(icon);
+        String icon = "countdown".equals(mode) ? "⌛" : "◷";
+        if (!icon.equals(modeIconGlyph)) {
+            modeIconGlyph = icon;
+            modeIcon.setText("");
+            modeIcon.setCompoundDrawables(null,
+                new OverlayVectorDrawable(icon, Color.rgb(190, 244, 222), dp(18)), null, null);
+        }
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean countdownMode = "countdown".equals(mode);
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
@@ -1631,8 +1637,9 @@ final class FloatingClockOverlay {
             int actionMasked = event.getActionMasked();
             if (actionMasked == MotionEvent.ACTION_DOWN && enabled) {
                 view.animate().cancel();
-                view.setScaleX(0.93f);
-                view.setScaleY(0.93f);
+                view.setScaleX(0.92f);
+                view.setScaleY(0.92f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             } else if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
                 view.animate().scaleX(1f).scaleY(1f)
                     .setInterpolator(new android.view.animation.OvershootInterpolator(2f))
