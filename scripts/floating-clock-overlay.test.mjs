@@ -103,7 +103,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, "compactCycle"\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
 });
 
 test("compact digit sizing is independent from widget scaling and expanded typography", () => {
@@ -274,7 +274,7 @@ test("compact control is exactly one binary Start/Stop toggle", () => {
   const expandedPanel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   assert.match(expandedPanel, /floating_clock_reset_description/, "Reset remains available in Expanded Mode");
   assert.match(overlay, /timerAction\.animate\(\)\.scaleX\(1f\)\.scaleY\(1f\)\.alpha\(1f\)\.setDuration\(150L\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(!expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
