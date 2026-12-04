@@ -212,7 +212,7 @@ final class FloatingClockOverlay {
         if (!icon.equals(modeIconGlyph)) {
             modeIconGlyph = icon;
             modeIcon.setText("");
-            modeIcon.setCompoundDrawables(null,
+            modeIcon.setCompoundDrawablesWithIntrinsicBounds(null,
                 new OverlayVectorDrawable(icon, Color.rgb(190, 244, 222), dp(18)), null, null);
         }
         boolean timerMode = "timer".equals(mode) && timer != null;
@@ -226,7 +226,7 @@ final class FloatingClockOverlay {
             timerActionGlyph = actionGlyph;
             timerAction.animate().cancel();
             timerAction.setText("");
-            timerAction.setCompoundDrawables(null,
+            timerAction.setCompoundDrawablesWithIntrinsicBounds(null,
                 new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
@@ -1657,7 +1657,7 @@ final class FloatingClockOverlay {
         button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         button.setAllCaps(false);
         int iconColor = primaryIconColor(description, active);
-        button.setCompoundDrawables(null, new OverlayVectorDrawable(icon, iconColor, dp(21)), null, null);
+        button.setCompoundDrawablesWithIntrinsicBounds(null, new OverlayVectorDrawable(icon, iconColor, dp(21)), null, null);
         button.setCompoundDrawablePadding(0);
         button.setMinWidth(dpSize(40));
         button.setMinHeight(dpSize(42));
@@ -1790,6 +1790,7 @@ final class FloatingClockOverlay {
                     paint.setStyle(Paint.Style.STROKE);
                     break;
                 case "↺":
+                case "↻":
                     canvas.drawArc(new RectF(4, 4, 20, 20), 48, 300, false, paint);
                     path.moveTo(4, 4); path.lineTo(4, 10); path.lineTo(10, 9);
                     canvas.drawPath(path, paint);

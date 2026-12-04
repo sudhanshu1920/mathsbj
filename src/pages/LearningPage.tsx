@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import { m as motion } from 'framer-motion';
 import { Zap, ArrowLeft, Dumbbell, BookOpen, Flame, Heart, Crown } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -79,6 +79,13 @@ const LearningPage = ({
   studyAppsPickerRequest = 0,
 }: LearningPageProps) => {
   const activeTopic = (learningState?.activeTopic as Topic | null) ?? null;
+  const floatingClockScrollRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (activeTopic !== 'floating-clock') return;
+    const scrollContainer = floatingClockScrollRef.current;
+    if (scrollContainer) scrollContainer.scrollTop = 0;
+  }, [activeTopic]);
   const selectedNumber = learningState?.selectedNumber ?? null;
   const selectedRange = learningState?.selectedRange ?? null;
   const periodicSelectedElement = learningState?.periodicSelectedElement ?? null;
@@ -663,11 +670,13 @@ const LearningPage = ({
   if (activeTopic === 'floating-clock') {
     return (
       <SwipeBack onBack={() => setActiveTopic(null)}>
-        <div>
+        <div className="floating-clock-shell">
           {renderHeader('Floating Clock', () => setActiveTopic(null), false, true, true)}
-          <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
-            <FloatingClockPanel />
-          </Suspense>
+          <div ref={floatingClockScrollRef} className="floating-clock-page-scroll" data-testid="floating-clock-scroll">
+            <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
+              <FloatingClockPanel />
+            </Suspense>
+          </div>
         </div>
       </SwipeBack>
     );
