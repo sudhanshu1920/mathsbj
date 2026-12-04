@@ -395,6 +395,8 @@ test("Floating Off cancels overlay animations and waveform work before removing 
   assert.match(dismiss, /handler\.removeCallbacks\(collapse\)/);
   assert.match(dismiss, /handler\.removeCallbacks\(snapFrame\)/);
   assert.match(dismiss, /cancelMorphAnimator\(\)/);
+  assert.match(transition, /timerAction\.setVisibility\(View\.VISIBLE\); timerAction\.setAlpha\(1f\)/);
+  assert.doesNotMatch(transition, /timerAction\.setAlpha\(targetExpanded/);
   assert.match(dismiss, /panel\.animate\(\)\.cancel\(\)/);
   assert.match(dismiss, /waveformLeft\.stop\(\)/);
   assert.match(dismiss, /waveformRight\.stop\(\)/);
@@ -575,10 +577,8 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
   assert.match(transition, /float startPanelAlpha = panelWasVisible \? panel\.getAlpha\(\) : 0f/);
-  assert.match(transition, /float startActionAlpha = timerAction\.getVisibility\(\) == View\.VISIBLE \? timerAction\.getAlpha\(\) : 0f/);
   assert.match(transition, /cancelMorphAnimator\(\)/);
   assert.match(transition, /panelStartAlpha \+ \(1f - panelStartAlpha\) \* incoming/);
-  assert.match(transition, /actionStartAlpha \+ \(1f - actionStartAlpha\) \* outgoing/);
 });
 
 
