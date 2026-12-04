@@ -782,5 +782,5 @@ test("Floating Clock refresh ignores stale overlapping responses and always sett
 
 test("state-change settings refresh does not show an error toast after unmount", () => {
   const listener = between(useClock, "const update = (next: ClockState) =>", "const listeners = Promise.all([");
-  assert.match(listener, /\\.catch\\(\\(\\) => \\{\\s*if \\(active\\) toast\\.error\\(FLOATING_CLOCK_STRINGS\\.refreshError\\);\\s*\\}\\)/);
+  assert.match(listener, /\.catch\(\(\) => \{\s*if \(active\) toast\.error\(FLOATING_CLOCK_STRINGS\.refreshError\);\s*\}\)/);
 });
