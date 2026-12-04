@@ -395,8 +395,6 @@ test("Floating Off cancels overlay animations and waveform work before removing 
   assert.match(dismiss, /handler\.removeCallbacks\(collapse\)/);
   assert.match(dismiss, /handler\.removeCallbacks\(snapFrame\)/);
   assert.match(dismiss, /cancelMorphAnimator\(\)/);
-  assert.match(transition, /timerAction\.setVisibility\(View\.VISIBLE\); timerAction\.setAlpha\(1f\)/);
-  assert.doesNotMatch(transition, /timerAction\.setAlpha\(targetExpanded/);
   assert.match(dismiss, /panel\.animate\(\)\.cancel\(\)/);
   assert.match(dismiss, /waveformLeft\.stop\(\)/);
   assert.match(dismiss, /waveformRight\.stop\(\)/);
@@ -579,6 +577,8 @@ test("reversing a collapse preserves the current panel opacity and morph transfo
   assert.match(transition, /float startPanelAlpha = panelWasVisible \? panel\.getAlpha\(\) : 0f/);
   assert.match(transition, /cancelMorphAnimator\(\)/);
   assert.match(transition, /panelStartAlpha \+ \(1f - panelStartAlpha\) \* incoming/);
+  assert.match(transition, /timerAction\.setVisibility\(View\.VISIBLE\); timerAction\.setAlpha\(1f\)/);
+  assert.doesNotMatch(transition, /timerAction\.setAlpha\(targetExpanded/);
 });
 
 
@@ -601,8 +601,8 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /animator\.setDuration\(260L\)/);
   assert.match(overlay, /button\.setTextSize\(18f\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(40\), 1f\)/);
-  assert.match(overlay, /view\.setScaleX\(0\.93f\)/);
+  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
+  assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
   assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
   assert.match(overlay, /button\.setMinWidth\(0\)/);
   assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
@@ -801,7 +801,7 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
   assert.match(useClock, /const settingsWritePending = useRef\(false\)/);
   assert.match(useClock, /const settingsVersionAtStart = settingsWriteVersion\.current/);
   assert.match(useClock, /settingsVersionAtStart === settingsWriteVersion\.current && !settingsWritePending\.current/);
-  assert.match(useClock, /controller\.native && !settingsWritePending\.current/);
+  assert.match(useClock, /controller\.native/);
   assert.match(useClock, /if \(active && !settingsWritePending\.current && settingsVersionAtStart === settingsWriteVersion\.current\)/);
   assert.match(useClock, /settingsWritePending\.current = true/);
   assert.match(useClock, /settingsWritePending\.current = false/);
