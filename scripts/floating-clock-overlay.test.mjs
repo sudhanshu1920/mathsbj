@@ -26,13 +26,14 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock header preserves the Android zero-inset fallback without double-counting safe area", () => {
-  const topbar = between(css, ".floating-clock-topbar {", ".floating-clock-page-scroll {");
-  assert.match(topbar, /padding:\s*env\(safe-area-inset-top, 0px\)/);
-  assert.match(topbar, /min-height:\s*calc\(var\(--app-topbar-min-height\) \+ env\(safe-area-inset-top, 0px\)\)/);
-  const mobileFallback = between(css, "@media (max-width: 767px) {\n  .floating-clock-topbar {", "\n}\n");
-  assert.match(mobileFallback, /padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
-  assert.match(mobileFallback, /min-height:\s*calc\(var\(--app-topbar-min-height\) \+ max\(28px, env\(safe-area-inset-top, 0px\)\)\)/);
+test("Floating Clock reuses the shared Learning topic header and scrolls it with page content", () => {
+  assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
+  assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
+  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\\s\\S]*?renderHeader\('Floating Clock'/);
+  assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
+  assert.doesNotMatch(css, /\\.floating-clock-topbar/);
+  assert.match(css, /\\.floating-clock-page-scroll\\s*\\{[\\s\\S]*?padding:\\s*0 1rem/);
+  assert.match(css, /@media \\(max-width:\\s*767px\\)\\s*\\{\\s*\\.floating-clock-page-scroll\\s*\\{[^}]*padding-top:\\s*max\\(28px, env\\(safe-area-inset-top, 0px\\)\\)/);
 });
 
 test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
@@ -685,18 +686,15 @@ test("compact and expanded headers remove right-side indicators without shifting
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
 });
 
-test("Floating Clock uses a locked viewport shell with one header inset and an isolated scroll body", () => {
+test("Floating Clock keeps a bounded viewport and one isolated scroll surface", () => {
   assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
   assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
   assert.match(index, /app-frame-scroll\$\{tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
   assert.match(css, /\.app-frame-scroll--floating-clock[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*env\(safe-area-inset-top, 0px\)/);
-  assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-topbar\s*\{[^}]*min-height:\s*calc\(var\(--app-topbar-min-height\) \+ max\(28px, env\(safe-area-inset-top, 0px\)\)\)[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100%[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
-  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
 });
 
 test("native overlay routes every custom icon through explicit drawable bounds", () => {
