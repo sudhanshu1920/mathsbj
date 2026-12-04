@@ -485,7 +485,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
   assert.match(learning, /<FloatingClockPanel \/>/);
   assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>/);
-  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true, true\)/);
+  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
