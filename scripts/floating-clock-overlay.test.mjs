@@ -870,7 +870,7 @@ test("native controller serializes settings writes and rejects stale refresh res
   assert.match(nativeController, /private settingsWriteQueue: Promise<void> = Promise\.resolve\(\)/);
   assert.match(nativeController, /await this\.settingsWriteQueue/);
   assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
-  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) => NativeFloatingClock\.updateSettings\(nextSettings\)\)/);
+  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) =>[\s\S]*?NativeFloatingClock\.updateSettings\(patch\)/);
   assert.match(nativeController, /this\.settingsWriteQueue = write\.catch\(\(\) => undefined\)/);
 });
 
