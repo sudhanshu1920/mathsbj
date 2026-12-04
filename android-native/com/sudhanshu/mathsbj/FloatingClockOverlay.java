@@ -9,8 +9,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.transition.ChangeBounds;
-import android.transition.TransitionManager;
 import android.view.animation.PathInterpolator;
 import android.os.Build;
 import android.os.Handler;
@@ -49,13 +47,13 @@ final class FloatingClockOverlay {
     private final WindowManager windowManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final int touchSlop;
-    private LinearLayout root;
+    private FrameLayout root;
+    private LinearLayout cardContainer;
     private LinearLayout panel;
     private FrameLayout header;
     private TextView value;
     private TextView date;
     private TextView runningDot;
-    private TextView collapseGlyph;
     private TextView modeIcon;
     private TextView timerAction;
     private TextView expandedTime;
@@ -86,13 +84,8 @@ final class FloatingClockOverlay {
     private String panelMode = "";
     private boolean panelRunning;
     private boolean panelLocked;
-    private long morphStartAt;
-    private float morphFrom = 1f;
-    private float morphTo = 1f;
-    private float morphFromY = 1f;
-    private float morphToY = 1f;
-    private float morphTranslationFromY;
-    private float morphTranslationToY;
+    private ValueAnimator morphAnimator;
+    private boolean morphInProgress;
     private boolean reducedMotion;
     private int appliedSizePct = -1;
     private int compactDigitSizePct = 100;
@@ -110,35 +103,6 @@ final class FloatingClockOverlay {
     private String appliedTheme;
     private int appliedNightMode = -1;
     private final Runnable collapse = () -> setExpanded(false);
-    private final Runnable morphFrame = new Runnable() {
-        @Override public void run() {
-            if (!attached || root == null) return;
-            float elapsed = (SystemClock.uptimeMillis() - morphStartAt) / 1000f;
-            float progress = reducedMotion ? 1f
-                : Math.max(0f, Math.min(1f, ScreenTimeIslandSpring.valueAt(elapsed, 0.38f, 0.88f)));
-            float eased = Math.max(0f, Math.min(1.035f, progress));
-            float scaleX = morphFrom + (morphTo - morphFrom) * eased;
-            float scaleY = morphFromY + (morphToY - morphFromY) * eased;
-            float translationY = morphTranslationFromY
-                + (morphTranslationToY - morphTranslationFromY) * eased;
-            root.setScaleX(scaleX);
-            root.setScaleY(scaleY);
-            root.setTranslationY(translationY);
-            if (progress < 0.999f) {
-                handler.postDelayed(this, 16L);
-            } else {
-                root.setScaleX(1f);
-                root.setScaleY(1f);
-                root.setTranslationY(0f);
-                if (!expanded) {
-                    panel.setVisibility(View.GONE);
-                    panel.setAlpha(1f);
-                    panel.setTranslationY(0f);
-                    updateLayout();
-                }
-            }
-        }
-    };
     private final Runnable snapFrame = new Runnable() {
         @Override public void run() {
             if (!attached) return;
@@ -242,7 +206,7 @@ final class FloatingClockOverlay {
         boolean timerRunning = timer != null && timer.optBoolean("running", false);
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
-        timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
+        if (!morphInProgress) timerAction.setVisibility(!expanded ? View.VISIBLE : View.GONE);
         String actionGlyph = operationRunning ? "\u25a0" : "\u25b6";
         if (!actionGlyph.contentEquals(timerAction.getText())) {
             timerAction.animate().cancel();
@@ -282,11 +246,12 @@ final class FloatingClockOverlay {
             value.setText(formatDuration(displayMs));
             date.setText("");
         }
+        runningDot.setVisibility(expanded ? View.VISIBLE : View.GONE);
         runningDot.setText("\u25cf");
         runningDot.setTextColor(running ? Color.rgb(46, 229, 157)
             : (countdown != null && countdown.optBoolean("finished", false)
                 ? Color.rgb(112, 255, 188) : Color.rgb(86, 145, 123)));
-        if (running) {
+        if (running && expanded) {
             if (statusPulseAnimator == null) {
                 statusPulseAnimator = ValueAnimator.ofFloat(0.55f, 1f);
                 statusPulseAnimator.setDuration(850L);
@@ -300,10 +265,8 @@ final class FloatingClockOverlay {
             runningDot.setAlpha(0.72f);
         }
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
-        root.setAlpha(1f);
-        applyScaleAndPalette(settings);
-        applyCompactOpacity(settings);
-        fitCompactDigitsToContainer();
+        cardContainer.setAlpha(1f);
+        applyAppearanceImmediate(settings);
         boolean locked = settings.optBoolean("lockPosition", false);
         if (expanded && (!mode.equals(panelMode) || running != panelRunning || locked != panelLocked)) {
             if (waveformLeft != null) waveformLeft.stop();
@@ -326,9 +289,9 @@ final class FloatingClockOverlay {
 
     void flash() {
         if (!attached) return;
-        root.setBackground(background(true));
+        cardContainer.setBackground(background(true));
         handler.postDelayed(() -> {
-            if (attached) root.setBackground(background(false));
+            if (attached) cardContainer.setBackground(background(false));
         }, 700L);
     }
 
@@ -337,7 +300,7 @@ final class FloatingClockOverlay {
         attached = false;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
-        handler.removeCallbacks(morphFrame);
+        cancelMorphAnimator();
         if (panel != null) panel.animate().cancel();
         if (waveformLeft != null) waveformLeft.stop();
         if (waveformRight != null) waveformRight.stop();
@@ -355,13 +318,19 @@ final class FloatingClockOverlay {
     }
 
     private void buildViews() {
-        root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        // Inner controls may be independently enlarged/repositioned without being clipped.
+        root = new FrameLayout(context);
         root.setClipChildren(false);
         root.setClipToPadding(false);
-        root.setBackground(background(false));
-        root.setElevation(dp(14));
+        root.setBackgroundColor(Color.TRANSPARENT);
+        cardContainer = new LinearLayout(context);
+        cardContainer.setOrientation(LinearLayout.VERTICAL);
+        cardContainer.setClipChildren(true);
+        cardContainer.setClipToPadding(true);
+        cardContainer.setBackground(background(false));
+        cardContainer.setElevation(dp(14));
+        cardContainer.setClipToOutline(true);
+        root.addView(cardContainer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         header = new FrameLayout(context);
         header.setClipChildren(false);
@@ -393,6 +362,8 @@ final class FloatingClockOverlay {
         value.setFontFeatureSettings("tnum");
         runningDot = iconText("\u25cf", context.getString(R.string.floating_clock_timer_running));
         runningDot.setTextColor(Color.rgb(46, 229, 157));
+        runningDot.setGravity(Gravity.CENTER);
+        runningDot.setVisibility(View.GONE);
         // The time view spans the entire capsule and owns the true center anchor.
         // Side controls are overlaid at the edges, never used to calculate the
         // available text width; changing digit size therefore cannot move center.
@@ -406,24 +377,13 @@ final class FloatingClockOverlay {
         headerControls.setClipChildren(false);
         headerControls.setClipToPadding(false);
         headerControls.addView(modeIcon, new LinearLayout.LayoutParams(dp(22), dp(34)));
+        headerControls.addView(runningDot, new LinearLayout.LayoutParams(dp(10), dp(30)));
         headerControls.addView(timerAction, new LinearLayout.LayoutParams(dp(28), dp(30)));
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
-            dp(50), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
         header.addView(headerControls, controlsParams);
-
-        LinearLayout headerEndControls = new LinearLayout(context);
-        headerEndControls.setOrientation(LinearLayout.HORIZONTAL);
-        headerEndControls.setGravity(Gravity.CENTER);
-        runningDot.setGravity(Gravity.CENTER);
-        headerEndControls.addView(runningDot, new LinearLayout.LayoutParams(dp(12), dp(30)));
-        collapseGlyph = iconText("", context.getString(R.string.floating_clock_expand_description));
-        collapseGlyph.setTextSize(15f);
-        headerEndControls.addView(collapseGlyph, new LinearLayout.LayoutParams(dp(20), dp(30)));
-        FrameLayout.LayoutParams endParams = new FrameLayout.LayoutParams(
-            dp(50), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END | Gravity.CENTER_VERTICAL);
-        header.addView(headerEndControls, endParams);
         header.setBackground(headerBackground());
-        root.addView(header, new LinearLayout.LayoutParams(dp(184), dp(38)));
+        cardContainer.addView(header, new LinearLayout.LayoutParams(dp(184), dp(38)));
 
         date = new TextView(context);
         date.setTextColor(Color.rgb(168, 243, 220));
@@ -432,7 +392,7 @@ final class FloatingClockOverlay {
         date.setIncludeFontPadding(false);
         date.setFontFeatureSettings("tnum");
         date.setVisibility(View.GONE);
-        root.addView(date, new LinearLayout.LayoutParams(dp(184), dp(16)));
+        cardContainer.addView(date, new LinearLayout.LayoutParams(dp(184), dp(16)));
 
         panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -441,10 +401,10 @@ final class FloatingClockOverlay {
         panel.setBackground(panelBackground());
         panel.setElevation(dp(8));
         panel.setMinimumWidth(0);
-        root.addView(panel, new LinearLayout.LayoutParams(dp(264), -2));
+        cardContainer.addView(panel, new LinearLayout.LayoutParams(dp(264), -2));
         header.setOnTouchListener(this::handleDrag);
         header.setOnClickListener(view -> setExpanded(!expanded));
-        captureBaseMetrics(root);
+        captureBaseMetrics(cardContainer);
     }
 
     private void rebuildPanelContent(String mode, JSONObject state, JSONObject settings, long displayMs) {
@@ -487,7 +447,7 @@ final class FloatingClockOverlay {
             command(target, "reset");
         }, false);
         boolean canLap = "timer".equals(mode) && timerRunning;
-        addIconButton(actionRow, "\u25cf", context.getString(R.string.floating_clock_lap_description),
+        addIconButton(actionRow, "\u2691", context.getString(R.string.floating_clock_lap_description),
             () -> command("timer", "lap"), false, canLap);
         addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
             String target = "countdown".equals(mode) ? "countdown" : "timer";
@@ -524,6 +484,9 @@ final class FloatingClockOverlay {
         statusSurface.setCornerRadius(dp(18));
         statusSurface.setStroke(dp(1), Color.argb(105, 91, 211, 164));
         expandedTimeCapsule.setBackground(statusSurface);
+        expandedTimeCapsule.setClickable(true);
+        expandedTimeCapsule.setFocusable(true);
+        expandedTimeCapsule.setOnClickListener(view -> setExpanded(false));
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         expandedTimeCapsule.addView(expandedTime, new FrameLayout.LayoutParams(
@@ -540,8 +503,9 @@ final class FloatingClockOverlay {
         waveformRight.setRunning(active);
 
         captureBaseMetrics(panel);
-        applyScaledMetrics(panel, 1f);
-        applyCompactScaledMetrics(1f);
+        float expandedScale = expandedScaleForSize(engine.getSettings().optInt("sizePct", 100));
+        applyScaledMetrics(panel, expandedScale);
+        applyCompactScaledMetrics(expandedScale);
     }
 
     void collapseForAppLaunch() {
@@ -549,115 +513,147 @@ final class FloatingClockOverlay {
         if (expanded) setExpanded(false);
     }
 
-    private void setExpanded(boolean value) {
-        if (!attached || expanded == value) return;
-        float currentScaleX = root.getScaleX();
-        float currentScaleY = root.getScaleY();
-        float currentTranslationY = root.getTranslationY();
-        boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
-        float currentPanelAlpha = panel.getAlpha();
-        float currentPanelTranslationY = panel.getTranslationY();
-        boolean reversingCollapse = value && panelWasVisible;
-        panel.animate().cancel();
-        TransitionManager.endTransitions(root);
-        ChangeBounds layoutTransition = new ChangeBounds();
-        layoutTransition.setDuration(200L);
-        layoutTransition.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
-        TransitionManager.beginDelayedTransition(root, layoutTransition);
-        expanded = value;
-        JSONObject dimensionSettings = engine.getSettings();
-        int compactWidthDp = effectiveCompactWidthDp(dimensionSettings.optInt("compactWidthDp", 184));
-        int compactHeightDp = Math.max(34, Math.min(88, dimensionSettings.optInt("compactHeightDp", 38)));
-        int expandedWidth = expandedWidthPx();
-        int targetWidth = value ? expandedWidth : dp(compactWidthDp);
-        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
-        headerLayout.width = targetWidth;
-        if (collapseGlyph != null) collapseGlyph.setText(value ? "⌄" : "");
-        headerLayout.height = dp(value ? 44 : compactHeightDp);
-        header.setLayoutParams(headerLayout);
-        ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
-        dateLayout.width = targetWidth;
-        date.setLayoutParams(dateLayout);
-        ViewMetrics headerBase = baseMetrics.get(header);
-        ViewMetrics dateBase = baseMetrics.get(date);
-        if (headerBase != null) {
-            headerBase.width = targetWidth;
-            headerBase.height = dp(value ? 44 : compactHeightDp);
-        }
-        if (dateBase != null) dateBase.width = targetWidth;
-        ViewGroup.LayoutParams panelLayout = panel.getLayoutParams();
-        if (panelLayout != null) { panelLayout.width = value ? expandedWidth : dp(264); panel.setLayoutParams(panelLayout); }
-        ViewMetrics panelBase = baseMetrics.get(panel);
-        if (panelBase != null) panelBase.width = value ? expandedWidth : dp(264);
-        appliedCompactWidthDp = compactWidthDp;
-        appliedCompactHeightDp = compactHeightDp;
-        int requestedSizePct = engine.getSettings().optInt("sizePct", 100);
-        int nextSizePct = value ? 100 : Math.min(maxAllowedSizePct(), requestedSizePct);
-        appliedSizePct = nextSizePct;
-        applyCompactScaledMetrics(nextSizePct / 100f);
-        applyCompactDigitScale(nextSizePct);
-        root.setBackground(background(false));
-        if (panel != null) panel.setBackground(panelBackground());
+    private void setExpanded(boolean targetExpanded) {
+        if (!attached || expanded == targetExpanded) return;
+        cancelMorphAnimator();
         handler.removeCallbacks(collapse);
-        handler.removeCallbacks(morphFrame);
-
-        if (value) {
-            panel.setVisibility(View.VISIBLE);
-            // When reversing a collapse, continue from the currently rendered
-            // panel properties instead of restarting from an invisible state.
-            panel.setAlpha(panelWasVisible ? currentPanelAlpha : 0f);
-            panel.setTranslationY(panelWasVisible ? currentPanelTranslationY : dp(10));
-            if (reducedMotion) {
-                panel.setAlpha(1f);
-                panel.setTranslationY(0f);
-                root.setScaleX(1f);
-                root.setScaleY(1f);
-                root.setTranslationY(0f);
-            } else {
-                panel.animate().alpha(1f).translationY(0f).setStartDelay(28L)
-                    .setDuration(270L).start();
-                morphFrom = reversingCollapse ? currentScaleX : 0.88f;
-                morphTo = 1f;
-                morphFromY = reversingCollapse ? currentScaleY : 0.92f;
-                morphToY = 1f;
-                morphTranslationFromY = reversingCollapse ? currentTranslationY : dp(5);
-                morphTranslationToY = 0f;
-                root.setScaleX(morphFrom);
-                root.setScaleY(morphFromY);
-                root.setTranslationY(morphTranslationFromY);
-                morphStartAt = SystemClock.uptimeMillis();
-                handler.post(morphFrame);
-            }
-            handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
-        } else {
-            if (reducedMotion) {
-                panel.setVisibility(View.GONE);
-                panel.setAlpha(1f);
-                panel.setTranslationY(0f);
-                root.setScaleX(1f);
-                root.setScaleY(1f);
-                root.setTranslationY(0f);
-            } else {
-                panel.animate().alpha(0f).translationY(-dp(8)).setDuration(205L).start();
-                morphFrom = currentScaleX;
-                morphTo = 0.88f;
-                morphFromY = currentScaleY;
-                morphToY = 0.92f;
-                morphTranslationFromY = currentTranslationY;
-                morphTranslationToY = -dp(5);
-                morphStartAt = SystemClock.uptimeMillis();
-                handler.post(morphFrame);
-            }
-        }
+        int currentWidth = Math.max(1, cardContainer.getWidth());
+        int currentHeight = Math.max(1, cardContainer.getHeight());
+        if (currentWidth <= 1) currentWidth = Math.max(dp(176), params.width > 0 ? params.width : dp(184));
+        if (currentHeight <= 1) currentHeight = dp(38);
+        int currentWindowWidth = params.width > 0 ? params.width : currentWidth;
+        int currentWindowHeight = params.height > 0 ? params.height : currentHeight;
+        int centerX = params.x + currentWindowWidth / 2, centerY = params.y + currentWindowHeight / 2;
+        int startVisualX = centerX - currentWidth / 2, startVisualY = centerY - currentHeight / 2;
+        int startHeaderHeight = Math.max(1, header.getHeight());
+        float startPanelAlpha = panel.getAlpha(), startActionAlpha = timerAction.getAlpha();
+        boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
+        expanded = targetExpanded;
+        morphInProgress = true;
+        if (targetExpanded) panel.setVisibility(View.VISIBLE);
         refresh();
-        clampPosition();
-        updateLayout();
-        root.post(() -> {
-            if (!attached) return;
-            clampPosition();
+        JSONObject settings = engine.getSettings();
+        int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
+        float expandedScale = expandedScaleForSize(requestedSizePct);
+        int compactWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184)));
+        int compactHeight = dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38))));
+        int targetWidth = targetExpanded ? expandedWidthPx(settings) : Math.round(compactWidth * requestedSizePct / 100f);
+        int targetHeaderHeight = targetExpanded ? Math.round(dp(44) * expandedScale)
+            : Math.round(compactHeight * requestedSizePct / 100f);
+        targetWidth = Math.max(dp(1), Math.min(safeArea().width(), targetWidth));
+        ViewGroup.LayoutParams headerLayout = header.getLayoutParams(), dateLayout = date.getLayoutParams(), panelLayout = panel.getLayoutParams();
+        headerLayout.width = targetWidth; headerLayout.height = targetHeaderHeight; header.setLayoutParams(headerLayout);
+        dateLayout.width = targetWidth; date.setLayoutParams(dateLayout);
+        panelLayout.width = targetWidth; panel.setLayoutParams(panelLayout);
+        FrameLayout.LayoutParams cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+        cardLayout.width = targetWidth; cardLayout.height = ViewGroup.LayoutParams.WRAP_CONTENT; cardContainer.setLayoutParams(cardLayout);
+        if (!targetExpanded) panel.setVisibility(View.GONE);
+        cardContainer.measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int targetHeight = Math.max(targetHeaderHeight, cardContainer.getMeasuredHeight());
+        panel.setVisibility(targetExpanded || panelWasVisible ? View.VISIBLE : View.GONE);
+        headerLayout.width = currentWidth; headerLayout.height = startHeaderHeight; header.setLayoutParams(headerLayout);
+        dateLayout.width = currentWidth; date.setLayoutParams(dateLayout);
+        panelLayout.width = currentWidth; panel.setLayoutParams(panelLayout);
+        cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+        cardLayout.width = currentWidth; cardLayout.height = currentHeight; cardLayout.gravity = Gravity.CENTER;
+        cardContainer.setLayoutParams(cardLayout);
+        int maximumWidth = Math.max(currentWidth, targetWidth), maximumHeight = Math.max(currentHeight, targetHeight);
+        android.graphics.Rect safe = safeArea();
+        int targetX = Math.max(safe.left, Math.min(Math.max(safe.left, safe.right - targetWidth), centerX - targetWidth / 2));
+        int targetY = Math.max(safe.top, Math.min(Math.max(safe.top, safe.bottom - targetHeight), centerY - targetHeight / 2));
+        int startWindowX = startVisualX - (maximumWidth - currentWidth) / 2;
+        int startWindowY = startVisualY - (maximumHeight - currentHeight) / 2;
+        int endWindowX = targetX - (maximumWidth - targetWidth) / 2;
+        int endWindowY = targetY - (maximumHeight - targetHeight) / 2;
+        params.width = maximumWidth; params.height = maximumHeight; params.x = startWindowX; params.y = startWindowY;
+        cardContainer.setLayerType(View.LAYER_TYPE_HARDWARE, null); updateLayout();
+        appliedSizePct = requestedSizePct;
+        appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
+        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
+        applyCompactDigitScale(targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct);
+        applyCompactControlCustomization(settings);
+        GradientDrawable surface = cardContainer.getBackground() instanceof GradientDrawable
+            ? (GradientDrawable) cardContainer.getBackground() : background(false, settings);
+        float startRadius = surface.getCornerRadius();
+        float endRadius = targetExpanded ? dp(22) : Math.min(dp(settings.optInt("cornerRadiusDp", 32)), targetHeight / 2f);
+        float actionStartAlpha = targetExpanded ? startActionAlpha : 0f;
+        float panelStartAlpha = targetExpanded ? 0f : startPanelAlpha;
+        timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(actionStartAlpha);
+        if (targetExpanded) runningDot.setVisibility(View.VISIBLE);
+        if (reducedMotion) { finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY); return; }
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        morphAnimator = animator; animator.setDuration(260L);
+        animator.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+        animator.addUpdateListener(animation -> {
+            if (!attached || morphAnimator != animator) return;
+            float t = (Float) animation.getAnimatedValue();
+            int width = Math.max(1, Math.round(currentWidth + (targetWidth - currentWidth) * t));
+            int height = Math.max(1, Math.round(currentHeight + (targetHeight - currentHeight) * t));
+            FrameLayout.LayoutParams frame = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+            frame.width = width; frame.height = height; frame.gravity = Gravity.CENTER; cardContainer.setLayoutParams(frame);
+            ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = width;
+            hp.height = Math.max(1, Math.round(startHeaderHeight + (targetHeaderHeight - startHeaderHeight) * t)); header.setLayoutParams(hp);
+            ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = width; date.setLayoutParams(dateParams);
+            ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = width; panel.setLayoutParams(panelParams);
+            params.x = Math.round(startWindowX + (endWindowX - startWindowX) * t);
+            params.y = Math.round(startWindowY + (endWindowY - startWindowY) * t);
+            surface.setCornerRadius(startRadius + (endRadius - startRadius) * t);
+            float outgoing = Math.max(0f, Math.min(1f, t / 0.35f));
+            float incoming = Math.max(0f, Math.min(1f, (t - 0.30f) / 0.70f));
+            timerAction.setAlpha(targetExpanded ? actionStartAlpha * (1f - outgoing) : outgoing);
+            panel.setAlpha(targetExpanded ? panelStartAlpha + (1f - panelStartAlpha) * incoming : panelStartAlpha * (1f - outgoing));
+            timerAction.setScaleX(targetExpanded ? 1f - 0.06f * outgoing : 0.94f + 0.06f * outgoing);
+            timerAction.setScaleY(targetExpanded ? 1f - 0.06f * outgoing : 0.94f + 0.06f * outgoing);
             updateLayout();
-            savePosition();
         });
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator animation) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (!cancelled && morphAnimator == animator && attached) finishMorph(targetExpanded, targetWidth, targetHeight, targetX, targetY);
+            }
+        });
+        animator.start();
+        if (targetExpanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+    }
+
+    private void finishMorph(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY) {
+        morphInProgress = false; morphAnimator = null; handler.removeCallbacks(collapse);
+        int sizePct = Math.max(80, Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
+        float scale = expandedScaleForSize(sizePct);
+        ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = targetWidth;
+        hp.height = targetExpanded ? Math.round(dp(44) * scale)
+            : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * sizePct / 100f);
+        header.setLayoutParams(hp);
+        ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = targetWidth; date.setLayoutParams(dateParams);
+        ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = targetWidth; panel.setLayoutParams(panelParams);
+        FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+        cp.width = targetWidth; cp.height = targetHeight; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
+        params.width = targetWidth; params.height = targetHeight; params.x = targetX; params.y = targetY;
+        cardContainer.setScaleX(1f); cardContainer.setScaleY(1f); cardContainer.setTranslationY(0f);
+        cardContainer.setLayerType(View.LAYER_TYPE_NONE, null);
+        timerAction.setVisibility(targetExpanded ? View.GONE : View.VISIBLE);
+        timerAction.setAlpha(1f); timerAction.setScaleX(1f); timerAction.setScaleY(1f);
+        runningDot.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); runningDot.setAlpha(1f);
+        panel.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); panel.setAlpha(1f); panel.setTranslationY(0f);
+        if (cardContainer.getBackground() instanceof GradientDrawable) {
+            ((GradientDrawable) cardContainer.getBackground()).setCornerRadius(targetExpanded ? dp(22)
+                : Math.min(dp(engine.getSettings().optInt("cornerRadiusDp", 32)), targetHeight / 2f));
+        }
+        updateLayout(); savePosition();
+        if (targetExpanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
+    }
+
+    private void cancelMorphAnimator() {
+        if (morphAnimator == null) return;
+        ValueAnimator running = morphAnimator; morphAnimator = null; running.cancel();
+        int width = Math.max(1, cardContainer.getWidth()), height = Math.max(1, cardContainer.getHeight());
+        int centerX = params.x + params.width / 2, centerY = params.y + params.height / 2;
+        FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+        cp.width = width; cp.height = height; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
+        params.width = width; params.height = height; params.x = centerX - width / 2; params.y = centerY - height / 2;
+        cardContainer.setLayerType(View.LAYER_TYPE_NONE, null); updateLayout();
     }
 
     private void command(String mode, String action) {
@@ -794,8 +790,8 @@ final class FloatingClockOverlay {
         pinchSizePct = pinchStartSizePct;
         pinchStartX = params.x;
         pinchStartY = params.y;
-        pinchStartWidth = root.getWidth();
-        pinchStartHeight = root.getHeight();
+        pinchStartWidth = cardContainer.getWidth();
+        pinchStartHeight = cardContainer.getHeight();
     }
 
     private void updatePinch(MotionEvent event) {
@@ -814,7 +810,7 @@ final class FloatingClockOverlay {
         appliedSizePct = nextSizePct;
         applyCompactScaledMetrics(nextSizePct / 100f);
         applyCompactDigitScale(nextSizePct);
-        root.setBackground(background(false));
+        cardContainer.setBackground(background(false));
         clampPosition();
         updateLayout();
         root.post(() -> {
@@ -866,9 +862,9 @@ final class FloatingClockOverlay {
 
     private void snapToNearestEdge() {
         android.graphics.Rect bounds = safeArea();
-        int width = root.getWidth();
+        int width = cardContainer.getWidth();
         int maximumX = Math.max(bounds.left, bounds.right - width);
-        int maximumY = Math.max(bounds.top, bounds.bottom - root.getHeight());
+        int maximumY = Math.max(bounds.top, bounds.bottom - cardContainer.getHeight());
         snapStartX = params.x;
         snapStartY = params.y;
         snapEndX = params.x + width / 2 < (bounds.left + bounds.right) / 2 ? bounds.left : maximumX;
@@ -880,8 +876,8 @@ final class FloatingClockOverlay {
 
     private void clampPosition() {
         android.graphics.Rect bounds = safeArea();
-        params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - root.getWidth()), params.x));
-        params.y = Math.max(bounds.top, Math.min(Math.max(bounds.top, bounds.bottom - root.getHeight()), params.y));
+        params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - cardContainer.getWidth()), params.x));
+        params.y = Math.max(bounds.top, Math.min(Math.max(bounds.top, bounds.bottom - cardContainer.getHeight()), params.y));
     }
 
     private int[] screenBounds() {
@@ -988,14 +984,20 @@ final class FloatingClockOverlay {
         }
     }
 
+    private void applyAppearanceImmediate(JSONObject settings) {
+        applyScaleAndPalette(settings);
+        applyCompactOpacity(settings);
+        fitCompactDigitsToContainer();
+    }
+
     private void applyScaleAndPalette(JSONObject settings) {
-        int sizePct = expanded ? 100 : Math.min(maxAllowedSizePct(),
-            pinching ? pinchSizePct : settings.optInt("sizePct", 100));
+        int requestedSizePct = Math.min(maxAllowedSizePct(), pinching ? pinchSizePct : settings.optInt("sizePct", 100));
+        int sizePct = expanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
         int compactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
         int compactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
         int cornerRadiusDp = Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
-        int previousWidth = root.getWidth();
-        int previousHeight = root.getHeight();
+        int previousWidth = cardContainer.getWidth();
+        int previousHeight = cardContainer.getHeight();
         boolean dimensionsChanged = compactWidthDp != appliedCompactWidthDp
             || compactHeightDp != appliedCompactHeightDp;
         if (!expanded && dimensionsChanged) {
@@ -1013,38 +1015,33 @@ final class FloatingClockOverlay {
         boolean scaleChanged = sizePct != appliedSizePct;
         if (scaleChanged || (!expanded && dimensionsChanged)) {
             applyCompactScaledMetrics(sizePct / 100f);
-            root.setScaleX(1f);
-            root.setScaleY(1f);
+            cardContainer.setScaleX(1f);
+            cardContainer.setScaleY(1f);
             appliedSizePct = sizePct;
             if (params != null) {
                 params.width = WindowManager.LayoutParams.WRAP_CONTENT;
                 params.height = WindowManager.LayoutParams.WRAP_CONTENT;
             }
-            root.setBackground(background(false, settings));
+            cardContainer.setBackground(background(false, settings));
             if (panel != null) panel.setBackground(panelBackground());
-            root.post(() -> {
-                if (!attached || params == null) return;
-                int nextWidth = root.getWidth();
-                int nextHeight = root.getHeight();
-                if (previousWidth > 0 && previousHeight > 0 && nextWidth > 0 && nextHeight > 0) {
-                    // Keep the overlay's visual center fixed when its bounds change.
-                    params.x += Math.round((previousWidth - nextWidth) / 2f);
-                    params.y += Math.round((previousHeight - nextHeight) / 2f);
-                }
-                clampPosition();
-                root.setBackground(background(false, settings));
-                applyCompactOpacity(settings);
-                fitCompactDigitsToContainer();
-                updateLayout();
-                savePosition();
-            });
+            FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+            cardParams.width = ViewGroup.LayoutParams.WRAP_CONTENT; cardParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            cardContainer.setLayoutParams(cardParams);
+            cardContainer.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int nextWidth = cardContainer.getMeasuredWidth(), nextHeight = cardContainer.getMeasuredHeight();
+            if (previousWidth > 0 && previousHeight > 0 && nextWidth > 0 && nextHeight > 0) {
+                params.x += Math.round((previousWidth - nextWidth) / 2f); params.y += Math.round((previousHeight - nextHeight) / 2f);
+            }
+            clampPosition(); cardContainer.setBackground(background(false, settings));
+            applyCompactOpacity(settings); fitCompactDigitsToContainer(); updateLayout(); savePosition();
         }
         applyCompactDigitScale(sizePct);
         String theme = settings.optString("theme", "auto");
         int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (!expanded && (!theme.equals(appliedTheme) || nightMode != appliedNightMode
             || cornerRadiusDp != appliedCornerRadiusDp)) {
-            root.setBackground(background(false, settings));
+            cardContainer.setBackground(background(false, settings));
             appliedTheme = theme;
             appliedNightMode = nightMode;
             appliedCornerRadiusDp = cornerRadiusDp;
@@ -1071,11 +1068,12 @@ final class FloatingClockOverlay {
                         Color.green(blend(Color.BLACK, accent, 0.48f)), Color.blue(blend(Color.BLACK, accent, 0.48f)))}
                     : new int[]{Color.argb(224, 17, 49, 51), Color.argb(224, 11, 32, 36), Color.argb(224, 10, 44, 40)};
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        int sizePct = expanded ? 100 : Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+        int requestedSizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+        int sizePct = expanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
         int radiusDp = expanded ? 25 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
         float radiusPx = dp(radiusDp) * sizePct / 100f;
-        int measuredWidth = root == null ? 0 : root.getWidth();
-        int measuredHeight = root == null ? 0 : root.getHeight();
+        int measuredWidth = root == null ? 0 : cardContainer.getWidth();
+        int measuredHeight = root == null ? 0 : cardContainer.getHeight();
         if (measuredWidth <= 0) {
             int widthDp = expanded ? 264 : effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
             measuredWidth = dp(widthDp);
@@ -1119,7 +1117,8 @@ final class FloatingClockOverlay {
 
     private void applyCompactDigitScale(int widgetSizePct) {
         if (value == null) return;
-        int safeWidgetSize = expanded ? 100 : Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
+        int safeWidgetSize = expanded ? Math.max(92, Math.min(122, widgetSizePct))
+            : Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
         int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
         ViewMetrics base = baseMetrics.get(value);
         if (base == null || base.textSize < 0f) return;
@@ -1188,8 +1187,8 @@ final class FloatingClockOverlay {
         // the 34dp-high header. Parent clipping is disabled for this purpose.
         int safeX = Math.max(-48, Math.min(48, offsetXDp));
         int safeY = Math.max(-24, Math.min(24, offsetYDp));
-        float translationX = dp(safeX);
-        float translationY = dp(safeY);
+        float translationX = dp(safeX) * widgetScale;
+        float translationY = dp(safeY) * widgetScale;
         if (Math.abs(element.getTranslationX() - translationX) > 0.5f) {
             element.setTranslationX(translationX);
         }
@@ -1272,13 +1271,13 @@ final class FloatingClockOverlay {
         if (expanded) {
             header.setAlpha(1f);
             date.setAlpha(1f);
-            if (root.getBackground() != null) root.getBackground().setAlpha(255);
+            if (cardContainer.getBackground() != null) cardContainer.getBackground().setAlpha(255);
             return;
         }
         float alpha = opacityPct / 100f;
         header.setAlpha(alpha);
         date.setAlpha(alpha);
-        if (root.getBackground() != null) root.getBackground().setAlpha(Math.round(opacityPct * 255f / 100f));
+        if (cardContainer.getBackground() != null) cardContainer.getBackground().setAlpha(Math.round(opacityPct * 255f / 100f));
     }
 
     private void applyCompactScaledMetrics(float scale) {
@@ -1362,9 +1361,14 @@ final class FloatingClockOverlay {
         return value > 0 ? Math.round(value * scale) : value;
     }
 
-    private int expandedWidthPx() {
+    private int expandedWidthPx(JSONObject settings) {
         int available = safeArea().width() - dp(24);
-        return Math.max(dp(1), Math.min(dp(264), available));
+        return Math.max(dp(1), Math.min(Math.round(dp(264) * expandedScaleForSize(settings.optInt("sizePct", 100))), available));
+    }
+
+    private float expandedScaleForSize(int sizePct) {
+        float normalized = (Math.max(80, Math.min(200, sizePct)) - 80f) / 120f;
+        return 0.92f + normalized * 0.30f;
     }
 
     private int maxAllowedSizePct() {
@@ -1386,7 +1390,8 @@ final class FloatingClockOverlay {
     }
 
     private int dpSize(float value) {
-        int requested = expanded ? 100 : pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
+        int requested = pinching ? pinchSizePct : engine.getSettings().optInt("sizePct", 100);
+        if (expanded) requested = Math.round(expandedScaleForSize(requested) * 100f);
         int sizePct = Math.min(maxAllowedSizePct(), requested);
         return Math.round(value * context.getResources().getDisplayMetrics().density
             * Math.max(0.8f, Math.min(2.0f, sizePct / 100f)));
