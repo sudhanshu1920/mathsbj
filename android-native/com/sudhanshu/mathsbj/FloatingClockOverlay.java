@@ -447,8 +447,13 @@ final class FloatingClockOverlay {
             command(target, "reset");
         }, false);
         boolean canLap = "timer".equals(mode) && timerRunning;
-        addIconButton(actionRow, "\u2691", context.getString(R.string.floating_clock_lap_description),
-            () -> command("timer", "lap"), false, canLap);
+        if ("countdown".equals(mode)) {
+            addIconButton(actionRow, "+1m", context.getString(R.string.floating_clock_add_minute_description),
+                this::addMinute, false, true);
+        } else {
+            addIconButton(actionRow, "\u2691", context.getString(R.string.floating_clock_lap_description),
+                () -> command("timer", "lap"), false, canLap);
+        }
         addIconButton(actionRow, "\u25a0", context.getString(R.string.floating_clock_stop_timer_description), () -> {
             String target = "countdown".equals(mode) ? "countdown" : "timer";
             if ("clock".equals(mode)) setMode(target);
@@ -1551,10 +1556,12 @@ final class FloatingClockOverlay {
             int actionMasked = event.getActionMasked();
             if (actionMasked == MotionEvent.ACTION_DOWN && enabled) {
                 view.animate().cancel();
-                view.setScaleX(0.94f);
-                view.setScaleY(0.94f);
+                view.setScaleX(0.93f);
+                view.setScaleY(0.93f);
             } else if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
-                view.animate().scaleX(1f).scaleY(1f).setDuration(110L).start();
+                view.animate().scaleX(1f).scaleY(1f)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2f))
+                    .setDuration(160L).start();
             }
             return false;
         });
