@@ -4384,40 +4384,14 @@ html.desktop-mode .study-mode-page {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
 }
 
-.floating-clock-topbar {
-  position: relative;
-  inset: auto;
-  z-index: 30;
-  isolation: isolate;
-  flex: 0 0 auto;
-  width: 100%;
-  min-height: calc(var(--app-topbar-min-height) + env(safe-area-inset-top, 0px));
-  margin: 0;
-  padding: env(safe-area-inset-top, 0px) var(--app-topbar-pad-x) var(--app-topbar-pad-y);
-  border: 0;
-  border-bottom: 1px solid hsl(var(--border) / 0.55);
-  border-radius: 0;
-  background: hsl(var(--background) / 0.96);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 22px hsl(var(--background) / 0.16);
-}
-
-/* Match the app frame's Android edge-to-edge fallback when WebView reports
-   a zero safe-area inset. Keep this clearance inside the fixed header so the
-   page scroll surface remains a single, correctly sized viewport. */
-@media (max-width: 767px) {
-  .floating-clock-topbar {
-    min-height: calc(var(--app-topbar-min-height) + max(28px, env(safe-area-inset-top, 0px)));
-    padding-top: max(28px, env(safe-area-inset-top, 0px));
-  }
-}
-
+/* Keep the page in its own scroll surface, but render the shared Learning
+   topic header inside it so its spacing, appearance, and scroll behavior are
+   identical to every other topic page. */
 .floating-clock-page-scroll {
   flex: 1 1 0%;
   min-height: 0;
@@ -4426,7 +4400,13 @@ html.desktop-mode .study-mode-page {
   overflow-y: auto;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 1rem 1rem max(2rem, env(safe-area-inset-bottom, 0px));
+  padding: 0 1rem max(2rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 767px) {
+  .floating-clock-page-scroll {
+    padding-top: max(28px, env(safe-area-inset-top, 0px));
+  }
 }
 
 .floating-clock-page-scroll > .floating-clock-page {
@@ -4434,11 +4414,3 @@ html.desktop-mode .study-mode-page {
   margin-inline: auto;
 }
 
-.floating-clock-topbar > h2 {
-  position: absolute;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 10rem);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
