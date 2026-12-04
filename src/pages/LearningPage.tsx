@@ -247,10 +247,10 @@ const LearningPage = ({
     setShowPracticeMode(false);
   };
 
-  const renderHeader = (title: string, localBack: () => void, showPractice = true, preferLocalBack = false, sticky = false) => {
+  const renderHeader = (title: string, localBack: () => void, showPractice = true, preferLocalBack = false) => {
     const goBack = preferLocalBack ? localBack : onBack ?? localBack;
     return (
-    <div className={`app-topbar-page flex items-center justify-between gap-2${sticky ? ' floating-clock-topbar' : ''}`} data-app-topbar>
+    <div className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar>
       <button onClick={goBack} className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-full text-primary" aria-label="Back">
         <ArrowLeft size={16} />
       </button>
@@ -671,8 +671,8 @@ const LearningPage = ({
     return (
       <SwipeBack onBack={() => setActiveTopic(null)}>
         <div className="floating-clock-shell">
-          {renderHeader('Floating Clock', () => setActiveTopic(null), false, true, true)}
           <div ref={floatingClockScrollRef} className="floating-clock-page-scroll" data-testid="floating-clock-scroll">
+            {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
             <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
               <FloatingClockPanel />
             </Suspense>
