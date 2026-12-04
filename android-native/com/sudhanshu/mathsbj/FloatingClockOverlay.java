@@ -266,7 +266,7 @@ final class FloatingClockOverlay {
         }
         if (expandedTime != null && expanded) {
             String status = statusLabel(mode, running, state);
-            if (settings.optBoolean("lockPosition", false)) status += "  ·  🔒";
+            if (settings.optBoolean("lockPosition", false)) status += "  ·  LOCKED";
             expandedTime.setText(status);
         }
         applyDigitPosition(settings, timerMode || countdownMode);
