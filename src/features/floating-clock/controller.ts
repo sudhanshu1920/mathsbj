@@ -268,11 +268,22 @@ class WebFloatingClockController implements FloatingClockController {
 class NativeFloatingClockController implements FloatingClockController {
   readonly native = true;
   private settings = clampSettings(readSaved().settings);
+  private settingsRevision = 0;
+  private settingsWriteQueue: Promise<void> = Promise.resolve();
 
   async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
   async refreshSettings(): Promise<ClockSettings> {
-    this.settings = clampSettings(await NativeFloatingClock.getSettings());
+    const revisionAtStart = this.settingsRevision;
+    // Never read native settings while an earlier write is still in flight.
+    await this.settingsWriteQueue;
+    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+
+    const refreshed = clampSettings(await NativeFloatingClock.getSettings());
+    // A save may have started while the native read was pending.
+    if (revisionAtStart !== this.settingsRevision) return this.getSettings();
+
+    this.settings = refreshed;
     try {
       localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
     } catch {
@@ -281,13 +292,19 @@ class NativeFloatingClockController implements FloatingClockController {
     return this.getSettings();
   }
   async saveSettings(settings: ClockSettings): Promise<void> {
-    this.settings = clampSettings(settings);
+    const nextSettings = clampSettings(settings);
+    this.settingsRevision += 1;
+    this.settings = nextSettings;
     try {
-      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
+      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: nextSettings }));
     } catch {
       // Native settings remain authoritative even when web storage is unavailable.
     }
-    await NativeFloatingClock.updateSettings(this.settings);
+
+    // Serialize native writes so rapid slider/preset/reset actions cannot land out of order.
+    const write = this.settingsWriteQueue.then(() => NativeFloatingClock.updateSettings(nextSettings));
+    this.settingsWriteQueue = write.catch(() => undefined);
+    await write;
   }
   getPermissionStatus(): Promise<FloatingClockPermissions> { return NativeFloatingClock.getPermissionStatus(); }
   requestOverlayPermission(): Promise<void> { return NativeFloatingClock.requestOverlayPermission(); }
