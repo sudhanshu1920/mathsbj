@@ -29,11 +29,11 @@ function between(source, start, end) {
 test("Floating Clock reuses the shared Learning topic header and scrolls it with page content", () => {
   assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
   assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
-  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\\s\\S]*?renderHeader\('Floating Clock'/);
+  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
   assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
-  assert.doesNotMatch(css, /\\.floating-clock-topbar/);
-  assert.match(css, /\\.floating-clock-page-scroll\\s*\\{[\\s\\S]*?padding:\\s*0 1rem/);
-  assert.match(css, /@media \\(max-width:\\s*767px\\)\\s*\\{\\s*\\.floating-clock-page-scroll\\s*\\{[^}]*padding-top:\\s*max\\(28px, env\\(safe-area-inset-top, 0px\\)\\)/);
+  assert.doesNotMatch(css, /\.floating-clock-topbar/);
+  assert.match(css, /\\.floating-clock-page-scroll\\s*\\{[\s\S]*?padding:\\s*0 1rem/);
+  assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
 });
 
 test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
