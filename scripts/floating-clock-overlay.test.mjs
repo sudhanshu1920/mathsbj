@@ -748,6 +748,10 @@ test("native settings refreshes cannot overwrite optimistic or pending settings 
 
 test("display configuration changes invalidate cached overlay dimensions before clamping", () => {
   const configuration = between(overlay, "void onConfigurationChanged()", "void flash()");
+  assert.match(configuration, /handler\.removeCallbacks\(snapFrame\)/);
+  assert.match(configuration, /if \(pinching\)[\s\S]*?pinching = false/);
+  assert.match(configuration, /if \(morphInProgress\)[\s\S]*?cancelMorphAnimator\(\)/);
+  assert.match(configuration, /panel\.setVisibility\(expanded \? View\.VISIBLE : View\.GONE\)/);
   assert.match(configuration, /appliedSizePct = -1/);
   assert.match(configuration, /appliedCompactWidthDp = -1/);
   assert.match(configuration, /appliedCompactHeightDp = -1/);
