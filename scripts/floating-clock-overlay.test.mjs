@@ -26,11 +26,13 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock header uses exactly the WebView safe-area inset, not a second 28px clearance", () => {
+test("Floating Clock header preserves the Android zero-inset fallback without double-counting safe area", () => {
   const topbar = between(css, ".floating-clock-topbar {", ".floating-clock-page-scroll {");
   assert.match(topbar, /padding:\s*env\(safe-area-inset-top, 0px\)/);
   assert.match(topbar, /min-height:\s*calc\(var\(--app-topbar-min-height\) \+ env\(safe-area-inset-top, 0px\)\)/);
-  assert.doesNotMatch(topbar, /max\(28px/);
+  const mobileFallback = between(css, "@media (max-width: 767px) {\n  .floating-clock-topbar {", "\n}\n");
+  assert.match(mobileFallback, /padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(mobileFallback, /min-height:\s*calc\(var\(--app-topbar-min-height\) \+ max\(28px, env\(safe-area-inset-top, 0px\)\)\)/);
 });
 
 test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
