@@ -205,7 +205,7 @@ final class FloatingClockOverlay {
         boolean countdownRunning = countdown != null && countdown.optBoolean("running", false);
         boolean operationRunning = timerMode ? timerRunning : countdownMode && countdownRunning;
         if (!morphInProgress) timerAction.setVisibility(View.VISIBLE);
-        String actionGlyph = "↻";
+        String actionGlyph = expanded ? "↻" : operationRunning ? "\\u25a0" : "\\u25b6";
         if (!actionGlyph.contentEquals(timerAction.getText())) {
             timerAction.animate().cancel();
             timerAction.setText(actionGlyph);
@@ -216,7 +216,7 @@ final class FloatingClockOverlay {
                 timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
             }
         }
-        timerAction.setContentDescription("Restart timer or countdown");
+        timerAction.setContentDescription(expanded ? "Restart timer or countdown" : context.getString(operationRunning\n            ? R.string.floating_clock_stop_timer_description : R.string.floating_clock_start_description));
         timerAction.setTextColor(Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
@@ -930,8 +930,12 @@ final class FloatingClockOverlay {
             setMode("timer");
             mode = "timer";
         }
-        if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
-        command(mode, "restart");
+        if (expanded) {
+            if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+            command(mode, "restart");
+        } else {
+            command(mode, "compactCycle");
+        }
     }
 
     private void snapToNearestEdge() {
