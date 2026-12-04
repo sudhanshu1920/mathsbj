@@ -182,8 +182,7 @@ final class FloatingClockOverlay {
         if (!attached) return;
         if (!android.provider.Settings.canDrawOverlays(context)) {
             dismiss();
-            engine.setVisible(false);
-            FloatingClockPlugin.emitVisibility(false);
+            service.onOverlayWindowUnavailable();
             return;
         }
         JSONObject state = engine.getState();
