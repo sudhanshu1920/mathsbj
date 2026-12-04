@@ -784,3 +784,9 @@ test("state-change settings refresh does not show an error toast after unmount",
   const listener = between(useClock, "const update = (next: ClockState) =>", "const listeners = Promise.all([");
   assert.match(listener, /\.catch\(\(\) => \{\s*if \(active\) toast\.error\(FLOATING_CLOCK_STRINGS\.refreshError\);\s*\}\)/);
 });
+
+test("resume and permission listeners do not start refresh after unmount", () => {
+  const effect = between(useClock, "useEffect(() => {", "const command = useCallback(");
+  assert.match(effect, /controller\.addListener\('permissionsChanged', \(\) => \{ if \(active\) void refresh\(\); \}\)/);
+  assert.match(effect, /App\.addListener\('resume', \(\) => \{ if \(active\) void refresh\(\); \}\)/);
+});
