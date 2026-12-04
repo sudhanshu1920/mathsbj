@@ -627,31 +627,31 @@ test("native Home action reuses the existing Activity and routes to the canonica
 
 test("compact and expanded headers remove right-side indicators without shifting centered time", () => {
   const build = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.match(build, /runningDot\\.setVisibility\\(View\\.GONE\\)/);
-  assert.match(build, /headerControls\\.addView\\(runningDot/);
-  assert.doesNotMatch(build, /headerEndControls|collapseGlyph|Gravity\\.END/);
-  assert.match(build, /header\\.addView\\(value, valueParams\\)/);
-  assert.match(build, /Gravity\\.CENTER/);
-  assert.match(overlay, /runningDot\\.setVisibility\\(expanded \\? View\\.VISIBLE : View\\.GONE\\)/);
-  assert.match(overlay, /expandedTimeCapsule\\.setOnClickListener\\(view -> setExpanded\\(false\\)\\)/);
-  assert.match(overlay, /header\\.setOnClickListener\\(view -> setExpanded\\(!expanded\\)\\)/);
+  assert.match(build, /runningDot\.setVisibility\(View\.GONE\)/);
+  assert.match(build, /headerControls\.addView\(runningDot/);
+  assert.doesNotMatch(build, /headerEndControls|collapseGlyph|Gravity\.END/);
+  assert.match(build, /header\.addView\(value, valueParams\)/);
+  assert.match(build, /Gravity\.CENTER/);
+  assert.match(overlay, /runningDot\.setVisibility\(expanded \? View\.VISIBLE : View\.GONE\)/);
+  assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
+  assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
 });
 
 test("Floating Clock settings header remains sticky below Android status-bar safe inset", () => {
   const learning = readFileSync(new URL("../src/pages/LearningPage.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  assert.match(learning, /renderHeader\\('Floating Clock',[^\\n]*true, true\\)/);
-  assert.match(css, /\\.floating-clock-topbar\\s*\\{[\\s\\S]*?position:\\s*sticky/);
-  assert.match(css, /top:\\s*max\\(28px, env\\(safe-area-inset-top, 0px\\)\\)/);
-  assert.match(css, /z-index:\\s*30/);
-  assert.match(css, /backdrop-filter:\\s*blur\\(16px\\)/);
+  assert.match(learning, /renderHeader\('Floating Clock',[^\n]*true, true\)/);
+  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*sticky/);
+  assert.match(css, /top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /z-index:\s*30/);
+  assert.match(css, /backdrop-filter:\s*blur\(16px\)/);
 });
 
 test("Floating Clock slider bridge updates are coalesced per animation frame", () => {
-  assert.match(panel, /pendingSettingsRef = useRef<ClockSettings \\| null>\\(null\\)/);
-  assert.match(panel, /settingsFrameRef = useRef<number \\| null>\\(null\\)/);
-  assert.match(panel, /requestAnimationFrame\\(\\(\\) =>/);
-  assert.match(panel, /if \\(settingsFrameRef\\.current !== null\\) return/);
-  assert.match(panel, /cancelAnimationFrame\\(settingsFrameRef\\.current\\)/);
+  assert.match(panel, /pendingSettingsRef = useRef<ClockSettings \| null>\(null\)/);
+  assert.match(panel, /settingsFrameRef = useRef<number \| null>\(null\)/);
+  assert.match(panel, /requestAnimationFrame\(\(\) =>/);
+  assert.match(panel, /if \(settingsFrameRef\.current !== null\) return/);
+  assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
 });
