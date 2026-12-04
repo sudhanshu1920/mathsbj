@@ -41,14 +41,17 @@ public final class FloatingClockIcons {
         int opaqueColor = 0xFF000000 | (argb & 0x00FFFFFF);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setAdjustViewBounds(false);
-        image.setImageDrawable(new VectorIcon(glyph, opaqueColor, safeSize));
+        Drawable current = image.getDrawable();
+        if (!(current instanceof VectorIcon)
+            || !((VectorIcon) current).matches(glyph, opaqueColor, safeSize)) {
+            image.setImageDrawable(new VectorIcon(glyph, opaqueColor, safeSize));
+        }
         ViewGroup.LayoutParams params = image.getLayoutParams();
         if (params != null && (params.width != safeSize || params.height != safeSize)) {
             params.width = safeSize;
             params.height = safeSize;
             image.setLayoutParams(params);
         }
-        image.invalidate();
     }
 
     private static final class VectorIcon extends Drawable {
@@ -67,6 +70,10 @@ public final class FloatingClockIcons {
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setStyle(Paint.Style.STROKE);
+        }
+
+        boolean matches(String candidateGlyph, int candidateTint, int candidateSize) {
+            return glyph.equals(candidateGlyph) && tint == candidateTint && intrinsicSize == candidateSize;
         }
 
         @Override public int getIntrinsicWidth() { return intrinsicSize; }
