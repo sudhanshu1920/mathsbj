@@ -683,6 +683,11 @@ test("Floating Clock uses an explicit locked viewport shell with one safe-area i
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
 });
 
+test("native overlay retains translucent WindowManager surface pixel format", () => {
+  assert.match(overlay, /import android\.graphics\.PixelFormat;/);
+  assert.match(overlay, /PixelFormat\.TRANSLUCENT/);
+});
+
 test("all compact and expanded native icon slots use fixed-size ImageViews and opaque Canvas vectors", () => {
   assert.match(overlay, /private ImageView modeIconImage/);
   assert.match(overlay, /private ImageView timerActionImage/);
