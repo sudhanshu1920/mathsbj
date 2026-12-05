@@ -114,6 +114,10 @@ final class FloatingClockOverlay {
     private final PathInterpolator snapInterpolator = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
     private int snapEndX;
     private int snapEndY;
+    private int lastWindowWidth = Integer.MIN_VALUE;
+    private int lastWindowHeight = Integer.MIN_VALUE;
+    private int lastWindowX = Integer.MIN_VALUE;
+    private int lastWindowY = Integer.MIN_VALUE;
     private int preExpandCenterX;
     private int preExpandCenterY;
     private boolean hasPreExpandAnchor;
@@ -199,6 +203,7 @@ final class FloatingClockOverlay {
         try {
             windowManager.addView(root, params);
             attached = true;
+            rememberWindowBounds();
             refresh();
             return true;
         } catch (WindowManager.BadTokenException | SecurityException | IllegalStateException error) {
@@ -209,7 +214,9 @@ final class FloatingClockOverlay {
 
     boolean isVisible() { return attached && !dismissing; }
 
-    void refresh() {
+    void refresh() { refresh(true); }
+
+    void refresh(boolean animateTransitions) {
         if (!attached) return;
         if (!android.provider.Settings.canDrawOverlays(context)) {
             dismiss();
@@ -240,11 +247,15 @@ final class FloatingClockOverlay {
             timerActionType = actionIcon;
             timerAction.animate().cancel();
             timerAction.setIcon(actionIcon, Color.rgb(221, 255, 242), dp(14));
-            if (!morphInProgress) {
+            if (animateTransitions && !morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
                 timerAction.setAlpha(0.65f);
                 timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
+            } else {
+                timerAction.setScaleX(1f);
+                timerAction.setScaleY(1f);
+                timerAction.setAlpha(1f);
             }
         }
         timerAction.setContentDescription(expanded ? "Reset timer or countdown"
@@ -372,6 +383,7 @@ final class FloatingClockOverlay {
         panelLocked = false;
         panelSnapToEdge = false;
         appliedSizePct = -1;
+        lastWindowWidth = lastWindowHeight = lastWindowX = lastWindowY = Integer.MIN_VALUE;
         appliedCompactDigitSizePct = -1;
         appliedCompactBaseSizePct = -1;
         appliedCompactLogoSizePct = -1;
@@ -1288,12 +1300,22 @@ final class FloatingClockOverlay {
             .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply();
     }
 
+    private void rememberWindowBounds() {
+        if (params == null) return;
+        lastWindowWidth = params.width;
+        lastWindowHeight = params.height;
+        lastWindowX = params.x;
+        lastWindowY = params.y;
+    }
+
     private void updateLayout() {
-        if (!attached) return;
+        if (!attached || params == null) return;
+        if (params.width == lastWindowWidth && params.height == lastWindowHeight
+            && params.x == lastWindowX && params.y == lastWindowY) return;
         try {
-            // updateViewLayout is sufficient for window-position/size changes.
-            // Do not force a full child re-measure on every drag or animation frame.
+            // Avoid WindowManager work unless one of the actual window bounds changed.
             windowManager.updateViewLayout(root, params);
+            rememberWindowBounds();
         }
         catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
             dismiss();
