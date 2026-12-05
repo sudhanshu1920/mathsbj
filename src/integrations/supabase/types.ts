@@ -22,6 +22,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -40,31 +41,32 @@ export type Database = {
       }
       user_data: {
         Row: {
-          analytics: Json
+          analytics: NonNullable<Json>
           client_updated_at: string
-          progress: Json
-          streak: Json
+          progress: NonNullable<Json>
+          streak: NonNullable<Json>
           updated_at: string
           user_id: string
-          xp: Json
+          xp: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
-          analytics?: Json
+          analytics?: NonNullable<Json>
           client_updated_at?: string
-          progress?: Json
-          streak?: Json
+          progress?: NonNullable<Json>
+          streak?: NonNullable<Json>
           updated_at?: string
           user_id: string
-          xp?: Json
+          xp?: NonNullable<Json>
         }
         Update: {
-          analytics?: Json
+          analytics?: NonNullable<Json>
           client_updated_at?: string
-          progress?: Json
-          streak?: Json
+          progress?: NonNullable<Json>
+          streak?: NonNullable<Json>
           updated_at?: string
           user_id?: string
-          xp?: Json
+          xp?: NonNullable<Json>
         }
         Relationships: []
       }
