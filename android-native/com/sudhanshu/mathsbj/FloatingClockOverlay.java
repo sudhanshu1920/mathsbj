@@ -259,7 +259,7 @@ final class FloatingClockOverlay {
                 running = true;
             }
         }
-        modeIcon.setContentDescription(context.getString(R.string.floating_clock_mode_description, mode));
+        this.modeIcon.setContentDescription(context.getString(R.string.floating_clock_mode_description, mode));
         if ("clock".equals(mode)) {
             java.text.DateFormat format = new SimpleDateFormat(timePattern(settings), Locale.getDefault());
             value.setText(format.format(new Date()));
