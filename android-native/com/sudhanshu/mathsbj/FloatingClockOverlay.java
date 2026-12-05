@@ -212,8 +212,7 @@ final class FloatingClockOverlay {
         if (!icon.equals(modeIconGlyph)) {
             modeIconGlyph = icon;
             modeIcon.setText("");
-            modeIcon.setCompoundDrawablesWithIntrinsicBounds(null,
-                new OverlayVectorDrawable(icon, Color.rgb(190, 244, 222), dp(18)), null, null);
+            setTopIcon(modeIcon, icon, Color.rgb(190, 244, 222), dp(18));
         }
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean countdownMode = "countdown".equals(mode);
@@ -226,8 +225,7 @@ final class FloatingClockOverlay {
             timerActionGlyph = actionGlyph;
             timerAction.animate().cancel();
             timerAction.setText("");
-            timerAction.setCompoundDrawablesWithIntrinsicBounds(null,
-                new OverlayVectorDrawable(actionGlyph, Color.rgb(221, 255, 242), dp(16)), null, null);
+            setTopIcon(timerAction, actionGlyph, Color.rgb(221, 255, 242), dp(16));
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -1657,7 +1655,7 @@ final class FloatingClockOverlay {
         button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         button.setAllCaps(false);
         int iconColor = primaryIconColor(description, active);
-        button.setCompoundDrawablesWithIntrinsicBounds(null, new OverlayVectorDrawable(icon, iconColor, dp(21)), null, null);
+        setTopIcon(button, icon, iconColor, dp(21));
         button.setCompoundDrawablePadding(0);
         button.setMinWidth(dpSize(40));
         button.setMinHeight(dpSize(42));
@@ -1710,6 +1708,17 @@ final class FloatingClockOverlay {
         row.addView(button, params);
     }
 
+    private void setTopIcon(TextView target, String glyph, int color, int sizePx) {
+        OverlayVectorDrawable drawable = new OverlayVectorDrawable(glyph, color, sizePx);
+        // Avoid relying on framework intrinsic-bound propagation in service-hosted
+        // TextViews/Buttons. Explicit bounds make the drawable's Canvas viewport
+        // deterministic in compact and expanded overlay controls.
+        drawable.setBounds(0, 0, sizePx, sizePx);
+        target.setCompoundDrawablePadding(0);
+        target.setCompoundDrawables(null, drawable, null, null);
+        target.invalidate();
+    }
+
     private int primaryIconColor(String description, boolean active) {
         if (description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
@@ -1723,13 +1732,15 @@ final class FloatingClockOverlay {
         private final int color;
         private final int size;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int drawableAlpha = 255;
 
         OverlayVectorDrawable(String value, int tint, int dimension) {
             glyph = value;
             color = tint;
             size = dimension;
             paint.setColor(color);
-            paint.setStrokeWidth(1.9f);
+            paint.setAlpha(255);
+            paint.setStrokeWidth(2.0f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setStyle(Paint.Style.STROKE);
@@ -1742,6 +1753,8 @@ final class FloatingClockOverlay {
             Rect bounds = getBounds();
             if (bounds.width() <= 0 || bounds.height() <= 0) return;
             int save = canvas.save();
+            paint.setColor(color);
+            paint.setAlpha(drawableAlpha);
             canvas.translate(bounds.left, bounds.top);
             canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
             Path path = new Path();
@@ -1820,7 +1833,11 @@ final class FloatingClockOverlay {
             canvas.restoreToCount(save);
         }
 
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setAlpha(int alpha) {
+            drawableAlpha = Math.max(0, Math.min(255, alpha));
+            paint.setAlpha(drawableAlpha);
+            invalidateSelf();
+        }
         @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }

@@ -26,6 +26,28 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
+test("Floating Clock reuses the shared Learning topic header and scrolls it with page content", () => {
+  assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
+  assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
+  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
+  assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
+  assert.doesNotMatch(css, /\.floating-clock-topbar/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?padding:\s*0 1rem/);
+  assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+});
+
+test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
+  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
+  assert.match(overlay, /private int drawableAlpha = 255/);
+  assert.match(overlay, /paint\.setColor\(color\);\s*paint\.setAlpha\(drawableAlpha\);\s*canvas\.translate/);
+  assert.match(overlay, /drawableAlpha = Math\.max\(0, Math\.min\(255, alpha\)\)/);
+  assert.match(overlay, /paint\.setStrokeWidth\(2\.0f\)/);
+  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4,
+    "mode, compact action, and every expanded button must share the explicit-bound icon path");
+});
+
 test("floating overlay routes completed header taps through actual clickable controls", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
   assert.ok(drag.includes("case MotionEvent.ACTION_DOWN:"));
@@ -463,7 +485,7 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
   assert.match(learning, /if \(activeTopic === 'floating-clock'\)/);
   assert.match(learning, /<FloatingClockPanel \/>/);
   assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>/);
-  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true, true\)/);
+  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
   assert.match(learning, /if \(topicId === 'study-mode'\)/);
   assert.doesNotMatch(learning, /topicId === 'floating-clock'[\s\S]{0,120}floating-clock-open/);
   assert.doesNotMatch(panel, /presentation\?: 'overlay' \| 'page'/);
@@ -664,23 +686,24 @@ test("compact and expanded headers remove right-side indicators without shifting
   assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
 });
 
-test("Floating Clock uses a locked viewport shell with one header inset and an isolated scroll body", () => {
+test("Floating Clock keeps a bounded viewport and one isolated scroll surface", () => {
   assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
   assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
+  assert.match(index, /app-frame-scroll\$\{tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
+  assert.match(css, /\.app-frame-scroll--floating-clock[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-topbar\s*\{[\s\S]*?position:\s*relative[\s\S]*?z-index:\s*30[\s\S]*?flex:\s*0 0 auto[\s\S]*?padding:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
-  assert.doesNotMatch(css, /\.floating-clock-topbar\s*\{[^}]*position:\s*sticky/);
 });
 
-test("native overlay assigns intrinsic bounds to every custom icon drawable", () => {
-  assert.equal((overlay.match(/setCompoundDrawablesWithIntrinsicBounds\(null,/g) ?? []).length, 3);
-  assert.doesNotMatch(overlay, /setCompoundDrawables\(null,\s*new OverlayVectorDrawable/);
+test("native overlay routes every custom icon through explicit drawable bounds", () => {
+  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4);
+  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
+  assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
   assert.match(overlay, /case "↺":\s*case "↻":/);
-  assert.match(overlay, /getIntrinsicWidth\(\) \{ return size; \}/);
-  assert.match(overlay, /getIntrinsicHeight\(\) \{ return size; \}/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
 
@@ -734,7 +757,8 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
-  assert.match(overlay, /new OverlayVectorDrawable\(icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /setTopIcon\(button, icon, iconColor, dp\(21\)\)/);
+  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
