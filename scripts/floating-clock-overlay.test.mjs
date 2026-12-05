@@ -60,7 +60,7 @@ test("successful native clock commands remain resolved when overlay or notificat
 });
 
 test("native command event delivery cannot reject a command after its state acknowledgement", () => {
-  const commandMethod = between(plugin, "@PluginMethod\\n    public void command(PluginCall call)", "@PluginMethod\\n    public void updateSettings(PluginCall call)");
+  const commandMethod = between(plugin, "public void command(PluginCall call)", "public void updateSettings(PluginCall call)");
   assert.match(commandMethod, /call\.resolve\(response\);[\s\S]*?try \{\s*emitState\(state\);\s*\} catch \(RuntimeException error\)/);
 });
 
