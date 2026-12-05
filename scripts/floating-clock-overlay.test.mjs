@@ -735,7 +735,8 @@ test("Floating Clock keeps a bounded viewport and one isolated scroll surface", 
 test("native overlay renders each custom icon in its own centered nonzero viewport", () => {
   assert.doesNotMatch(overlay, /setTopIcon\(|setCompoundDrawables|setCompoundDrawablePadding/);
   assert.match(overlay, /private final class OverlayIconView extends View/);
-  assert.match(overlay, /int size = Math\.min\(requestedSize, Math\.min\(getWidth\(\), getHeight\(\)\)\)/);
+  assert.match(overlay, /int scaledRequestedSize = Math\.max\(1, Math\.round\(requestedSize \* iconScaleFactor\)\)/);
+  assert.match(overlay, /Math\.max\(0\.5f, Math\.min\(4\.0f, factor\)\)/);
   assert.match(overlay, /drawable\.setBounds\(left, top, left \+ size, top \+ size\)/);
   assert.match(overlay, /case RESET:[\s\S]*?canvas\.drawArc/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
