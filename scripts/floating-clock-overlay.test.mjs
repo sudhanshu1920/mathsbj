@@ -1177,3 +1177,50 @@ test("timer digit size and X/Y offsets accept expanded limits across React, JS a
   assert.match(overlay, /compactDigitOffsetXDp", 0\)\)\) \* scale/);
   assert.match(overlay, /compactDigitOffsetYDp", 0\)\)\) \* scale/);
 });
+
+
+test("native appearance patches are coalesced at the next frame and persisted asynchronously", () => {
+  assert.match(service, /static volatile FloatingClockService activeInstance/);
+  assert.match(service, /private final Object pendingPatchLock = new Object\(\)/);
+  assert.match(service, /private final AtomicBoolean patchScheduled = new AtomicBoolean\(false\)/);
+  assert.match(service, /Choreographer\.getInstance\(\)\.postFrameCallback\(applyPendingPatchFrame\)/);
+  assert.match(service, /engine\.updateSettings\(patch, false\)/);
+  assert.match(service, /postDelayed\(persistSettingsRunnable, 350L\)/);
+  assert.match(service, /if \(activeInstance == this\) activeInstance = null/);
+  assert.match(engine, /synchronized JSONObject getSettings\(\)[\s\S]*?return copy\(settings\)/);
+  assert.match(engine, /synchronized void persistSettings\(\)/);
+  assert.match(store, /static void saveState\(Context context, JSONObject state\)[\s\S]*?\.apply\(\)/);
+  assert.doesNotMatch(between(store, "static void saveState(", "static void saveSettings("), /\.commit\(\)/);
+});
+
+test("active Capacitor commands and setting patches bypass service-start IPC and state echo", () => {
+  const updateSettings = between(plugin, "public void updateSettings(PluginCall call)", "private void startService(");
+  assert.match(updateSettings, /FloatingClockService\.activeInstance/);
+  assert.match(updateSettings, /active\.enqueueFastPatch\(call\.getData\(\)\)/);
+  assert.doesNotMatch(updateSettings, /startService\(|sendBroadcast\(|emitState\(/);
+  const command = between(plugin, "public void command(PluginCall call)", "public void updateSettings(PluginCall call)");
+  assert.match(command, /active\.applyCommand\(call\.getData\(\)\)/);
+  assert.match(command, /startService\(FloatingClockService\.ACTION_UPDATE\)/);
+});
+
+test("fast overlay refresh disables tap animations and skips unchanged WindowManager bounds", () => {
+  assert.match(overlay, /void refresh\(\) \{ refresh\(true\); \}/);
+  assert.match(overlay, /void refresh\(boolean animateTransitions\)/);
+  assert.match(overlay, /if \(animateTransitions && !morphInProgress\)/);
+  const updateLayout = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate");
+  assert.match(updateLayout, /params\.width == lastWindowWidth/);
+  assert.match(updateLayout, /params\.height == lastWindowHeight/);
+  assert.match(updateLayout, /params\.x == lastWindowX/);
+  assert.match(updateLayout, /params\.y == lastWindowY/);
+  assert.match(updateLayout, /windowManager\.updateViewLayout\(root, params\)/);
+});
+
+test("native settings bridge avoids serialized write/readback queues and defers localStorage", () => {
+  assert.doesNotMatch(controller, /settingsWriteQueue/);
+  assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(controller, /}, 400\)/);
+  assert.match(controller, /visibilityState === 'hidden'/);
+  assert.match(panel, /flushPendingSettings/);
+  assert.match(panel, /onPointerUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
+  assert.match(panel, /touch-pan-y/);
+});
