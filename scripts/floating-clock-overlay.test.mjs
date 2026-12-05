@@ -640,12 +640,12 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /glass\.setCornerRadius\(dp\(22\)\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /animator\.setDuration\(260L\)/);
-  assert.match(overlay, /button\.setTextSize\(18f\)/);
+  assert.match(overlay, /OverlayIconView glyph = new OverlayIconView\(context\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
   assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
-  assert.match(overlay, /button\.setMinWidth\(0\)/);
-  assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(overlay, /button\.setMinimumWidth\(dpSize\(40\)\)/);
+  assert.match(overlay, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
   assert.match(overlay, /boolean primary = description\.equals/);
   assert.match(overlay, /boolean destructive = description\.equals/);
 });
@@ -716,12 +716,11 @@ test("Floating Clock keeps a bounded viewport and one isolated scroll surface", 
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
 });
 
-test("native overlay routes every custom icon through explicit drawable bounds", () => {
-  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4);
-  assert.match(overlay, /private void setTopIcon\(TextView target, OverlayIcon icon, int color, int sizePx\)/);
-  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
-  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
-  assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
+test("native overlay renders each custom icon in its own centered nonzero viewport", () => {
+  assert.doesNotMatch(overlay, /setTopIcon\(|setCompoundDrawables|setCompoundDrawablePadding/);
+  assert.match(overlay, /private final class OverlayIconView extends View/);
+  assert.match(overlay, /int size = Math\.min\(requestedSize, Math\.min\(getWidth\(\), getHeight\(\)\)\)/);
+  assert.match(overlay, /drawable\.setBounds\(left, top, left \+ size, top \+ size\)/);
   assert.match(overlay, /case RESET:[\s\S]*?canvas\.drawArc/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
