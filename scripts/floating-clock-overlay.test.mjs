@@ -56,6 +56,16 @@ test("native overlay icons render through dedicated measured views instead of co
   assert.match(compactMetrics, /ViewGroup\.LayoutParams layout = element\.getLayoutParams\(\)/);
 });
 
+test("native icon glyphs scale with compact customization and expanded widget scaling", () => {
+  assert.match(overlay, /private float iconScaleFactor = 1f/);
+  assert.match(overlay, /void setScaleFactor\(float factor\)/);
+  assert.match(overlay, /requestedSize \* iconScaleFactor/);
+  assert.match(overlay, /if \(element instanceof OverlayIconView\)[\s\S]*?setScaleFactor\(scale\)/);
+  assert.match(overlay, /if \(view instanceof OverlayIconView\)[\s\S]*?setScaleFactor\(scale\)/);
+  assert.match(overlay, /applyCompactElementMetrics\(modeIcon, logoSize/);
+  assert.match(overlay, /applyCompactElementMetrics\(timerAction, buttonSize/);
+});
+
 test("expanded icon controls use centered custom icon views while retaining clickable touch surfaces", () => {
   const controls = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
   assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
