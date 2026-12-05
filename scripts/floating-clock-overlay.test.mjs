@@ -563,7 +563,7 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
-  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
+  assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
 test("compact child customization never changes the outer overlay bounds or position", () => {
@@ -580,7 +580,7 @@ test("Floating Clock Learning page uses bounded responsive columns without horiz
   assert.match(panel, /className="floating-clock-settings-grid"/);
   assert.match(panel, /className="floating-clock-content"/);
   assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
-  assert.match(css, /@media\s*\(min-width:\s*48rem\)[\s\S]*?\.floating-clock-content\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /@container floating-clock-page \(min-width:\s*48rem\)[\s\S]*?\.floating-clock-content\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
   assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
   assert.match(css, /\.floating-clock-content\s*>\s*\*,\s*\.floating-clock-settings-grid\s*>\s*\*\s*\{[^}]*margin-block:\s*0\s*!important/s);
@@ -750,7 +750,7 @@ test("expanded overlay exposes the exact eight controls and no duplicate bottom 
 
 test("compact Start and Stop preserve elapsed or remaining time without adding controls", () => {
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /command\(mode, running \? "pause" : "start"\)/);
+  assert.match(compactAction, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
   assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
   assert.match(engine, /else if \(\(toggle \|\| "start"\.equals\(action\)\) && !running\)[\s\S]*?if \(timer\.optBoolean\("stopped", false\)\)[\s\S]*?timer\.put\("running", true\)/);
