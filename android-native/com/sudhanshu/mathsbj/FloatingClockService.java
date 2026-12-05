@@ -58,11 +58,11 @@ public final class FloatingClockService extends Service {
     private JSONObject pendingPatch = new JSONObject();
     private boolean pendingPatchNotifySettings;
     private final AtomicBoolean patchScheduled = new AtomicBoolean(false);
+    private final Choreographer.FrameCallback applyPendingPatchFrame = frameTimeNanos -> applyPendingPatch();
+    private FloatingClockEngine engine;
     private final Runnable persistSettingsRunnable = () -> {
         if (engine != null) engine.persistSettings();
     };
-    private final Choreographer.FrameCallback applyPendingPatchFrame = frameTimeNanos -> applyPendingPatch();
-    private FloatingClockEngine engine;
     private FloatingClockOverlay overlay;
     private MediaPlayer player;
     private Vibrator vibrator;
