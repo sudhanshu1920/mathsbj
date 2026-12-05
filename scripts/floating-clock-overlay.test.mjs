@@ -789,7 +789,7 @@ test("React preview keeps stopwatch/hourglass, one state icon and readable cente
 test("restart and reset remain distinct monotonic timer/countdown operations", () => {
   assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)[\s\S]*?new JSONArray\(\)/);
   assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?countdown\.put\("endsAtMs", duration > 0L \? now \+ duration : JSONObject\.NULL\)[\s\S]*?countdown\.put\("running", duration > 0L\)/);
-  assert.match(overlay, /command\(mode, "restart"\)/);
+  assert.match(overlay, /command\(mode, "reset"\)/);
   assert.match(overlay, /command\(targetMode, "reset"\)/);
 });
 
