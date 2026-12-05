@@ -70,7 +70,7 @@ export type ClockCommand =
   | { type: 'timer'; action: 'start' | 'pause' | 'stop' | 'reset' | 'lap' }
   | { type: 'countdown'; action: 'start' | 'pause' | 'stop' | 'reset' | 'add'; durationMs?: number; addMs?: number };
 
-export const normalizeDigitOffsetDp = (value: unknown, minimum = -120, maximum = 120): number => {
+export const normalizeDigitOffsetDp = (value: unknown, minimum = -24, maximum = 24): number => {
   const numeric = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(numeric) ? Math.max(minimum, Math.min(maximum, Math.round(numeric))) : 0;
 };
