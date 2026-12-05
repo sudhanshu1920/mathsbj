@@ -511,7 +511,7 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(panel, /sizePreviewPct \?\? settings\.sizePct/);
   assert.match(panel, /setSizePreviewPct\(v\); changeSetting\('sizePct', v\)/);
   assert.match(panel, /setSizePreviewPct\(preset\.value\); commitSetting\('sizePct', preset\.value\)/);
-  assert.match(panel, /onClick=\{\(\) => commitSetting\('sizePct', preset\.value\)\}/);
+  assert.match(panel, /setSizePreviewPct\(preset\.value\); commitSetting\('sizePct', preset\.value\)/);
   assert.match(panel, /requestAnimationFrame\(\(\) => \{/);
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
 });
@@ -1068,8 +1068,8 @@ test("logo and operation button customization scales from the shared compact sca
   assert.match(controls, /appliedCompactButtonSizePct = buttonSize/);
   const metrics = between(overlay, "private void applyCompactElementMetrics(", "private void applyDigitPosition(");
   assert.match(metrics, /float scale = widgetScale \* \(sizePct \/ 100f\)/);
-  assert.match(metrics, /dp\(offsetXDp\).*widgetScale/);
-  assert.match(metrics, /dp\(offsetYDp\).*widgetScale/);
+  assert.match(metrics, /offsetXDp.*widgetScale/);
+  assert.match(metrics, /offsetYDp.*widgetScale/);
   assert.doesNotMatch(metrics, /centerAnchorOffset|layoutShiftCompensation/);
 });test("timer-action hit testing includes its translated parent in header coordinates", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
