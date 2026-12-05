@@ -1226,3 +1226,15 @@ test("native settings bridge avoids serialized write/readback queues and defers 
   assert.match(panel, /onPointerUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
   assert.match(panel, /touch-pan-y/);
 });
+
+
+test("expanded overlay controls use direct service dispatch and teardown flushes queued patches", () => {
+  const commands = between(overlay, "private void command(String mode, String action)", "private void toggleLock(");
+  assert.match(commands, /service\.applyCommand\(command\)/);
+  assert.doesNotMatch(commands, /service\.refreshCountdownAlarm\(\)|refresh\(\)/);
+  const destroy = between(service, "@Override public void onDestroy()", "@Override public IBinder onBind");
+  assert.match(destroy, /removeFrameCallback\(applyPendingPatchFrame\)/);
+  assert.match(destroy, /finalPatch = pendingPatch/);
+  assert.match(destroy, /engine\.updateSettings\(finalPatch, false\)/);
+  assert.match(destroy, /engine\.persistSettings\(\)/);
+});
