@@ -266,7 +266,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.match(position, /expandedTime\.setTranslationY\(0f\)/);
   assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
   assert.match(position, /computeCompactMetrics\(settings\)/);
-  assert.match(position, /compactDigitOffsetXDp/);
+  assert.match(position, /metrics\.digitOffsetX/);
   assert.match(position, /compactDigitOffsetYDp/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
@@ -834,14 +834,17 @@ test("native Home action uses a retained SPA navigation event", () => {
   assert.match(index, /target_route=home/);
 });
 
-test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
-  assert.match(overlay, /float requestedX = dp\(Math\.max\(-48, Math\.min\(48, offsetXDp\)\)\) \* widgetScale/);
-  assert.match(overlay, /float translationX = Math\.max\(minimumX, Math\.min\(maximumX, requestedX\)\)/);
-  assert.match(overlay, /float verticalRoom = Math\.max\(0f, \(headerHeight - targetHeight\) \/ 2f - dp\(2\) \* widgetScale\)/);
-  assert.match(overlay, /float scaleFactor = compactEffectiveScale\(settings\)/);
-  assert.match(overlay, /compactDigitOffsetXDp/);
-  assert.match(overlay, /compactDigitOffsetYDp/);
-  assert.match(overlay, /Math\.min\(radiusPx, maximumRadius\)/);
+test("compact digit offsets use the shared metrics without legacy narrow clamps", () => {
+  const metrics = between(overlay, "private CompactMetrics computeCompactMetrics(", "private void applyCompactLayoutImmediate(");
+  assert.match(metrics, /Math\.max\(-120, Math\.min\(120, config\.optInt\("compactDigitOffsetXDp"/);
+  assert.match(metrics, /Math\.max\(-60, Math\.min\(60, config\.optInt\("compactDigitOffsetYDp"/);
+  assert.match(metrics, /height \/ 2/);
+  const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
+  assert.match(position, /metrics\.digitOffsetX/);
+  assert.match(position, /metrics\.digitOffsetY/);
+  assert.doesNotMatch(position, /-24|-12/);
+  assert.match(overlay, /compactRow\.setClipChildren\(false\)/);
+  assert.match(overlay, /compactRow\.setClipToPadding\(false\)/);
   assert.match(overlay, /value\.setMaxLines\(1\)/);
   assert.match(overlay, /value\.setEllipsize\(null\)/);
 });test("immediate Floating Clock saves cancel pending slider writes and merge from latest settings", () => {
