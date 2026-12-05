@@ -1366,6 +1366,7 @@ final class FloatingClockOverlay {
         if (bp instanceof LinearLayout.LayoutParams) ((LinearLayout.LayoutParams) bp).setMarginEnd(metrics.gap2);
         modeIcon.setScaleFactor(compactEffectiveScale(settings) * Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct",100))) / 100f);
         timerAction.setScaleFactor(compactEffectiveScale(settings) * Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct",100))) / 100f);
+        applyCompactControlCustomization(settings);
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, metrics.digitTextPx);
         value.setMinWidth(0); value.setMinEms(0); value.setSingleLine(true); value.setMaxLines(1);
         value.setEllipsize(null); value.setIncludeFontPadding(false); value.setFontFeatureSettings("tnum");
