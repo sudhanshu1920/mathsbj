@@ -37,7 +37,11 @@ test("Floating Clock reuses the shared Learning topic header and scrolls it with
 });
 
 test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
-  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /private void setTopIcon\(TextView target, OverlayIcon icon, int color, int sizePx\)/);
+  assert.match(overlay, /private enum OverlayIcon[\s\S]*?STOPWATCH, HOURGLASS, HOME, CLOSE, PLAY, STOP, PAUSE, RESET, DOCK, LOCK, UNLOCK/);
+  assert.match(overlay, /case DOCK:/);
+  assert.match(overlay, /case STOP:/);
+  assert.doesNotMatch(overlay, /switch \(glyph\)|modeIconGlyph|timerActionGlyph/);
   assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
   assert.match(overlay, /private int drawableAlpha = 255/);
@@ -124,7 +128,8 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning \? "Ⅱ" : "▶"/);
+  assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
+  assert.match(overlay, /operationRunning \? "Stop timer or countdown" : "Start timer or countdown"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, running \? "pause" : "start"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
@@ -693,7 +698,10 @@ test("Floating Clock keeps a bounded viewport and one isolated scroll surface", 
   assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
   assert.match(index, /app-frame-scroll\$\{tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
   assert.match(css, /\.app-frame-scroll--floating-clock[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100%[\s\S]*?overflow:\s*hidden/);
+  assert.match(index, /tab === 'learn' && learningState\.activeTopic === 'floating-clock'[\s\S]*?w-full max-w-none mx-auto px-0/);
+  assert.match(css, /container-name:\s*floating-clock-page/);
+  assert.match(css, /@container floating-clock-page \(min-width:\s*48rem\)/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
 });
 
@@ -703,7 +711,7 @@ test("native overlay routes every custom icon through explicit drawable bounds",
   assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
   assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
-  assert.match(overlay, /case "↺":\s*case "↻":/);
+  assert.match(overlay, /case RESET:[\s\S]*?canvas\.drawArc/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
 
@@ -724,18 +732,48 @@ test("native open action retains the route event until the WebView listener is r
 
 test("expanded overlay exposes the exact eight controls and no duplicate bottom time", () => {
   const panelContent = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(panelContent, /addIconButton\(modeRow, "◷", "Timer mode"/);
-  assert.match(panelContent, /addIconButton\(modeRow, "⌛", "Countdown mode"/);
+  assert.match(panelContent, /addIconButton\(modeRow, OverlayIcon\.STOPWATCH, "Timer mode"/);
+  assert.match(panelContent, /addIconButton\(modeRow, OverlayIcon\.HOURGLASS, "Countdown mode"/);
+  assert.match(panelContent, /addIconButton\(modeRow, OverlayIcon\.HOME, "Open Math Master Home"/);
+  assert.match(panelContent, /addIconButton\(modeRow, OverlayIcon\.CLOSE, "Turn floating clock off"/);
   assert.match(panelContent, /Open Math Master Home/);
   assert.match(panelContent, /Turn floating clock off/);
-  assert.match(panelContent, /active \? "Ⅱ" : "▶"/);
-  assert.match(panelContent, /addIconButton\(actionRow, "↺"/);
+  assert.match(panelContent, /active \? OverlayIcon\.PAUSE : OverlayIcon\.PLAY/);
+  assert.match(panelContent, /addIconButton\(actionRow, OverlayIcon\.RESET/);
+  assert.match(panelContent, /addIconButton\(actionRow, OverlayIcon\.DOCK, "Snap to edge"/);
+  assert.match(panelContent, /locked \? OverlayIcon\.LOCK : OverlayIcon\.UNLOCK/);
   assert.match(panelContent, /this::toggleSnapToEdge/);
   assert.match(panelContent, /toggleLock\(engine\.getSettings\(\)\)/);
   assert.match(panelContent, /String status = statusLabel\(mode, active, state\)/);
   assert.match(panelContent, /expandedTimeCapsule\.setOnTouchListener/);
   assert.match(panelContent, /view\.setScaleX\(0\.92f\)/);
   assert.doesNotMatch(panelContent, /addIconButton\(actionRow, "\+1m"|addIconButton\(actionRow, "\\\\u2691"/);
+});
+
+
+test("compact Start and Stop preserve elapsed or remaining time without adding controls", () => {
+  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
+  assert.match(compactAction, /command\(mode, running \? "pause" : "start"\)/);
+  assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
+  assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
+  assert.match(engine, /else if \(\(toggle \|\| "start"\.equals\(action\)\) && !running\)[\s\S]*?if \(timer\.optBoolean\("stopped", false\)\)[\s\S]*?timer\.put\("running", true\)/);
+});
+
+test("new and legacy-default overlays are positioned bottom-right while custom saved positions survive", () => {
+  const restore = between(overlay, "private void restorePosition()", "private void savePosition()");
+  assert.match(restore, /legacyTopLeftDefault/);
+  assert.match(restore, /bounds\.right - width - dp\(16\)/);
+  assert.match(restore, /bounds\.bottom - height - dp\(88\)/);
+  assert.match(restore, /if \(useSafeDefault\) savePosition\(\)/);
+  assert.match(restore, /else \{\s*params\.x = savedX;\s*params\.y = savedY;/);
+});
+
+test("React preview keeps stopwatch/hourglass, one state icon and readable centered digits", () => {
+  assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{16\} \/> : <Timer size=\{16\} \/>/);
+  assert.match(panel, /<Square size=\{14\} fill="currentColor" \/>/);
+  assert.match(panel, /<Play size=\{14\} fill="currentColor" \/>/);
+  assert.match(panel, /min-w-0 flex-1 whitespace-nowrap text-center font-mono/);
+  assert.match(panel, /grid grid-cols-\[minmax\(0,1fr\)_repeat\(5,minmax\(0,1fr\)\)\]/);
 });
 
 test("restart and reset remain distinct monotonic timer/countdown operations", () => {
