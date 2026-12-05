@@ -3,6 +3,10 @@
 - [ ] Verify the font preference, representative UI/math rendering, and available build diagnostics.
 
 ## Reference-matched Android widget collection
-- [ ] Audit the existing provider, seven compositions, per-widget configuration, data pipeline, and generated Android packaging before changing widget behavior.
-- [ ] Compare each current composition with the uploaded references; make only confirmed visual, layout, or selector corrections while preserving real progress, saved configurations, and provider identity.
-- [ ] Run widget regression/resource checks and an Android package build where available; document launcher-only checks that cannot be verified here.
+- [ ] Apply the latest finished widget archive exactly, including its listed deletion and scripted exact-text edits.
+- [ ] Run architecture verification and all Node test scripts, then commit the widget changes.
+
+## Floating Clock ecosystem fixes
+- [ ] Apply requested native overlay state, sizing, hit-testing, rendering, and expanded timer fixes with regression coverage.
+- [ ] Polish the Learning Mode Floating Clock page and update its header, controls, and countdown icon without changing preview defaults or test markers.
+- [ ] Run the requested project checks and Android builds if the SDK is available; commit the verified changes.
