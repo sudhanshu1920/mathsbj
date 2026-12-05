@@ -127,10 +127,14 @@ public final class FloatingClockService extends Service {
             patchScheduled.set(false);
         }
         if (engine == null || patch.length() == 0) return;
-        engine.updateSettings(patch, false);
-        if (overlay != null && overlay.isVisible()) overlay.refresh(false);
-        handler.removeCallbacks(persistSettingsRunnable);
-        handler.postDelayed(persistSettingsRunnable, 350L);
+        try {
+            engine.updateSettings(patch, false);
+            if (overlay != null && overlay.isVisible()) overlay.refresh(false);
+            handler.removeCallbacks(persistSettingsRunnable);
+            handler.postDelayed(persistSettingsRunnable, 350L);
+        } catch (RuntimeException error) {
+            android.util.Log.w("FloatingClockService", "A live settings patch could not be applied.", error);
+        }
         synchronized (pendingPatchLock) {
             if (pendingPatch.length() > 0 && patchScheduled.compareAndSet(false, true)) {
                 Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
