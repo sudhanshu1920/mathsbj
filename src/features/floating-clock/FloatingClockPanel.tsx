@@ -187,11 +187,11 @@ const FloatingClockPanel = () => {
   };
 
   const permissionsBlock = (
-    <section className="floating-clock-section floating-clock-permissions space-y-2 rounded-xl border border-border/70 bg-card/30 p-3" aria-label={strings.permissionsLabel}>
+    <section className="floating-clock-section floating-clock-permissions flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/30 p-4" aria-label={strings.permissionsLabel}>
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="floating-clock-enabled" className="text-sm font-semibold">{strings.showOverApps}</Label>
+        <Label htmlFor="floating-clock-enabled" className="min-w-0 cursor-pointer text-sm font-semibold leading-snug">{strings.showOverApps}</Label>
         {stateLoading ? (
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Syncing…</span>
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Syncing…</span>
         ) : (
           <Switch id="floating-clock-enabled" checked={state.overlayVisible} onCheckedChange={(value) => void toggleOverlay(value)} />
         )}
@@ -202,19 +202,19 @@ const FloatingClockPanel = () => {
             <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Checking Android permissions…</span>
           </div>
         ) : (
-          <div className="space-y-2 border-t border-border/60 pt-2">
+          <div className="space-y-2.5 border-t border-border/60 pt-3">
             {([
               ['overlay', strings.overlayRequired, true],
               ['notifications', strings.notifications, false],
               ['exactAlarm', strings.exactAlarms, false],
             ] as const).map(([key, label, required]) => (
-              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
-                <span className="min-w-0">{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className={`rounded-full px-2 py-0.5 ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'}`}>
+              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-xs">
+                <span className="min-w-0 break-words leading-snug">{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
+                <div className="flex min-w-[6.25rem] flex-wrap items-center justify-end gap-2">
+                  <span className={`inline-flex min-w-[2.6rem] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
                     {permissions[key] ? strings.on : strings.off}
                   </span>
-                  {!permissions[key] && <Button size="sm" variant="outline" onClick={() => {
+                  {!permissions[key] && <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-medium" onClick={() => {
                     if (key === 'overlay') void openOverlayPermission();
                     else if (key === 'notifications') void fixNotification();
                     else void fixExactAlarm();
@@ -222,8 +222,12 @@ const FloatingClockPanel = () => {
                 </div>
               </div>
             ))}
-            {!permissions.notifications && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.notificationHint}</p>}
-            {!permissions.exactAlarm && <p className="text-[11px] leading-relaxed text-muted-foreground">{strings.exactAlarmHint}</p>}
+            {(!permissions.notifications || !permissions.exactAlarm) && (
+              <div className="space-y-1 rounded-xl border border-border/50 bg-background/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                {!permissions.notifications && <p>{strings.notificationHint}</p>}
+                {!permissions.exactAlarm && <p>{strings.exactAlarmHint}</p>}
+              </div>
+            )}
           </div>
         )
       ) : <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">{strings.overlayFallback}</p>}
@@ -231,23 +235,23 @@ const FloatingClockPanel = () => {
   );
 
   const modesBlock = stateLoading ? (
-    <section className="floating-clock-modes rounded-xl border border-border/70 bg-card/30 p-4">
+    <section className="floating-clock-section floating-clock-modes rounded-2xl border border-border/70 bg-card/30 p-4">
       <span className="inline-flex rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">Syncing native clock state…</span>
     </section>
   ) : (
-    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-modes space-y-3 rounded-xl border border-border/70 bg-card/30 p-3">
-      <TabsList className="grid w-full grid-cols-3">
-        <TabsTrigger value="clock">{strings.clock}</TabsTrigger>
-        <TabsTrigger value="timer">{strings.timer}</TabsTrigger>
-        <TabsTrigger value="countdown">{strings.countdown}</TabsTrigger>
+    <Tabs value={state.mode} onValueChange={(value) => selectMode(value as ClockMode)} className="floating-clock-section floating-clock-modes space-y-3 rounded-2xl border border-border/70 bg-card/30 p-4">
+      <TabsList className="grid w-full grid-cols-3 rounded-xl bg-muted/60 p-1">
+        <TabsTrigger value="clock" className="rounded-lg text-xs font-semibold">{strings.clock}</TabsTrigger>
+        <TabsTrigger value="timer" className="rounded-lg text-xs font-semibold">{strings.timer}</TabsTrigger>
+        <TabsTrigger value="countdown" className="rounded-lg text-xs font-semibold">{strings.countdown}</TabsTrigger>
       </TabsList>
       <div className="floating-clock-preview rounded-2xl border border-emerald-400/20 bg-[linear-gradient(145deg,#123b3615,#0b202415)] p-4 text-center">
-        <div className="flex items-center justify-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {state.mode === 'clock' ? <Clock3 size={14} /> : <Timer size={14} />}
-          {state.mode}
+        <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-200">
+          {state.mode === 'clock' ? <Clock3 size={13} /> : state.mode === 'countdown' ? <Hourglass size={13} /> : <Timer size={13} />}
+          <span>{strings[state.mode]}</span>
         </div>
         <div
-          className="mx-auto mt-2 flex max-w-full items-center justify-center overflow-visible border border-emerald-300/30 bg-emerald-950/80 px-2 text-white shadow-lg"
+          className="mx-auto mt-2 flex max-w-full items-center justify-center gap-2 overflow-visible border border-emerald-300/35 bg-[linear-gradient(145deg,rgba(12,56,49,0.94),rgba(7,30,34,0.96))] px-3 text-white shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(167,243,208,0.2)]"
           style={{
             width: `${DEFAULT_CLOCK_SETTINGS.compactWidthDp}px`,
             maxWidth: '100%',
@@ -255,7 +259,7 @@ const FloatingClockPanel = () => {
             borderRadius: `${DEFAULT_CLOCK_SETTINGS.cornerRadiusDp}px`,
           }}
         >
-          <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
+          <span           className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
             {state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
           </span>
           <p
@@ -263,7 +267,7 @@ const FloatingClockPanel = () => {
             style={{ fontSize: '23px' }}
             aria-live="polite"
           >{preview}</p>
-          <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-300/30 bg-emerald-400/15 text-emerald-200" aria-hidden="true">
             {(state.mode === 'countdown' ? state.countdown.running : state.timer.running)
               ? <Square size={14} fill="currentColor" />
               : <Play size={14} fill="currentColor" />}
@@ -271,26 +275,26 @@ const FloatingClockPanel = () => {
         </div>
         {state.mode === 'clock' && DEFAULT_CLOCK_SETTINGS.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <Button onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+            <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>
               {state.timer.running ? <Pause size={16} /> : <Play size={16} />}
               {state.timer.running ? strings.pause : state.timer.accumulatedMs > 0 ? strings.resume : strings.start}
             </Button>
-            <Button variant="outline" onClick={() => void control('lap')} disabled={!state.timer.running || state.timer.laps.length >= 99}>{strings.lap}</Button>
-            <Button variant="outline" onClick={() => void control('reset')} aria-label={strings.reset}><RotateCcw size={16} /></Button>
+            <Button className="h-9 min-w-[4.75rem] rounded-xl px-3.5 text-xs font-semibold" variant="outline" onClick={() => void control('lap')} disabled={!state.timer.running || state.timer.laps.length >= 99}>{strings.lap}</Button>
+            <Button className="h-9 min-w-[5.25rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" variant="outline" onClick={() => void control('reset')} aria-label={strings.reset}><RotateCcw size={15} />{strings.reset}</Button>
           </div>
         )}
         {state.mode === 'countdown' && (
-          <div className="mt-3 flex justify-center gap-2">
-            <Button onClick={() => void control(state.countdown.running ? 'pause' : 'start')} disabled={!state.countdown.running && state.countdown.remainingMs <= 0}>
-              {state.countdown.running ? <Pause size={16} /> : <Play size={16} />}
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+            <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.countdown.running ? 'pause' : 'start')} disabled={!state.countdown.running && state.countdown.remainingMs <= 0}>
+              {state.countdown.running ? <Pause size={15} /> : <Play size={15} />}
               {state.countdown.running ? strings.pause : strings.start}
             </Button>
-            <Button variant="outline" onClick={() => void command({ type: 'countdown', action: 'reset' })}><RotateCcw size={16} />{strings.reset}</Button>
+            <Button className="h-9 min-w-[5.25rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" variant="outline" onClick={() => void command({ type: 'countdown', action: 'reset' })}><RotateCcw size={15} />{strings.reset}</Button>
           </div>
         )}
       </div>
-      <TabsContent value="clock" className="mt-0 text-xs text-muted-foreground">{strings.liveLocalTime}</TabsContent>
+      <TabsContent value="clock" className="mt-0 text-xs leading-relaxed text-muted-foreground">{strings.liveLocalTime}</TabsContent>
       <TabsContent value="timer" className="mt-0 space-y-2">
         {state.timer.laps.length > 0 && (
           <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg bg-muted/40 p-2 text-xs">
@@ -319,10 +323,10 @@ const FloatingClockPanel = () => {
           {settings.presetsMs.map((ms, index) => <Button key={`${ms}-${index}`} size="sm" variant="secondary" onClick={() => chooseCountdown(ms)}>{formatDuration(ms)}</Button>)}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => chooseCountdown((Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000)}>{strings.start}</Button>
-          <Button size="sm" variant="outline" onClick={savePreset} disabled={settings.presetsMs.length >= 6}>{strings.savePreset}</Button>
-          <Button size="sm" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 60_000 })}>{strings.addMinute}</Button>
-          <Button size="sm" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 300_000 })}>{strings.addFiveMinutes}</Button>
+          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-semibold" onClick={() => chooseCountdown((Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000)}>{strings.start}</Button>
+          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="outline" onClick={savePreset} disabled={settings.presetsMs.length >= 6}>{strings.savePreset}</Button>
+          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 60_000 })}>{strings.addMinute}</Button>
+          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 300_000 })}>{strings.addFiveMinutes}</Button>
         </div>
         {duration <= 0 && <p className="text-[11px] text-muted-foreground">{strings.noDuration}</p>}
       </TabsContent>
@@ -338,7 +342,7 @@ const FloatingClockPanel = () => {
         <span className="min-w-0 truncate text-muted-foreground">{label}</span>
         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums">{value}{suffix === '%' ? '%' : ` ${suffix}`}</span>
       </span>
-      <input aria-label={ariaLabel ?? label} className="w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
   );
 

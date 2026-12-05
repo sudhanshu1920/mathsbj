@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Clock3, Grip, Pause, PictureInPicture2, Play, Timer } from 'lucide-react';
+import { Clock3, Grip, Hourglass, Pause, PictureInPicture2, Play, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 import { useFloatingClock } from './useFloatingClock';
 import { elapsedTimerMs, formatClockTime, formatDuration, remainingCountdownMs } from './clockEngine';
@@ -44,7 +44,7 @@ const FloatingClockWidget = () => {
     : state.mode === 'timer'
       ? formatDuration(elapsedTimerMs(state.timer, state.nowMs))
       : formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
-  const ModeIcon = state.mode === 'clock' ? Clock3 : Timer;
+  const ModeIcon = state.mode === 'clock' ? Clock3 : state.mode === 'countdown' ? Hourglass : Timer;
   const setDragPosition = (event: React.PointerEvent<HTMLDivElement>) => {
     if (settings.lockPosition) return;
     if (event.type === 'pointerdown') {
