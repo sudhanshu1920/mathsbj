@@ -806,8 +806,7 @@ final class FloatingClockOverlay {
         float scale = expandedScaleForSize(sizePct);
         float compactScale = compactEffectiveScale(settings);
         ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = targetWidth;
-        hp.height = targetExpanded ? Math.round(dp(44) * scale)
-            : Math.max(header.getMeasuredHeight(), Math.round(dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)))) * compactScale));
+        hp.height = targetExpanded ? Math.round(dp(44) * scale) : targetHeight;
         header.setLayoutParams(hp);
         ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = targetWidth; date.setLayoutParams(dateParams);
         ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = targetWidth; panel.setLayoutParams(panelParams);
