@@ -1425,7 +1425,9 @@ final class FloatingClockOverlay {
                     ((GradientDrawable)cardContainer.getBackground()).setCornerRadius(metrics.cornerRadiusPx);
             }
         }
-        applyCompactDigitScale(sizePct);
+        applyCompactDigitScale(expanded
+            ? Math.round(expandedScaleForSize(Math.min(maxAllowedSizePct(), sizePct)) * 100f)
+            : sizePct);
         String theme=settings.optString("theme","auto");
         int nightMode=context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if(!theme.equals(appliedTheme)||nightMode!=appliedNightMode) {
