@@ -235,7 +235,7 @@ final class FloatingClockOverlay {
         if (actionIcon != timerActionType) {
             timerActionType = actionIcon;
             timerAction.animate().cancel();
-            timerAction.setIcon(actionIcon, Color.rgb(221, 255, 242), dp(16));
+            timerAction.setIcon(actionIcon, Color.rgb(221, 255, 242), dp(14));
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -429,7 +429,7 @@ final class FloatingClockOverlay {
         modeIcon.setIcon(OverlayIcon.STOPWATCH, Color.rgb(190, 244, 222), dp(18));
         modeIconType = OverlayIcon.STOPWATCH;
         timerAction = iconText("", context.getString(R.string.floating_clock_start_description));
-        timerAction.setIcon(OverlayIcon.PLAY, Color.rgb(221, 255, 242), dp(16));
+        timerAction.setIcon(OverlayIcon.PLAY, Color.rgb(221, 255, 242), dp(14));
         timerActionType = OverlayIcon.PLAY;
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
