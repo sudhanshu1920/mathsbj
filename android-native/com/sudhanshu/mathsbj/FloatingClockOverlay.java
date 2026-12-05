@@ -1444,7 +1444,7 @@ final class FloatingClockOverlay {
         applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale, buttonLeft);
     }
 
-    private void applyCompactElementMetrics(TextView element, int sizePct, int offsetXDp, int offsetYDp,
+    private void applyCompactElementMetrics(View element, int sizePct, int offsetXDp, int offsetYDp,
                                             int minimumWidthDp, int minimumHeightDp, float widgetScale,
                                             int logicalLeft) {
         ViewMetrics base = baseMetrics.get(element);
@@ -1462,10 +1462,11 @@ final class FloatingClockOverlay {
             element.setLayoutParams(layout);
         }
 
-        if (base.textSize > 0f) {
+        if (base.textSize > 0f && element instanceof TextView) {
+            TextView textElement = (TextView) element;
             float targetTextSize = base.textSize * scale;
-            if (Math.abs(element.getTextSize() - targetTextSize) > 0.5f) {
-                element.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
+            if (Math.abs(textElement.getTextSize() - targetTextSize) > 0.5f) {
+                textElement.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
             }
         }
 
