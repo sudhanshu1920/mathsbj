@@ -26,14 +26,37 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock reuses the shared Learning topic header and scrolls it with page content", () => {
+test("Floating Clock keeps the shared Learning topic header fixed above its scroll surface", () => {
   assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
   assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
-  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
-  assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
-  assert.doesNotMatch(css, /\.floating-clock-topbar/);
-  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?padding:\s*0 1rem/);
-  assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(learning, /<div className="floating-clock-shell">\s*\{renderHeader\('Floating Clock'[\s\S]*?<div ref=\{floatingClockScrollRef\} className="floating-clock-page-scroll"/);
+  assert.doesNotMatch(learning, /floating-clock-page-scroll[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?flex:\s*0 0 auto/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto/);
+  assert.match(css, /\.floating-clock-shell\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+});
+
+test("compact digits use natural-width measurement and are never shrunk to the pill's inner width", () => {
+  assert.match(overlay, /private static final class UnconstrainedCompactHost extends FrameLayout/);
+  assert.match(overlay, /measureChildWithMargins\([\s\S]*?MeasureSpec\.UNSPECIFIED[\s\S]*?child\.measure\(unspecified, unspecified\)/);
+  assert.match(overlay, /compactHost\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT[\s\S]*?Gravity\.CENTER/);
+  assert.match(overlay, /value\.setHorizontallyScrolling\(true\)/);
+  assert.match(overlay, /value\.setMaxWidth\(Integer\.MAX_VALUE\)/);
+  assert.match(overlay, /value\.setPadding\(dp\(2\), 0, dp\(4\), 0\)/);
+  assert.match(overlay, /private void requestCompactTextLayout\(\)[\s\S]*?value\.requestLayout\(\)[\s\S]*?compactRow\.requestLayout\(\)[\s\S]*?compactHost\.requestLayout\(\)/);
+  assert.match(overlay, /if \(!expanded \|\| value == null \|\| header == null/);
+  assert.doesNotMatch(overlay, /Math\.min\(maximumDigitPx, finalDigitPx\)/);
+  assert.doesNotMatch(overlay, /Math\.min\(96, Math\.round\(19f \* digitPct/);
+});
+
+test("successful native clock commands remain resolved when overlay or notification refresh fails", () => {
+  const applyCommand = between(service, "JSONObject applyCommand(JSONObject command)", "private boolean timerOrCountdownRunningChanged");
+  assert.match(applyCommand, /JSONObject state = engine\.command\(command\)/);
+  assert.match(applyCommand, /overlay\.refresh\(false\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /updateAlarm\(\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /updateOngoingNotification\(\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /return state;/);
 });
 
 test("native overlay icons render through dedicated measured views instead of compound drawables", () => {
