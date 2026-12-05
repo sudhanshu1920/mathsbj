@@ -456,7 +456,7 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(pinch, /applyScaleAndPalette\(engine\.getSettings\(\)\)/);
   assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, expandedScale\)/);
-  assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
+  assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
   assert.match(pinch, /applyCompactDigitScale\(nextSizePct\)/);
   assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
