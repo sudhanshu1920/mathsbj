@@ -280,22 +280,20 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
-test("compact control reflects pause and resume while monotonic engine actions remain stable", () => {
+test("compact control uses resumable Stop Start while monotonic engine actions remain stable", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
-  assert.match(timer, /"compactCycle"\.equals\(action\)/);
-  assert.match(timer, /if \(running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("stopped", true\)/);
-  assert.match(timer, /else \{\s*\/\/ Every Compact Start begins a fresh stopwatch run\.[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("laps", new JSONArray\(\)\)/);
   const timerCompact = timer.slice(timer.indexOf('if ("compactCycle".equals(action))'), timer.indexOf('} else if (toggle && running)'));
-  assert.match(timerCompact, /accumulatedMs", 0L/, "each Compact Start must reset elapsed time to zero");
-  assert.match(timerCompact, /new JSONArray\(\)/, "a fresh stopwatch run must not retain stale laps");
+  assert.match(timerCompact, /timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)/);
+  assert.match(timerCompact, /timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
+  assert.match(timerCompact, /else \{\s*\/\/ Resume from the exact elapsed value preserved by Compact Stop\.[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)/);
+  assert.doesNotMatch(timerCompact, /timer\.put\("accumulatedMs", 0L\)|new JSONArray\(\)/);
   assert.match(countdown, /"compactCycle"\.equals\(action\)/);
   assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
   assert.match(countdown, /countdown\.put\("stopped", true\)/);
-  assert.match(countdown, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
-  assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
+  assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
   assert.match(overlay, /Stop timer or countdown[\s\S]*Start timer or countdown/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
@@ -309,16 +307,15 @@ test("compact control reflects pause and resume while monotonic engine actions r
   assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
 });
 
-test("compact stopwatch preserves stopped display but every new Start begins at zero", () => {
+test("compact stopwatch preserves and resumes elapsed time across repeated Stop Start cycles", () => {
   const state = { running: false, elapsed: 0, startedAt: null, laps: [1] };
   let now = 10_000;
   for (let cycle = 0; cycle < 50; cycle += 1) {
-    // START from zero.
-    state.elapsed = 0;
-    state.laps = [];
+    // START resumes from the previously frozen elapsed value.
+    const beforeStart = state.elapsed;
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, 0, "every new Compact Start must begin at 00:00");
+    assert.equal(state.elapsed, beforeStart, "Start must not clear preserved elapsed time");
     now += 375 + cycle;
     // STOP freezes the exact displayed elapsed value.
     state.elapsed += now - state.startedAt;
@@ -326,13 +323,13 @@ test("compact stopwatch preserves stopped display but every new Start begins at 
     state.running = false;
     const stoppedDisplay = state.elapsed;
     now += 900;
-    assert.equal(state.elapsed, stoppedDisplay, "STOP must preserve the displayed elapsed time");
+    assert.equal(state.elapsed, stoppedDisplay, "Stop must preserve the displayed elapsed time");
     assert.equal(state.running, false);
-    // Next START resets elapsed without an intermediate display reset.
-    state.elapsed = 0;
+    now += 12;
+    const beforeResume = state.elapsed;
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, 0, "the next START must not resume the previous stopped value");
+    assert.equal(state.elapsed, beforeResume, "the next Start must resume, not reset");
     now += 12;
     state.elapsed += now - state.startedAt;
     state.startedAt = null;
