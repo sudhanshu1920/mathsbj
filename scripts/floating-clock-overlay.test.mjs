@@ -165,7 +165,9 @@ test("master size uses one screen-safe scale for compact text and controls", () 
   assert.match(controller, /sizePct: boundedInteger\(settings\.sizePct, 100, 80, 200\)/);
   assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 80, 180\)/);
   assert.match(engine, /"compactDigitSizePct"/);
-});test("compact content is a centered horizontal row with scalable text and no overlap-prone overlay controls", () => {
+});
+
+test("compact content is a centered horizontal row with scalable text and no overlap-prone overlay controls", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.match(overlay, /private LinearLayout compactRow/);
   assert.match(compactHeader, /compactRow\.setGravity\(Gravity\.CENTER\)/);
@@ -529,7 +531,7 @@ test("compact appearance settings do not scale or dim the expanded floating pane
 
   const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
   assert.match(scaling, /int sizePct = expanded \? Math\.round\(expandedScaleForSize\(requestedSizePct\) \* 100f\)/);
-  assert.match(scaling, /float scale = sizePct \/ 100f/);
+  assert.match(scaling, /float scale = expanded \? sizePct \/ 100f : compactEffectiveScale\(settings\)/);
   assert.match(scaling, /applyCompactScaledMetrics\(scale\)/);
   assert.match(scaling, /if \(!expanded &&/);
   assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
