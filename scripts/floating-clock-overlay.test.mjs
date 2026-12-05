@@ -136,7 +136,9 @@ test("compact timer scales the logo, operation button, and digits as one measure
   assert.match(overlay, /applyCompactDigitScale\(requestedSizePct\)/);
   assert.match(overlay, /compactEffectiveScale\(settings\)/);
   assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-});test("compact window measures content tightly and excludes the hidden expanded panel", () => {
+});
+
+test("compact window measures content tightly and excludes the hidden expanded panel", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.match(compactHeader, /header\.setPadding\(dp\(12\), dp\(6\), dp\(12\), dp\(6\)\)/);
   assert.match(compactHeader, /header\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
@@ -485,17 +487,27 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
 });
 
 test("overlay resize uses effective scale and measured compact bounds while preserving stable expanded metrics", () => {
-  assert.match(overlay, /int width;\\s+int height;/);
-  assert.match(overlay, /private float compactEffectiveScale\\(JSONObject settings\\)/);
-  assert.match(overlay, /applyCompactScaledMetrics\\(scale\\)/);
-  assert.match(overlay, /cardContainer\\.measure\\(View\\.MeasureSpec\\.makeMeasureSpec\\(0, View\\.MeasureSpec\\.UNSPECIFIED\\)/);
-  assert.match(overlay, /params\\.width = nextWidth; params\\.height = nextHeight/);
+  assert.match(overlay, /int width;\s+int height;/);
+  assert.match(overlay, /private float compactEffectiveScale\(JSONObject settings\)/);
+  assert.match(overlay, /applyCompactScaledMetrics\(scale\)/);
+  assert.match(overlay, /cardContainer\.measure\(View\.MeasureSpec\.makeMeasureSpec\(0, View\.MeasureSpec\.UNSPECIFIED\)/);
+  assert.match(overlay, /params\.width = nextWidth; params\.height = nextHeight/);
   assert.match(overlay, /centerX|previousWidth - nextWidth/);
-  assert.match(overlay, /dateBase\\.width = dp\\(compactWidthDp\\)/);
-  assert.doesNotMatch(overlay, /headerBase\\.width|headerBase\\.height/);
-  assert.doesNotMatch(overlay, /hasButtonChildren\\(view\\)/);
-  assert.match(overlay, /panel\\.setBackground\\(panelBackground\\(\\)\\)/);
-});test("Learning Mode Floating Clock page preview remains fixed when compact timer settings change", () => {
+  assert.match(overlay, /dateBase\.width = dp\(compactWidthDp\)/);
+  assert.doesNotMatch(overlay, /headerBase\.width|headerBase\.height/);
+  assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
+  assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
+});test("master size slider coalesces drag updates and commits the final value immediately", () => {
+  assert.match(panel, /const commitSetting = \(key: keyof ClockSettings/);
+  assert.match(panel, /onPointerUp=\{onCommit\}/);
+  assert.match(panel, /onKeyUp=\{onCommit\}/);
+  assert.match(panel, /commitSetting\('sizePct', latestSettingsRef\.current\.sizePct\)/);
+  assert.match(panel, /onClick=\{\(\) => commitSetting\('sizePct', preset\.value\)\}/);
+  assert.match(panel, /requestAnimationFrame\(\(\) => \{/);
+  assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
+});
+
+test("Learning Mode Floating Clock page preview remains fixed when compact timer settings change", () => {
   const preview = between(panel, 'className="mx-auto mt-2 flex max-w-full', '{state.mode === \'clock\' && DEFAULT_CLOCK_SETTINGS.showDate');
   for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct", "opacityPct", "theme", "sizePct"]) {
     assert.doesNotMatch(preview, new RegExp("settings\\." + key));
