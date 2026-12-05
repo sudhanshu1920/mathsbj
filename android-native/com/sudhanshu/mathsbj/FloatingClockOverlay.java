@@ -1024,7 +1024,7 @@ final class FloatingClockOverlay {
         }
         if (expanded) {
             if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
-            command(mode, "restart");
+            command(mode, "reset");
             return;
         }
         JSONObject countdown = engine.getState().optJSONObject("countdown");
