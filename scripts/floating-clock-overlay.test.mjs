@@ -61,6 +61,9 @@ test("expanded icon controls use centered custom icon views while retaining clic
   assert.match(controls, /button\.setOnTouchListener\([\s\S]*?return false;/);
   assert.match(controls, /button\.setOnClickListener\([\s\S]*?action\.run\(\)/);
   assert.match(controls, /button\.setContentDescription\(description\)/);
+  assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
+  assert.match(overlay, /private final class OverlayIconButton extends FrameLayout/);
+  assert.match(overlay, /if \(view instanceof OverlayIconButton\)[\s\S]*?setMinimumWidth\(scaledDimension\(dp\(40\), scale\)\)[\s\S]*?setMinimumHeight\(scaledDimension\(dp\(42\), scale\)\)/);
 });
 
 
