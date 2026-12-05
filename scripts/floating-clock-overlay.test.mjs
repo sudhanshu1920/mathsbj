@@ -201,7 +201,7 @@ test("compact content is a centered horizontal row with scalable text and no ove
   assert.match(compactHeader, /value\.setMinEms\(0\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
+  assert.doesNotMatch(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
 });
