@@ -127,85 +127,54 @@ test("overlay remains touchable while preserving non-focusable and non-modal win
   assert.match(overlay, /MotionEvent\.ACTION_CANCEL/);
 });
 
-test("floating timer enlarges only compact digits and preserves the original compact dimensions and controls", () => {
-  assert.match(overlay, /value\.setTextSize\(20f\)/);
-  assert.match(overlay, /expandedTime\.setTextSize\(10f\)/);
-  assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /button\.setMinHeight\(scaledDimension\(dp\(40\), scale\)\)/);
-  assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
+test("compact timer scales the logo, operation button, and digits as one measured unit", () => {
+  assert.match(overlay, /value\.setTextSize\(19f\)/);
+  assert.match(overlay, /compactRow\.setOrientation\(LinearLayout\.HORIZONTAL\)/);
+  assert.match(overlay, /compactRow\.addView\(value, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT/);
+  assert.match(overlay, /applyCompactScaledMetrics\(scale\)/);
+  assert.match(overlay, /applyCompactControlCustomization\(settings\)/);
+  assert.match(overlay, /applyCompactDigitScale\(requestedSizePct\)/);
+  assert.match(overlay, /compactEffectiveScale\(settings\)/);
+  assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
+});test("compact window measures content tightly and excludes the hidden expanded panel", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.equal((compactHeader.match(/headerControls\.addView\(timerAction,/g) ?? []).length, 1);
-  assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
-  assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
-  assert.match(overlay, /timerAction\.setContentDescription/);
-});
-
-test("compact timer changes only digit typography while keeping original window and control geometry", () => {
-  assert.match(overlay, /value\.setTextSize\(20f\)/);
-  assert.match(overlay, /value\.setSingleLine\(true\)/);
-  assert.match(overlay, /value\.setIncludeFontPadding\(false\)/);
-  assert.match(overlay, /value\.setFontFeatureSettings\("tnum"\)/);
-  assert.match(overlay, /cardContainer\.addView\(header, new LinearLayout\.LayoutParams\(dp\(184\), dp\(38\)\)\)/);
-  assert.match(overlay, /cardContainer\.addView\(date, new LinearLayout\.LayoutParams\(dp\(184\), dp\(16\)\)\)/);
-  assert.match(overlay, /headerControls\.addView\(timerAction, new LinearLayout\.LayoutParams\(dp\(28\), dp\(30\)\)\)/);
-  assert.match(overlay, /headerLayout\.width = targetWidth/);
-  assert.match(overlay, /headerLayout\.height = targetHeaderHeight/);
-  assert.match(overlay, /dateLayout\.width = targetWidth/);
-  assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
-  assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
-  assert.match(overlay, /panelScroll\.addView\(panel, new ScrollView\.LayoutParams/);
-  assert.match(overlay, /cardContainer\.addView\(panelScroll, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
-  assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
+  assert.match(compactHeader, /header\.setPadding\(dp\(12\), dp\(6\), dp\(12\), dp\(6\)\)/);
+  assert.match(compactHeader, /header\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
+  assert.match(compactHeader, /compactRow\.addView\(modeIcon/);
+  assert.match(compactHeader, /compactRow\.addView\(timerAction/);
+  assert.match(compactHeader, /compactRow\.addView\(value/);
+  assert.match(compactHeader, /panelScroll\.setVisibility\(View\.GONE\)/);
+  assert.match(overlay, /cardParams\.width = ViewGroup\.LayoutParams\.WRAP_CONTENT/);
+  assert.match(overlay, /cardContainer\.measure\(View\.MeasureSpec\.makeMeasureSpec\(0, View\.MeasureSpec\.UNSPECIFIED\)/);
+  assert.match(overlay, /params\.width = nextWidth; params\.height = nextHeight/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-  assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
-  assert.match(overlay, /operationRunning \? "Stop timer or countdown" : "Start timer or countdown"/);
-  const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "reset"\)[\s\S]*?command\(mode, "compactCycle"\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-});
-
-test("compact digit sizing is independent from widget scaling and expanded typography", () => {
-  assert.match(overlay, /compactDigitSizePct = Math\.max\(80, Math\.min\(180/);
-  assert.match(overlay, /int effectiveDigitPct = expanded \? 100 : compactDigitSizePct/);
-  assert.match(overlay, /applyCompactDigitScale\(sizePct\)/);
-  assert.match(overlay, /float textScale = expanded \? safeWidgetSize \/ 100f : effectiveDigitPct \/ 100f/);
-  assert.match(overlay, /base\.textSize \* textScale/);
-  assert.match(overlay, /Math\.min\(200, \(int\) Math\.floor\(availableWidthDp \/ baseWidthDp \* 100f\)\)/);
+});test("master size uses one screen-safe scale for compact text and controls", () => {
+  assert.match(overlay, /float rawScale = Math\.max\(0\.55f, Math\.min\(2\.0f/);
+  assert.match(overlay, /maxSafeWidthPx = Math\.max\(dp\(1\), safe\.width\(\) - dp\(16\)\)/);
+  assert.match(overlay, /maxSafeHeightPx = Math\.max\(dp\(1\), screen\[1\] \* 0\.35f\)/);
+  assert.match(overlay, /return Math\.min\(rawScale, Math\.min\(widthScale, heightScale\)\)/);
+  assert.match(overlay, /base\.textSize \* overallScale \* digitScale/);
+  assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
+  assert.match(overlay, /applyCompactElementMetrics\(modeIcon/);
+  assert.match(overlay, /applyCompactElementMetrics\(timerAction/);
   assert.match(store, /compactDigitSizePct/);
   assert.match(controller, /sizePct: boundedInteger\(settings\.sizePct, 100, 80, 200\)/);
   assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 80, 180\)/);
-  assert.ok(controller.includes('100, 80, 200'), 'web settings must accept the expanded size range');
   assert.match(engine, /"compactDigitSizePct"/);
-});
-
-test("compact timer digits use the full capsule as a stable mathematical center anchor", () => {
+});test("compact content is a centered horizontal row with scalable text and no overlap-prone overlay controls", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.match(overlay, /private FrameLayout header;/);
-  assert.match(compactHeader, /header = new FrameLayout\(context\)/);
-  assert.match(compactHeader, /new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
-  assert.match(compactHeader, /header\.addView\(value, valueParams\)/);
-  assert.match(compactHeader, /header\.addView\(headerControls, controlsParams\)/);
-  assert.doesNotMatch(compactHeader, /runningDot|statusPulseAnimator|collapseGlyph|headerEndControls/);
-  assert.match(compactHeader, /headerControls\.addView\(modeIcon/);
-  assert.match(compactHeader, /headerControls\.addView\(timerAction/);
-  assert.doesNotMatch(compactHeader, /Gravity\.END|headerEndControls|collapseGlyph/);
-  assert.match(compactHeader, /Gravity\.START \| Gravity\.CENTER_VERTICAL/);
-  assert.doesNotMatch(compactHeader, /Gravity\.END/);
-  assert.match(compactHeader, /value\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(overlay, /private LinearLayout compactRow/);
+  assert.match(compactHeader, /compactRow\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(compactHeader, /logoParams\.setMarginEnd\(dp\(7\)\)/);
+  assert.match(compactHeader, /actionParams\.setMarginEnd\(dp\(9\)\)/);
+  assert.match(compactHeader, /value\.setMinWidth\(0\)/);
+  assert.match(compactHeader, /value\.setMinEms\(0\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
-  assert.match(compactHeader, /value\.setPadding\(dp\(48\), 0, dp\(48\), 0\)/);
-  assert.match(overlay, /leftInset = Math\.round\(dp\(52\) \* safeWidgetSize \/ 100f\)/);
-  assert.match(overlay, /rightInset = Math\.round\(dp\(14\) \* safeWidgetSize \/ 100f\)/);
-  assert.match(overlay, /float centerCorrection = \(value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)\) \/ 2f/);
+  assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
+  assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
-  assert.match(overlay, /int availableHeight = headerHeight - value\.getPaddingTop\(\) - value\.getPaddingBottom\(\)/);
-  assert.match(overlay, /metrics\.descent - metrics\.ascent/);
-  assert.match(overlay, /value\.getPaint\(\)\.measureText/);
-  assert.match(overlay, /value\.setTextSize\(android\.util\.TypedValue\.COMPLEX_UNIT_PX, fittedSize\)/);
-});
-
-test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
+});test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /ValueAnimator\.ofFloat\(0f, 1f\)/);
   assert.match(transition, /animator\.setDuration\(260L\)/);
@@ -255,30 +224,20 @@ test("Floating Clock settings expose compact digit positioning but hide expanded
   assert.match(panel, /compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0/);
 });
 
-test("compact clock width, height, corner radius, and timer digits are independent persisted settings", () => {
+test("compact dimensions use tight defaults and a configurable minimum width", () => {
   for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct"]) {
     assert.match(types, new RegExp(key));
     assert.match(store, new RegExp(key));
     assert.match(engine, new RegExp('"'+key+'"'));
   }
-  assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 184, 176, 320\)/);
-  assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 38, 34, 88\)/);
-  assert.match(controller, /boundedInteger\(settings\.cornerRadiusDp, 32, 4, 48\)/);
-  assert.match(panel, /aria-label={ariaLabel \?\? label}/);
-  for (const label of ["Compact clock width", "Compact clock height", "Compact clock corner radius", "Compact timer digit size"]) {
-    assert.ok(panel.includes(`'${label}'`), `missing accessible range label: ${label}`);
-  }
-  assert.match(panel, /Reset Digits/);
-  assert.match(overlay, /effectiveCompactWidthDp\(/);
-  assert.match(overlay, /int deviceMinimum = Math\.min\(176, deviceMaximum\)/);
-  assert.match(overlay, /cardContainer\.setBackground\(background\(false, settings\)\)/);
-  assert.match(overlay, /applyAppearanceImmediate\(JSONObject settings\)[\s\S]*?applyScaleAndPalette\(settings\)[\s\S]*?applyCompactOpacity\(settings\)[\s\S]*?fitCompactDigitsToContainer\(\)/);
-  assert.match(overlay, /params\.x \+= Math\.round\(\(previousWidth - nextWidth\) \/ 2f\)/);
-  assert.match(overlay, /params\.y \+= Math\.round\(\(previousHeight - nextHeight\) \/ 2f\)/);
-  assert.match(overlay, /maximumRadius = Math\.max\(0f, Math\.min\(measuredWidth, measuredHeight\) \/ 2f\)/);
-});
-
-test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
+  assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 144, 120, 320\)/);
+  assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 40, 34, 88\)/);
+  assert.match(panel, /rangeControl\('Compact width', settings\.compactWidthDp, 120, 320/);
+  assert.match(store, /compact_layout_version/);
+  assert.match(overlay, /int deviceMinimum = Math\.min\(120, deviceMaximum\)/);
+  assert.match(overlay, /header\.setMinimumWidth\(Math\.round\(dp\(compactWidthDp\) \* scale\)\)/);
+  assert.match(overlay, /header\.setMinimumHeight\(Math\.round\(dp\(compactHeightDp\) \* scale\)\)/);
+});test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
   for (const key of ["compactDigitOffsetXDp", "compactDigitOffsetYDp", "expandedDigitOffsetXDp", "expandedDigitOffsetYDp"]) {
     assert.match(types, new RegExp(key));
@@ -577,14 +536,14 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(finishPinch, /if \(expanded\) \{\s+handler\.postDelayed\(collapse, COLLAPSE_DELAY_MS\);\s+return;/);
 });
 
-test("compact digit sizing reserves asymmetric control space so its size setting can take effect", () => {
+test("compact digit typography has no asymmetric reserved blank space", () => {
   const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
-  assert.match(sizing, /base\.textSize \* textScale/);
-  assert.match(sizing, /leftInset = Math\.round\(dp\(52\)/);
-  assert.match(sizing, /rightInset = Math\.round\(dp\(14\)/);
-  assert.match(overlay, /fitCompactDigitsToContainer\(\)/);
-});
-test("compact logo and operation button expose independent persistent size and X/Y controls", () => {
+  assert.match(sizing, /base\.textSize \* overallScale \* digitScale/);
+  assert.match(sizing, /value\.setMinWidth\(0\)/);
+  assert.match(sizing, /value\.setMinEms\(0\)/);
+  assert.match(sizing, /value\.setPadding\(0, 0, 0, 0\)/);
+  assert.doesNotMatch(sizing, /leftInset|rightInset/);
+});test("compact logo and operation button expose independent persistent size and X/Y controls", () => {
   for (const key of ["compactLogoSizePct","compactLogoOffsetXDp","compactLogoOffsetYDp","compactButtonSizePct","compactButtonOffsetXDp","compactButtonOffsetYDp"]) {
     assert.match(types, new RegExp(key)); assert.match(store, new RegExp(key));
     assert.match(controller, new RegExp(key)); assert.match(panel, new RegExp(key));
@@ -596,15 +555,12 @@ test("compact logo and operation button expose independent persistent size and X
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
 });
-test("compact child customization never changes the outer overlay bounds or position", () => {
+test("compact child customization uses scaled offsets without mutating window position", () => {
   const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
   assert.doesNotMatch(controls, /params\.x|params\.y|root\.setLayoutParams|updateLayout\(/);
-  assert.match(overlay, /headerControls\.setClipChildren\(false\)/);
-  assert.match(overlay, /headerControls\.setClipToPadding\(false\)/);
-});
-
-
-test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
+  assert.match(overlay, /compactRow\.setClipChildren\(false\)/);
+  assert.match(overlay, /compactRow\.setClipToPadding\(false\)/);
+});test("Floating Clock Learning page uses bounded responsive columns without horizontal overflow", () => {
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
   assert.match(panel, /floating-clock-content/);
   assert.match(panel, /className="floating-clock-settings-grid"/);
@@ -704,21 +660,17 @@ test("native Home action reuses the existing Activity and routes to the canonica
 });
 
 
-test("compact and expanded headers remove right-side indicators without shifting centered time", () => {
+test("compact and expanded headers share the centered compact row without trailing indicator views", () => {
   const build = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.doesNotMatch(build, /runningDot|statusPulseAnimator/);
-  assert.match(build, /headerControls\.addView\(modeIcon/);
-  assert.match(build, /headerControls\.addView\(timerAction/);
-  assert.doesNotMatch(build, /headerEndControls|collapseGlyph|Gravity\.END/);
-  assert.match(build, /header\.addView\(value, valueParams\)/);
-  assert.match(build, /Gravity\.CENTER/);
-  assert.doesNotMatch(overlay, /runningDot|statusPulseAnimator/);
+  assert.match(build, /compactRow\.addView\(modeIcon/);
+  assert.match(build, /compactRow\.addView\(timerAction/);
+  assert.match(build, /compactRow\.addView\(value/);
+  assert.doesNotMatch(build, /headerControls|headerEndControls|collapseGlyph|Gravity\.END/);
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
-  assert.doesNotMatch(overlay, /collapseGlyph|headerEndControls|TransitionManager|ChangeBounds/);
-});
-
-test("Floating Clock keeps a bounded viewport and one isolated scroll surface", () => {
+  assert.doesNotMatch(overlay, /TransitionManager|ChangeBounds/);
+});test("Floating Clock keeps a bounded viewport and one isolated scroll surface", () => {
   assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
@@ -1088,20 +1040,19 @@ test("dismiss resets all overlay recreation, settings, and icon caches", () => {
     "cached state must reset even when the overlay is already detached");
 });
 
-test("compact logo resizing centers each control and compensates action-button layout shift", () => {
+test("logo and operation button customization scales from the shared compact scale", () => {
   const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
-  assert.match(controls, /ViewGroup\.LayoutParams logoLayout/);
-  assert.match(controls, /int baseLogoWidth = logoBase != null/);
-  assert.match(controls, /int actualLogoWidth = logoLayout == null/);
-  assert.match(controls, /float layoutShiftCompensation = baseLogoWidth - actualLogoWidth/);
-  assert.match(controls, /widgetScale, baseLogoWidth, layoutShiftCompensation/);
-  const elementMetrics = between(overlay, "private void applyCompactElementMetrics(", "private void applyDigitPosition(");
-  assert.match(elementMetrics, /int baseScaledWidth = scaledDimension\(base\.width, widgetScale\)/);
-  assert.match(elementMetrics, /float centerAnchorOffset = \(baseScaledWidth - targetWidth\) \/ 2f/);
-  assert.match(elementMetrics, /requestedX \+= layoutShiftCompensation \+ centerAnchorOffset/);
-});
-
-test("timer-action hit testing includes its translated parent in header coordinates", () => {
+  assert.match(controls, /float widgetScale = compact \? compactEffectiveScale\(settings\) : 1f/);
+  assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
+  assert.match(controls, /applyCompactElementMetrics\(timerAction/);
+  assert.match(controls, /appliedCompactLogoSizePct = logoSize/);
+  assert.match(controls, /appliedCompactButtonSizePct = buttonSize/);
+  const metrics = between(overlay, "private void applyCompactElementMetrics(", "private void applyDigitPosition(");
+  assert.match(metrics, /float scale = widgetScale \* \(sizePct \/ 100f\)/);
+  assert.match(metrics, /dp\(offsetXDp\).*widgetScale/);
+  assert.match(metrics, /dp\(offsetYDp\).*widgetScale/);
+  assert.doesNotMatch(metrics, /centerAnchorOffset|layoutShiftCompensation/);
+});test("timer-action hit testing includes its translated parent in header coordinates", () => {
   const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
   assert.match(hitTest, /View parent = timerAction\.getParent\(\)/);
   assert.match(hitTest, /parent\.getLeft\(\) \+ parent\.getTranslationX\(\)/);
@@ -1110,14 +1061,14 @@ test("timer-action hit testing includes its translated parent in header coordina
   assert.match(hitTest, /parentTop \+ timerAction\.getTop\(\)/);
 });
 
-test("compact digit fitting handles inverted X bounds and uses vertical headroom", () => {
+test("compact digit offsets follow effective scale and wrap-content measurement prevents clipping", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
-  assert.match(position, /if \(minX > maxX\) \{\s+float midpoint = \(minX \+ maxX\) \/ 2f;\s+minX = midpoint;\s+maxX = midpoint;/);
+  assert.match(position, /compactEffectiveScale\(settings\)/);
+  assert.match(position, /compactDigitOffsetXDp/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
-  assert.match(fit, /availableHeight \/ measuredHeight \* 0\.96f/);
-});
-
-test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {
+  assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
+  assert.match(fit, /measuredHeight > availableHeight/);
+});test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {
   const rebuild = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
   assert.doesNotMatch(rebuild, /🔒/);
   assert.match(rebuild, /"  ·  LOCKED"/);
