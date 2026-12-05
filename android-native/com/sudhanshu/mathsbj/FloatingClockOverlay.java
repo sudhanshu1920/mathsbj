@@ -993,18 +993,14 @@ final class FloatingClockOverlay {
         if (expanded) {
             if ("countdown".equals(mode)) service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
             command(mode, "restart");
-        } else {
-            JSONObject current = engine.getState();
-            JSONObject timer = current.optJSONObject("timer");
-            JSONObject countdown = current.optJSONObject("countdown");
-            boolean running = "countdown".equals(mode)
-                ? countdown != null && countdown.optBoolean("running", false)
-                : timer != null && timer.optBoolean("running", false);
-            if ("countdown".equals(mode) && countdown != null && countdown.optBoolean("finished", false)) {
-                service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
-            }
-            command(mode, running ? "pause" : "start");
+            return;
         }
+        JSONObject countdown = engine.getState().optJSONObject("countdown");
+        if ("countdown".equals(mode) && countdown != null && countdown.optBoolean("finished", false)) {
+            service.startService(new Intent(service, FloatingClockService.class).setAction(FloatingClockService.ACTION_STOP_ALERT));
+        }
+        // The compact operation is a resumable Stop/Start cycle for both modes.
+        command(mode, "compactCycle");
     }
 
     private void snapToNearestEdge() {
