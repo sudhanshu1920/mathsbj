@@ -917,7 +917,7 @@ final class FloatingClockOverlay {
     private void toggleLock(JSONObject settings) {
         try {
             service.enqueueFastPatch(new JSONObject().put("lockPosition",
-                !settings.optBoolean("lockPosition", false)));
+                !settings.optBoolean("lockPosition", false)), true);
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update position lock.", error);
         }
@@ -926,7 +926,7 @@ final class FloatingClockOverlay {
     private void toggleSnapToEdge() {
         try {
             boolean enabled = !engine.getSettings().optBoolean("snapToEdge", true);
-            service.enqueueFastPatch(new JSONObject().put("snapToEdge", enabled));
+            service.enqueueFastPatch(new JSONObject().put("snapToEdge", enabled), true);
             if (enabled) snapToNearestEdge();
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update snap preference.", error);
@@ -1050,7 +1050,7 @@ final class FloatingClockOverlay {
             return;
         }
         try {
-            service.enqueueFastPatch(new JSONObject().put("sizePct", pinchSizePct));
+            service.enqueueFastPatch(new JSONObject().put("sizePct", pinchSizePct), true);
             savePosition();
             if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
             FloatingClockPlugin.emitState(engine.getState());
