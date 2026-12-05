@@ -658,7 +658,7 @@ final class FloatingClockOverlay {
         JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
         int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
-        appliedSizePct = targetExpanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
+        appliedSizePct = -1;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
         appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
         morphInProgress = true;
@@ -1710,9 +1710,8 @@ final class FloatingClockOverlay {
     }
 
     private float compactEffectiveScale(JSONObject settings) {
-        float rawScale = Math.max(0.55f, Math.min(2.0f,
-            settings.optInt("sizePct", 100) / 100f));
-        float density = context.getResources().getDisplayMetrics().density;
+        int requestedSizePct = pinching ? pinchSizePct : settings.optInt("sizePct", 100);
+        float rawScale = Math.max(0.55f, Math.min(2.0f, requestedSizePct / 100f));
         int logoPct = Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100)));
         int buttonPct = Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100)));
         int digitPct = Math.max(80, Math.min(180, settings.optInt("compactDigitSizePct", 100)));
