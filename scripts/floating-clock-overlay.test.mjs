@@ -296,8 +296,8 @@ test("compact control reflects pause and resume while monotonic engine actions r
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
   assert.match(overlay, /command\(mode, running \? "pause" : "start"\)/);
-  assert.match(overlay, /String actionGlyph = expanded \? "↻" : operationRunning/);
-  assert.match(overlay, /Pause timer or countdown[\s\S]*Resume timer or countdown/);
+  assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
+  assert.match(overlay, /Stop timer or countdown[\s\S]*Start timer or countdown/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.doesNotMatch(refresh, /operationStopped|floating_clock_reset_description/);
   const expandedPanel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
@@ -707,7 +707,7 @@ test("Floating Clock keeps a bounded viewport and one isolated scroll surface", 
 
 test("native overlay routes every custom icon through explicit drawable bounds", () => {
   assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4);
-  assert.match(overlay, /private void setTopIcon\(TextView target, String glyph, int color, int sizePx\)/);
+  assert.match(overlay, /private void setTopIcon\(TextView target, OverlayIcon icon, int color, int sizePx\)/);
   assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
   assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
   assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
