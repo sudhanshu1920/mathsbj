@@ -457,12 +457,10 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, expandedScale\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /hp\.width = metrics\.widthPx/);
-  assert.match(overlay, /hp\.height = metrics\.heightPx/);
-  assert.match(overlay, /dateParams\.width = metrics\.widthPx/);
+  assert.match(pinch, /applyCompactDigitScale\(nextSizePct\)/);
+  assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
-  assert.match(overlay, /engine\.updateSettings\(settings\)/);
   assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(engine, /countdown\.put\("endsAtMs", now \+ remaining\)/);
@@ -801,9 +799,9 @@ test("snap and lock actions persist preferences and immediately publish native s
   const snap = between(overlay, "private void toggleSnapToEdge()", "private boolean handleDrag(");
   const lock = between(overlay, "private void toggleLock(", "private void toggleSnapToEdge()");
   for (const method of [snap, lock]) {
-    assert.match(method, /engine\.updateSettings\(next\)/);
-    assert.match(method, /FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
-    assert.match(method, /service\.refreshCountdownAlarm\(\)/);
+    assert.match(method, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\(/);
+    assert.match(method, /, true\)/);
+    assert.doesNotMatch(method, /engine\.updateSettings\(|service\.refreshCountdownAlarm\(\)/);
   }
   assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
@@ -966,7 +964,7 @@ test("native controller sends minimal patches without a serialized write queue",
   assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
   assert.match(nativeController, /NativeFloatingClock\.updateSettings\(patch\)/);
   assert.match(nativeController, /this\.scheduleLocalPersistence\(\)/);
-  assert.match(nativeController, /}, 400\)/);
+  assert.match(nativeController, /setTimeout\(\(\) => this\.flushLocalSettings\(\), 400\)/);
 });
 
 test("revision guard keeps a stale native read from replacing a newer saved snapshot", async () => {
