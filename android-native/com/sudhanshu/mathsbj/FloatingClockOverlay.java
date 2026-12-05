@@ -1453,6 +1453,9 @@ final class FloatingClockOverlay {
         // Do not cap an element against the capsule height: that made the logo
         // and action button appear stuck at almost their original size.
         float scale = widgetScale * (sizePct / 100f);
+        if (element instanceof OverlayIconView) {
+            ((OverlayIconView) element).setScaleFactor(scale);
+        }
         ViewGroup.LayoutParams layout = element.getLayoutParams();
         int targetWidth = Math.max(dp(minimumWidthDp), scaledDimension(base.width, scale));
         int targetHeight = Math.max(dp(minimumHeightDp), scaledDimension(base.height, scale));
@@ -1634,6 +1637,9 @@ final class FloatingClockOverlay {
             }
             if (view instanceof WaveformView) {
                 ((WaveformView) view).setScaleFactor(scale);
+            }
+            if (view instanceof OverlayIconView) {
+                ((OverlayIconView) view).setScaleFactor(scale);
             }
             if (view instanceof OverlayIconButton) {
                 OverlayIconButton button = (OverlayIconButton) view;
@@ -1837,6 +1843,7 @@ final class FloatingClockOverlay {
         private OverlayIcon icon;
         private int tint;
         private int requestedSize;
+        private float iconScaleFactor = 1f;
         private OverlayVectorDrawable drawable;
 
         OverlayIconView(Context source) {
@@ -1854,10 +1861,19 @@ final class FloatingClockOverlay {
             }
         }
 
+        void setScaleFactor(float factor) {
+            float safeFactor = Math.max(0.5f, Math.min(2.0f, factor));
+            if (Math.abs(iconScaleFactor - safeFactor) > 0.001f) {
+                iconScaleFactor = safeFactor;
+                invalidate();
+            }
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             if (drawable == null || getWidth() <= 0 || getHeight() <= 0) return;
-            int size = Math.min(requestedSize, Math.min(getWidth(), getHeight()));
+            int scaledRequestedSize = Math.max(1, Math.round(requestedSize * iconScaleFactor));
+            int size = Math.min(scaledRequestedSize, Math.min(getWidth(), getHeight()));
             if (size <= 0) return;
             int left = (getWidth() - size) / 2;
             int top = (getHeight() - size) / 2;
