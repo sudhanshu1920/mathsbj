@@ -34,7 +34,7 @@ test("Floating Clock keeps the shared Learning topic header fixed above its scro
   assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?flex:\s*0 0 auto/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto/);
-  assert.match(css, /\.floating-clock-shell\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /@media \(max-width:\s*767px\)[\s\S]*?\.floating-clock-shell\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
 });
 
 test("compact digits use natural-width measurement and are never shrunk to the pill's inner width", () => {
@@ -164,7 +164,8 @@ test("compact timer scales the logo, operation button, and digits as one measure
 test("compact window measures content tightly and excludes the hidden expanded panel", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.match(compactHeader, /header\.setPadding\(dp\(12\), dp\(6\), dp\(12\), dp\(6\)\)/);
-  assert.match(compactHeader, /header\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
+  assert.match(compactHeader, /compactHost\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
+  assert.match(compactHeader, /header\.addView\(compactHost, new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT/);
   assert.match(compactHeader, /compactRow\.addView\(modeIcon/);
   assert.match(compactHeader, /compactRow\.addView\(timerAction/);
   assert.match(compactHeader, /compactRow\.addView\(value/);
@@ -181,7 +182,7 @@ test("master size uses one screen-safe scale for compact text and controls", () 
   assert.match(overlay, /screenHeight \* 0\.45f/);
   assert.match(overlay, /return Math\.max\(0\.50f,Math\.min\(2\.20f,requestedSizePct\/100f\)\)/);
   assert.match(overlay, /base\.textSize \* overallScale \* digitScale/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
+  assert.doesNotMatch(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.match(overlay, /applyCompactElementMetrics\(modeIcon/);
   assert.match(overlay, /applyCompactElementMetrics\(timerAction/);
   assert.match(store, /compactDigitSizePct/);
@@ -1109,11 +1110,12 @@ test("logo and operation button customization scales from the shared compact sca
   assert.match(hitTest, /parentTop \+ timerAction\.getTop\(\)/);
 });
 
-test("compact digit offsets follow effective scale and wrap-content measurement prevents clipping", () => {
+test("compact digit offsets follow effective scale and natural-width host prevents clipping", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
   assert.match(position, /computeCompactMetrics\(settings\)/);
   assert.match(position, /metrics\.digitOffsetX/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
+  assert.match(fit, /if \(!expanded \|\| value == null \|\| header == null/);
   assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
   assert.match(fit, /measuredHeight > availableHeight/);
 });test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {
