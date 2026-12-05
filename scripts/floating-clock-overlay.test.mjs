@@ -817,8 +817,9 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
-  assert.match(overlay, /setTopIcon\(button, icon, iconColor, dp\(21\)\)/);
-  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /OverlayIconView glyph = new OverlayIconView\(context\)/);
+  assert.match(overlay, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
+  assert.match(overlay, /drawable\.setBounds\(left, top, left \+ size, top \+ size\)/);
   assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
