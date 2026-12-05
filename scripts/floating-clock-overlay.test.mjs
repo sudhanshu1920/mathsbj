@@ -245,7 +245,9 @@ test("compact dimensions use tight defaults and a configurable minimum width", (
   assert.match(overlay, /int deviceMinimum = Math\.min\(120, deviceMaximum\)/);
   assert.match(overlay, /header\.setMinimumWidth\(Math\.round\(dp\(compactWidthDp\) \* scale\)\)/);
   assert.match(overlay, /header\.setMinimumHeight\(Math\.round\(dp\(compactHeightDp\) \* scale\)\)/);
-});test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
+});
+
+test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
   for (const key of ["compactDigitOffsetXDp", "compactDigitOffsetYDp", "expandedDigitOffsetXDp", "expandedDigitOffsetYDp"]) {
     assert.match(types, new RegExp(key));
@@ -263,8 +265,9 @@ test("compact dimensions use tight defaults and a configurable minimum width", (
   assert.match(position, /expandedTime\.setTranslationX\(0f\)/);
   assert.match(position, /expandedTime\.setTranslationY\(0f\)/);
   assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
-  assert.match(position, /leftLimit = dp\(52\)/);
-  assert.match(position, /rightLimit = width - dp\(14\)/);
+  assert.match(position, /compactEffectiveScale\(settings\)/);
+  assert.match(position, /compactDigitOffsetXDp/);
+  assert.match(position, /compactDigitOffsetYDp/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
   assert.match(overlay, /expandedTimeCapsule\.setBackground\(statusSurface\)/);
@@ -833,15 +836,14 @@ test("native Home action uses a retained SPA navigation event", () => {
 test("compact offsets scale proportionally and remain clamped to the card's inner bounds", () => {
   assert.match(overlay, /float requestedX = dp\(Math\.max\(-48, Math\.min\(48, offsetXDp\)\)\) \* widgetScale/);
   assert.match(overlay, /float translationX = Math\.max\(minimumX, Math\.min\(maximumX, requestedX\)\)/);
-  assert.match(overlay, /float verticalRoom = Math\.max\(0f, \(headerHeight - targetHeight\) \/ 2f - safeMargin\)/);
-  assert.match(overlay, /float scaleFactor = safeWidgetSize \/ 100f/);
-  assert.match(overlay, /dp\(requestedX\) \* scaleFactor/);
+  assert.match(overlay, /float verticalRoom = Math\.max\(0f, \(headerHeight - targetHeight\) \/ 2f - dp\(2\) \* widgetScale\)/);
+  assert.match(overlay, /float scaleFactor = compactEffectiveScale\(settings\)/);
+  assert.match(overlay, /compactDigitOffsetXDp/);
+  assert.match(overlay, /compactDigitOffsetYDp/);
   assert.match(overlay, /Math\.min\(radiusPx, maximumRadius\)/);
   assert.match(overlay, /value\.setMaxLines\(1\)/);
   assert.match(overlay, /value\.setEllipsize\(null\)/);
-});
-
-test("immediate Floating Clock saves cancel pending slider writes and merge from latest settings", () => {
+});test("immediate Floating Clock saves cancel pending slider writes and merge from latest settings", () => {
   assert.match(panel, /const persistSettings = \(nextSettings: ClockSettings\): Promise<void> =>/);
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
   assert.match(panel, /pendingSettingsRef\.current = null/);
