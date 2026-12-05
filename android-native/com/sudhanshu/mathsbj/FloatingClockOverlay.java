@@ -358,6 +358,21 @@ final class FloatingClockOverlay {
     }
 
     void dismiss() {
+        expanded = false;
+        panelMode = "";
+        panelRunning = false;
+        panelLocked = false;
+        panelSnapToEdge = false;
+        appliedSizePct = -1;
+        appliedCompactDigitSizePct = -1;
+        appliedCompactBaseSizePct = -1;
+        appliedCompactWidthDp = -1;
+        appliedCompactHeightDp = -1;
+        appliedCornerRadiusDp = -1;
+        appliedTheme = null;
+        appliedNightMode = -1;
+        modeIconType = null;
+        timerActionType = null;
         if (!attached) return;
         dismissing = false;
         attached = false;
@@ -538,19 +553,15 @@ final class FloatingClockOverlay {
         boolean locked = settings.optBoolean("lockPosition", false);
         addIconButton(actionRow, locked ? OverlayIcon.LOCK : OverlayIcon.UNLOCK, locked ? "Unlock position" : "Lock position",
             () -> toggleLock(engine.getSettings()), locked);
-        panel.addView(actionRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
+        LinearLayout.LayoutParams actionRowParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+        actionRowParams.topMargin = dp(6);
+        panel.addView(actionRow, actionRowParams);
 
         LinearLayout waveformRow = row();
         waveformLeft = new WaveformView(context);
         waveformRight = new WaveformView(context);
         expandedTimeContainer = new FrameLayout(context);
-        GradientDrawable timeCapsule = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{Color.argb(210, 5, 48, 39), Color.argb(224, 4, 29, 27)});
-        timeCapsule.setCornerRadius(dp(20));
-        timeCapsule.setStroke(dp(1), Color.argb(220, 50, 225, 157));
         expandedTimeCapsule = new FrameLayout(context);
-        expandedTimeCapsule.setBackground(timeCapsule);
         expandedTimeCapsule.setMinimumHeight(dp(30));
         expandedTime = new TextView(context);
         expandedTime.setTextColor(Color.rgb(190, 244, 222));
@@ -562,7 +573,7 @@ final class FloatingClockOverlay {
         expandedTime.setSingleLine(true);
         expandedTime.setPadding(dp(15), dp(7), dp(15), dp(7));
         String status = statusLabel(mode, active, state);
-        if (settings.optBoolean("lockPosition", false)) status += "  ·  🔒";
+        if (settings.optBoolean("lockPosition", false)) status += "  ·  LOCKED";
         expandedTime.setText(status);
         GradientDrawable statusSurface = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -595,7 +606,7 @@ final class FloatingClockOverlay {
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
         waveformRow.addView(waveformRight, new LinearLayout.LayoutParams(0, dp(26), 1f));
         LinearLayout.LayoutParams waveformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
-        waveformParams.topMargin = dp(3);
+        waveformParams.topMargin = dp(6);
         panel.addView(waveformRow, waveformParams);
         waveformLeft.setRunning(active);
         waveformRight.setRunning(active);
@@ -1009,8 +1020,11 @@ final class FloatingClockOverlay {
 
     private boolean isTimerActionTap(MotionEvent event) {
         if (timerAction.getVisibility() != View.VISIBLE) return false;
-        float centerX = timerAction.getLeft() + timerAction.getWidth() / 2f + timerAction.getTranslationX();
-        float centerY = timerAction.getTop() + timerAction.getHeight() / 2f + timerAction.getTranslationY();
+        View parent = timerAction.getParent() instanceof View ? (View) timerAction.getParent() : null;
+        float parentLeft = parent != null ? parent.getLeft() + parent.getTranslationX() : 0f;
+        float parentTop = parent != null ? parent.getTop() + parent.getTranslationY() : 0f;
+        float centerX = parentLeft + timerAction.getLeft() + timerAction.getWidth() / 2f + timerAction.getTranslationX();
+        float centerY = parentTop + timerAction.getTop() + timerAction.getHeight() / 2f + timerAction.getTranslationY();
         float halfWidth = Math.max(dp(20), timerAction.getWidth() * timerAction.getScaleX() / 2f);
         float halfHeight = Math.max(dp(20), timerAction.getHeight() * timerAction.getScaleY() / 2f);
         return Math.abs(event.getX() - centerX) <= halfWidth && Math.abs(event.getY() - centerY) <= halfHeight;
@@ -1438,21 +1452,26 @@ final class FloatingClockOverlay {
         int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
         float widgetScale = compact
             ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100))) / 100f : 1f;
-        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale, 0);
+        ViewMetrics logoBase = baseMetrics.get(modeIcon);
+        int baseLogoWidth = logoBase != null ? scaledDimension(logoBase.width, widgetScale) : dp(22);
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 14, 20, widgetScale, 0, 0f);
         ViewGroup.LayoutParams logoLayout = modeIcon.getLayoutParams();
-        int buttonLeft = logoLayout == null ? modeIcon.getWidth() : logoLayout.width;
-        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20, widgetScale, buttonLeft);
+        int actualLogoWidth = logoLayout == null ? modeIcon.getWidth() : logoLayout.width;
+        float layoutShiftCompensation = baseLogoWidth - actualLogoWidth;
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 20,
+            widgetScale, baseLogoWidth, layoutShiftCompensation);
     }
 
     private void applyCompactElementMetrics(View element, int sizePct, int offsetXDp, int offsetYDp,
                                             int minimumWidthDp, int minimumHeightDp, float widgetScale,
-                                            int logicalLeft) {
+                                            int logicalLeft, float layoutShiftCompensation) {
         ViewMetrics base = baseMetrics.get(element);
         if (base == null) return;
 
         // Do not cap an element against the capsule height: that made the logo
         // and action button appear stuck at almost their original size.
         float scale = widgetScale * (sizePct / 100f);
+        int baseScaledWidth = scaledDimension(base.width, widgetScale);
         if (element instanceof OverlayIconView) {
             ((OverlayIconView) element).setScaleFactor(scale);
         }
@@ -1486,7 +1505,9 @@ final class FloatingClockOverlay {
         float minimumX = safeMargin - logicalLeft;
         float maximumX = Math.max(minimumX,
             headerWidth - logicalLeft - targetWidth - safeMargin);
+        float centerAnchorOffset = (baseScaledWidth - targetWidth) / 2f;
         float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
+        requestedX += layoutShiftCompensation + centerAnchorOffset;
         float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - safeMargin);
         float minimumY = -verticalRoom;
         float maximumY = verticalRoom;
@@ -1516,6 +1537,11 @@ final class FloatingClockOverlay {
                 float rightLimit = width - dp(14) * scaleFactor;
                 float minX = Math.max(-dp(24) * scaleFactor, leftLimit - (centerX - textHalf));
                 float maxX = Math.min(dp(24) * scaleFactor, rightLimit - (centerX + textHalf));
+                if (minX > maxX) {
+                    float midpoint = (minX + maxX) / 2f;
+                    minX = midpoint;
+                    maxX = midpoint;
+                }
                 float fontHeight = value.getPaint().getFontMetrics().descent - value.getPaint().getFontMetrics().ascent;
                 float maxY = Math.min(dp(24) * scaleFactor, Math.max(0f, (height - fontHeight) / 2f - dp(1)));
                 float centerCorrection = (value.getPaddingLeft() - value.getPaddingRight()) / 2f;
@@ -1553,7 +1579,7 @@ final class FloatingClockOverlay {
         android.graphics.Paint.FontMetrics metrics = value.getPaint().getFontMetrics();
         float measuredHeight = metrics.descent - metrics.ascent;
         if (measuredHeight > availableHeight && measuredHeight > 0f) {
-            fittedSize = Math.min(fittedSize, currentSize * availableHeight / measuredHeight * 0.92f);
+            fittedSize = Math.min(fittedSize, currentSize * availableHeight / measuredHeight * 0.96f);
         }
         float minimumTextSize = android.util.TypedValue.applyDimension(
             android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
@@ -1777,7 +1803,8 @@ final class FloatingClockOverlay {
         boolean primary = description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description));
         boolean destructive = description.equals(context.getString(R.string.floating_clock_hide_description))
-            || description.equals(context.getString(R.string.floating_clock_stop_timer_description));
+            || description.equals(context.getString(R.string.floating_clock_stop_timer_description))
+            || icon == OverlayIcon.CLOSE;
         GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             primary
                 ? new int[]{Color.rgb(91, 255, 183), Color.rgb(34, 207, 133)}
@@ -1788,7 +1815,8 @@ final class FloatingClockOverlay {
                         : new int[]{Color.argb(20, 255, 255, 255), Color.argb(24, 255, 255, 255)});
         surface.setCornerRadius(dp(12));
         surface.setStroke(dp(1), primary ? Color.argb(230, 126, 255, 196)
-            : active ? Color.rgb(61, 242, 169) : Color.argb(95, 180, 224, 205));
+            : active ? Color.rgb(61, 242, 169)
+            : destructive ? Color.argb(175, 255, 138, 152) : Color.argb(95, 180, 224, 205));
         android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(Color.argb(90, 95, 255, 190)), surface, null);
         button.setBackground(ripple);
@@ -1823,6 +1851,7 @@ final class FloatingClockOverlay {
     private int primaryIconColor(String description, boolean active) {
         if (description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
+        if ("Turn floating clock off".equals(description)) return Color.rgb(255, 204, 210);
         if ("Unlock position".equals(description)) return Color.rgb(255, 208, 112);
         return active ? Color.rgb(62, 244, 169) : Color.rgb(221, 255, 242);
     }
@@ -1888,6 +1917,8 @@ final class FloatingClockOverlay {
         private final int color;
         private final int size;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path drawPath = new Path();
+        private final RectF drawRect = new RectF();
         private int drawableAlpha = 255;
 
         OverlayVectorDrawable(OverlayIcon value, int tint, int dimension) {
@@ -1913,77 +1944,91 @@ final class FloatingClockOverlay {
             paint.setAlpha(drawableAlpha);
             canvas.translate(bounds.left, bounds.top);
             canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
-            Path path = new Path();
+            drawPath.reset();
             switch (icon) {
                 case STOPWATCH:
-                    canvas.drawCircle(12, 13, 7.2f, paint);
-                    canvas.drawLine(12, 2.5f, 12, 5, paint);
-                    canvas.drawLine(9, 2.5f, 15, 2.5f, paint);
-                    canvas.drawLine(17.5f, 5.5f, 19.5f, 3.5f, paint);
-                    canvas.drawLine(12, 13, 12, 8.5f, paint);
-                    canvas.drawLine(12, 13, 16, 15, paint);
+                    canvas.drawCircle(12f, 13.2f, 7.2f, paint);
+                    canvas.drawLine(12f, 2.8f, 12f, 5.4f, paint);
+                    canvas.drawLine(9.2f, 2.8f, 14.8f, 2.8f, paint);
+                    canvas.drawLine(17.4f, 6.2f, 19.6f, 4.0f, paint);
+                    canvas.drawLine(12f, 13.2f, 12f, 8.8f, paint);
+                    canvas.drawLine(12f, 13.2f, 15.6f, 15.2f, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(12f, 13.2f, 1.15f, paint);
+                    paint.setStyle(Paint.Style.STROKE);
                     break;
                 case HOURGLASS:
-                    path.moveTo(6, 3); path.lineTo(18, 3);
-                    path.moveTo(6, 21); path.lineTo(18, 21);
-                    path.moveTo(7, 4); path.cubicTo(7, 9, 10, 10, 12, 12);
-                    path.cubicTo(14, 10, 17, 9, 17, 4);
-                    path.moveTo(7, 20); path.cubicTo(7, 15, 10, 14, 12, 12);
-                    path.cubicTo(14, 14, 17, 15, 17, 20);
-                    canvas.drawPath(path, paint);
+                    drawPath.moveTo(6f, 3f); drawPath.lineTo(18f, 3f);
+                    drawPath.moveTo(6f, 21f); drawPath.lineTo(18f, 21f);
+                    drawPath.moveTo(7.2f, 3.8f); drawPath.cubicTo(7.2f, 8.8f, 10f, 10f, 12f, 12f);
+                    drawPath.cubicTo(14f, 10f, 16.8f, 8.8f, 16.8f, 3.8f);
+                    drawPath.moveTo(7.2f, 20.2f); drawPath.cubicTo(7.2f, 15.2f, 10f, 14f, 12f, 12f);
+                    drawPath.cubicTo(14f, 14f, 16.8f, 15.2f, 16.8f, 20.2f);
+                    canvas.drawPath(drawPath, paint);
                     break;
                 case HOME:
-                    path.moveTo(3, 11); path.lineTo(12, 3); path.lineTo(21, 11);
-                    path.moveTo(5.5f, 9.5f); path.lineTo(5.5f, 21); path.lineTo(18.5f, 21); path.lineTo(18.5f, 9.5f);
-                    path.moveTo(10, 21); path.lineTo(10, 14); path.lineTo(14, 14); path.lineTo(14, 21);
-                    canvas.drawPath(path, paint);
+                    drawPath.moveTo(3.2f, 11f); drawPath.lineTo(12f, 3.2f); drawPath.lineTo(20.8f, 11f);
+                    drawPath.moveTo(5.6f, 9.6f); drawPath.lineTo(5.6f, 20.6f); drawPath.lineTo(18.4f, 20.6f); drawPath.lineTo(18.4f, 9.6f);
+                    drawPath.moveTo(9.8f, 20.6f); drawPath.lineTo(9.8f, 14.2f); drawPath.lineTo(14.2f, 14.2f); drawPath.lineTo(14.2f, 20.6f);
+                    canvas.drawPath(drawPath, paint);
                     break;
                 case CLOSE:
-                    canvas.drawLine(6, 6, 18, 18, paint);
-                    canvas.drawLine(18, 6, 6, 18, paint);
+                    canvas.drawLine(6.2f, 6.2f, 17.8f, 17.8f, paint);
+                    canvas.drawLine(17.8f, 6.2f, 6.2f, 17.8f, paint);
                     break;
                 case PLAY:
                     paint.setStyle(Paint.Style.FILL);
-                    path.moveTo(7, 4); path.lineTo(19, 12); path.lineTo(7, 20); path.close();
-                    canvas.drawPath(path, paint);
+                    drawPath.moveTo(7.5f, 4.5f); drawPath.lineTo(19f, 12f); drawPath.lineTo(7.5f, 19.5f); drawPath.close();
+                    canvas.drawPath(drawPath, paint);
                     paint.setStyle(Paint.Style.STROKE);
                     break;
                 case STOP:
                     paint.setStyle(Paint.Style.FILL);
-                    canvas.drawRoundRect(new RectF(6.5f, 6.5f, 17.5f, 17.5f), 1.5f, 1.5f, paint);
+                    drawRect.set(6.4f, 6.4f, 17.6f, 17.6f);
+                    canvas.drawRoundRect(drawRect, 2.0f, 2.0f, paint);
                     paint.setStyle(Paint.Style.STROKE);
                     break;
                 case PAUSE:
                     paint.setStyle(Paint.Style.FILL);
-                    canvas.drawRoundRect(new RectF(6, 4, 10, 20), 1.2f, 1.2f, paint);
-                    canvas.drawRoundRect(new RectF(14, 4, 18, 20), 1.2f, 1.2f, paint);
+                    drawRect.set(6.2f, 4.6f, 10.0f, 19.4f);
+                    canvas.drawRoundRect(drawRect, 1.4f, 1.4f, paint);
+                    drawRect.set(14.0f, 4.6f, 17.8f, 19.4f);
+                    canvas.drawRoundRect(drawRect, 1.4f, 1.4f, paint);
                     paint.setStyle(Paint.Style.STROKE);
                     break;
                 case RESET:
-                    canvas.drawArc(new RectF(4, 4, 20, 20), 45, -285, false, paint);
-                    path.moveTo(18.5f, 4.5f); path.lineTo(12.5f, 4.5f); path.lineTo(14.5f, 10);
-                    canvas.drawPath(path, paint);
+                    drawRect.set(4.5f, 4.5f, 19.5f, 19.5f);
+                    canvas.drawArc(drawRect, -135f, 300f, false, paint);
+                    drawPath.moveTo(4.2f, 9.6f); drawPath.lineTo(6.7f, 6.7f); drawPath.lineTo(10.2f, 8.2f);
+                    canvas.drawPath(drawPath, paint);
                     break;
                 case DOCK:
-                    canvas.drawRoundRect(new RectF(3.5f, 3, 20.5f, 21), 2.2f, 2.2f, paint);
-                    path.moveTo(8, 16); path.lineTo(8, 18.5f); path.lineTo(16, 18.5f); path.lineTo(16, 16);
-                    path.moveTo(12, 7); path.lineTo(12, 14);
-                    path.moveTo(9, 11); path.lineTo(12, 14); path.lineTo(15, 11);
-                    canvas.drawPath(path, paint);
+                    drawRect.set(3.4f, 4.2f, 20.6f, 19.8f);
+                    canvas.drawRoundRect(drawRect, 2.4f, 2.4f, paint);
+                    canvas.drawLine(16.4f, 6.6f, 16.4f, 17.4f, paint);
+                    drawPath.moveTo(7.0f, 12f); drawPath.lineTo(13.4f, 12f);
+                    drawPath.moveTo(10.8f, 9.2f); drawPath.lineTo(13.6f, 12f); drawPath.lineTo(10.8f, 14.8f);
+                    canvas.drawPath(drawPath, paint);
                     break;
                 case LOCK:
-                    path.moveTo(7, 10); path.lineTo(17, 10); path.lineTo(17, 21); path.lineTo(7, 21); path.close();
-                    canvas.drawPath(path, paint);
-                    canvas.drawArc(new RectF(8, 3, 16, 14), 180, 180, false, paint);
-                    canvas.drawCircle(12, 15, 1, paint);
+                    drawRect.set(6.5f, 10.2f, 17.5f, 20.6f);
+                    canvas.drawRoundRect(drawRect, 2.0f, 2.0f, paint);
+                    drawRect.set(8.4f, 3.6f, 15.6f, 13.6f);
+                    canvas.drawArc(drawRect, 180f, 180f, false, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(12f, 15.4f, 1.3f, paint);
+                    paint.setStyle(Paint.Style.STROKE);
                     break;
                 case UNLOCK:
-                    path.moveTo(7, 10); path.lineTo(17, 10); path.lineTo(17, 21); path.lineTo(7, 21); path.close();
-                    canvas.drawPath(path, paint);
-                    path.moveTo(8, 10); path.lineTo(8, 7);
-                    path.cubicTo(8, 1, 19, 1, 16, 8);
-                    canvas.drawPath(path, paint);
-                    canvas.drawCircle(12, 15, 1, paint);
+                    drawRect.set(6.5f, 10.2f, 17.5f, 20.6f);
+                    canvas.drawRoundRect(drawRect, 2.0f, 2.0f, paint);
+                    drawPath.moveTo(8.4f, 10.2f); drawPath.lineTo(8.4f, 7.2f);
+                    drawRect.set(8.4f, 3.6f, 15.6f, 10.8f);
+                    drawPath.arcTo(drawRect, 180f, 150f, false);
+                    canvas.drawPath(drawPath, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(12f, 15.4f, 1.3f, paint);
+                    paint.setStyle(Paint.Style.STROKE);
                     break;
             }
             canvas.restoreToCount(save);
@@ -2000,6 +2045,7 @@ final class FloatingClockOverlay {
 
     private final class WaveformView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path wavePath = new Path();
         private final ValueAnimator animator;
         private float phase;
         private boolean running;
@@ -2060,16 +2106,16 @@ final class FloatingClockOverlay {
             float width = getWidth();
             float height = getHeight();
             if (width <= 0f || height <= 0f) return;
-            Path path = new Path();
             float center = height / 2f;
             float amplitude = running ? height * 0.27f : height * (completed ? 0.16f : 0.08f);
-            path.moveTo(0f, center);
+            wavePath.reset();
+            wavePath.moveTo(0f, center);
             for (int x = 0; x <= width; x += Math.max(2, Math.round(dp(3) * scaleFactor))) {
                 float envelope = (float) (0.35 + 0.65 * Math.sin(Math.PI * x / width));
                 float wave = (float) Math.sin((x / Math.max(1f, width)) * Math.PI * 5.5f + phase);
-                path.lineTo(x, center - wave * amplitude * envelope);
+                wavePath.lineTo(x, center - wave * amplitude * envelope);
             }
-            canvas.drawPath(path, paint);
+            canvas.drawPath(wavePath, paint);
         }
     }
 

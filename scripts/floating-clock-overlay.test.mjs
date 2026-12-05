@@ -1062,3 +1062,106 @@ test("compact pinch resizing uses the canonical measured card and window sizing 
   assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.doesNotMatch(pinch, /pinchStartWidth|pinchStartHeight/);
 });
+
+test("dismiss resets all overlay recreation, settings, and icon caches", () => {
+  const dismiss = between(overlay, "void dismiss()", "private void buildViews()");
+  for (const reset of [
+    "expanded = false;",
+    'panelMode = "";',
+    "panelRunning = false;",
+    "panelLocked = false;",
+    "panelSnapToEdge = false;",
+    "appliedSizePct = -1;",
+    "appliedCompactDigitSizePct = -1;",
+    "appliedCompactBaseSizePct = -1;",
+    "appliedCompactWidthDp = -1;",
+    "appliedCompactHeightDp = -1;",
+    "appliedCornerRadiusDp = -1;",
+    "appliedTheme = null;",
+    "appliedNightMode = -1;",
+    "modeIconType = null;",
+    "timerActionType = null;",
+  ]) {
+    assert.ok(dismiss.includes(reset), `dismiss() must reset ${reset}`);
+  }
+  assert.ok(dismiss.indexOf("expanded = false;") < dismiss.indexOf("if (!attached) return;"),
+    "cached state must reset even when the overlay is already detached");
+});
+
+test("compact logo resizing centers each control and compensates action-button layout shift", () => {
+  const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
+  assert.match(controls, /ViewGroup\.LayoutParams logoLayout/);
+  assert.match(controls, /int baseLogoWidth = logoBase != null/);
+  assert.match(controls, /int actualLogoWidth = logoLayout == null/);
+  assert.match(controls, /float layoutShiftCompensation = baseLogoWidth - actualLogoWidth/);
+  assert.match(controls, /widgetScale, baseLogoWidth, layoutShiftCompensation/);
+  const elementMetrics = between(overlay, "private void applyCompactElementMetrics(", "private void applyDigitPosition(");
+  assert.match(elementMetrics, /int baseScaledWidth = scaledDimension\(base\.width, widgetScale\)/);
+  assert.match(elementMetrics, /float centerAnchorOffset = \(baseScaledWidth - targetWidth\) \/ 2f/);
+  assert.match(elementMetrics, /requestedX \+= layoutShiftCompensation \+ centerAnchorOffset/);
+});
+
+test("timer-action hit testing includes its translated parent in header coordinates", () => {
+  const hitTest = between(overlay, "private boolean isTimerActionTap(", "private void performTimerAction(");
+  assert.match(hitTest, /View parent = timerAction\.getParent\(\)/);
+  assert.match(hitTest, /parent\.getLeft\(\) \+ parent\.getTranslationX\(\)/);
+  assert.match(hitTest, /parent\.getTop\(\) \+ parent\.getTranslationY\(\)/);
+  assert.match(hitTest, /parentLeft \+ timerAction\.getLeft\(\)/);
+  assert.match(hitTest, /parentTop \+ timerAction\.getTop\(\)/);
+});
+
+test("compact digit fitting handles inverted X bounds and uses vertical headroom", () => {
+  const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
+  assert.match(position, /if \(minX > maxX\) \{\s+float midpoint = \(minX \+ maxX\) \/ 2f;\s+minX = midpoint;\s+maxX = midpoint;/);
+  const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
+  assert.match(fit, /availableHeight \/ measuredHeight \* 0\.96f/);
+});
+
+test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {
+  const rebuild = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
+  assert.doesNotMatch(rebuild, /🔒/);
+  assert.match(rebuild, /"  ·  LOCKED"/);
+  assert.doesNotMatch(rebuild, /GradientDrawable timeCapsule/);
+  assert.match(rebuild, /actionRowParams\.topMargin = dp\(6\)/);
+  assert.match(rebuild, /waveformParams\.topMargin = dp\(6\)/);
+  const addButton = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
+  assert.match(addButton, /icon == OverlayIcon\.CLOSE/);
+  assert.match(addButton, /destructive \? Color\.argb\(175, 255, 138, 152\)/);
+  assert.match(overlay, /"Turn floating clock off"\.equals\(description\)\) return Color\.rgb\(255, 204, 210\)/);
+});
+
+test("native icon and waveform drawing reuse paths and bounds with refined glyph geometry", () => {
+  const vector = between(overlay, "private final class OverlayVectorDrawable extends Drawable", "private final class WaveformView extends View");
+  assert.match(vector, /private final Path drawPath = new Path\(\)/);
+  assert.match(vector, /private final RectF drawRect = new RectF\(\)/);
+  const vectorDraw = vector.slice(vector.indexOf("@Override public void draw("));
+  assert.doesNotMatch(vectorDraw, /new Path\(|new RectF\(/);
+  assert.match(vectorDraw, /canvas\.drawArc\(drawRect, -135f, 300f, false, paint\)/);
+  assert.match(vectorDraw, /drawPath\.lineTo\(6\.7f, 6\.7f\)/);
+  assert.match(vectorDraw, /canvas\.drawLine\(16\.4f, 6\.6f, 16\.4f, 17\.4f, paint\)/);
+  assert.match(vectorDraw, /drawPath\.arcTo\(drawRect, 180f, 150f, false\)/);
+  assert.match(vectorDraw, /canvas\.drawCircle\(12f, 13\.2f, 1\.15f, paint\)/);
+  const waveform = between(overlay, "private final class WaveformView extends View", "private String formatDuration(");
+  assert.match(waveform, /private final Path wavePath = new Path\(\)/);
+  assert.doesNotMatch(waveform.slice(waveform.indexOf("@Override protected void onDraw(")), /new Path\(|new RectF\(/);
+});
+
+test("Learning Floating Clock page aligns and polishes controls with countdown icons", () => {
+  assert.match(css, /\.floating-clock-page-scroll > \.app-topbar-page\s*\{\s*width:\s*min\(100%,\s*64rem\);\s*margin-inline:\s*auto;\s*margin-bottom:\s*0\.75rem;/);
+  assert.match(css, /\.floating-clock-section\s*\{[^}]*linear-gradient/s);
+  assert.match(css, /\.floating-clock-subcard\s*\{/);
+  assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{13\} \/>/);
+  assert.match(widget, /state\.mode === 'clock' \? Clock3 : state\.mode === 'countdown' \? Hourglass : Timer/);
+  assert.match(panel, /className="floating-clock-slider w-full touch-pan-x accent-primary"/);
+  assert.match(css, /\.floating-clock-slider::-webkit-slider-runnable-track/);
+  assert.match(css, /\.floating-clock-slider::-moz-range-thumb/);
+  assert.match(css, /\.floating-clock-select:focus-visible/);
+  assert.match(panel, /min-w-\[2\.6rem\] items-center justify-center rounded-full/);
+  assert.match(panel, /className="h-8 shrink-0 rounded-lg px-2\.5 text-xs font-medium"/);
+  assert.match(panel, /className="h-9 min-w-\[5\.75rem\]/);
+  assert.match(panel, /className="h-9 rounded-xl px-3 text-xs font-semibold"/);
+  assert.match(panel, /className="h-9 min-w-\[4\.75rem\]/);
+  assert.match(panel, /className="h-9 min-w-\[5\.25rem\].*aria-label=\{strings\.reset\}><RotateCcw size=\{15\} \/>{strings\.reset}/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
+  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
+});
