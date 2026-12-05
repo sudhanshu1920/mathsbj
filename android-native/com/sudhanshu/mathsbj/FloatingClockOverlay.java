@@ -31,6 +31,7 @@ import android.content.res.Configuration;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -59,6 +60,7 @@ final class FloatingClockOverlay {
     private FrameLayout root;
     private LinearLayout cardContainer;
     private LinearLayout panel;
+    private ScrollView panelScroll;
     private FrameLayout header;
     private TextView value;
     private TextView date;
@@ -323,6 +325,7 @@ final class FloatingClockOverlay {
         appliedCompactHeightDp = -1;
         refresh();
         if (!attached) return;
+        fitExpandedPanelToSafeArea();
         clampPosition();
         updateLayout();
         savePosition();
@@ -474,7 +477,14 @@ final class FloatingClockOverlay {
         panel.setBackground(panelBackground());
         panel.setElevation(dp(8));
         panel.setMinimumWidth(0);
-        cardContainer.addView(panel, new LinearLayout.LayoutParams(dp(264), -2));
+        panelScroll = new ScrollView(context);
+        panelScroll.setFillViewport(false);
+        panelScroll.setVerticalScrollBarEnabled(false);
+        panelScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        panelScroll.setClipToPadding(false);
+        panelScroll.addView(panel, new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cardContainer.addView(panelScroll, new LinearLayout.LayoutParams(dp(264), -2));
         header.setOnTouchListener(this::handleDrag);
         header.setOnClickListener(view -> setExpanded(!expanded));
         captureBaseMetrics(cardContainer);
@@ -642,9 +652,24 @@ final class FloatingClockOverlay {
             : Math.round(compactHeight * requestedSizePct / 100f);
         targetWidth = Math.max(dp(1), Math.min(safeArea().width(), targetWidth));
         ViewGroup.LayoutParams headerLayout = header.getLayoutParams(), dateLayout = date.getLayoutParams(), panelLayout = panel.getLayoutParams();
+        ViewGroup.LayoutParams panelScrollLayout = panelScroll.getLayoutParams();
+        int dateHeight = date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0;
+        int safeHeight = safeArea().height();
+        targetHeaderHeight = Math.min(targetHeaderHeight,
+            Math.max(dp(1), safeHeight - dateHeight - dp(8) - dp(1)));
         headerLayout.width = targetWidth; headerLayout.height = targetHeaderHeight; header.setLayoutParams(headerLayout);
         dateLayout.width = targetWidth; date.setLayoutParams(dateLayout);
         panelLayout.width = targetWidth; panel.setLayoutParams(panelLayout);
+        panelScrollLayout.width = targetWidth;
+        if (targetExpanded) {
+            panel.measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int maxPanelHeight = Math.max(dp(1), safeHeight - targetHeaderHeight - dateHeight - dp(8));
+            panelScrollLayout.height = Math.min(panel.getMeasuredHeight(), maxPanelHeight);
+        } else {
+            panelScrollLayout.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        panelScroll.setLayoutParams(panelScrollLayout);
         FrameLayout.LayoutParams cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cardLayout.width = targetWidth; cardLayout.height = ViewGroup.LayoutParams.WRAP_CONTENT; cardContainer.setLayoutParams(cardLayout);
         if (!targetExpanded) panel.setVisibility(View.GONE);
@@ -655,6 +680,8 @@ final class FloatingClockOverlay {
         headerLayout.width = currentWidth; headerLayout.height = startHeaderHeight; header.setLayoutParams(headerLayout);
         dateLayout.width = currentWidth; date.setLayoutParams(dateLayout);
         panelLayout.width = currentWidth; panel.setLayoutParams(panelLayout);
+        panelScrollLayout.width = currentWidth;
+        panelScroll.setLayoutParams(panelScrollLayout);
         cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cardLayout.width = currentWidth; cardLayout.height = currentHeight; cardLayout.gravity = Gravity.CENTER;
         cardContainer.setLayoutParams(cardLayout);
@@ -713,6 +740,8 @@ final class FloatingClockOverlay {
             hp.height = Math.max(1, Math.round(startHeaderHeight + (targetHeaderHeight - startHeaderHeight) * t)); header.setLayoutParams(hp);
             ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = width; date.setLayoutParams(dateParams);
             ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = width; panel.setLayoutParams(panelParams);
+            ViewGroup.LayoutParams panelViewportParams = panelScroll.getLayoutParams();
+            panelViewportParams.width = width; panelScroll.setLayoutParams(panelViewportParams);
             params.x = Math.round(startWindowX + (endWindowX - startWindowX) * t);
             params.y = Math.round(startWindowY + (endWindowY - startWindowY) * t);
             surface.setCornerRadius(startRadius + (endRadius - startRadius) * t);
@@ -746,6 +775,8 @@ final class FloatingClockOverlay {
         header.setLayoutParams(hp);
         ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = targetWidth; date.setLayoutParams(dateParams);
         ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = targetWidth; panel.setLayoutParams(panelParams);
+        ViewGroup.LayoutParams panelViewportParams = panelScroll.getLayoutParams();
+        panelViewportParams.width = targetWidth; panelScroll.setLayoutParams(panelViewportParams);
         FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cp.width = targetWidth; cp.height = targetHeight; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
         params.width = targetWidth; params.height = targetHeight; params.x = targetX; params.y = targetY;
@@ -1018,6 +1049,45 @@ final class FloatingClockOverlay {
         handler.post(snapFrame);
     }
 
+    private void fitExpandedPanelToSafeArea() {
+        if (!expanded || panel == null || panelScroll == null || header == null
+            || cardContainer == null || params == null) return;
+        android.graphics.Rect safe = safeArea();
+        int width = Math.max(dp(1), Math.min(safe.width(), expandedWidthPx(engine.getSettings())));
+        int headerHeight = header.getHeight() > 0 ? header.getHeight() : dp(44);
+        int dateHeight = date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0;
+        headerHeight = Math.min(headerHeight,
+            Math.max(dp(1), safe.height() - dateHeight - dp(8) - dp(1)));
+
+        ViewGroup.LayoutParams headerLayout = header.getLayoutParams();
+        headerLayout.width = width;
+        headerLayout.height = headerHeight;
+        header.setLayoutParams(headerLayout);
+        ViewGroup.LayoutParams dateLayout = date.getLayoutParams();
+        dateLayout.width = width;
+        date.setLayoutParams(dateLayout);
+        ViewGroup.LayoutParams panelLayout = panel.getLayoutParams();
+        panelLayout.width = width;
+        panel.setLayoutParams(panelLayout);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+
+        int maxPanelHeight = Math.max(dp(1), safe.height() - headerHeight - dateHeight - dp(8));
+        ViewGroup.LayoutParams panelViewportLayout = panelScroll.getLayoutParams();
+        panelViewportLayout.width = width;
+        panelViewportLayout.height = Math.min(panel.getMeasuredHeight(), maxPanelHeight);
+        panelScroll.setLayoutParams(panelViewportLayout);
+
+        FrameLayout.LayoutParams cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
+        cardLayout.width = width;
+        cardLayout.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        cardContainer.setLayoutParams(cardLayout);
+        cardContainer.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(Math.max(dp(1), safe.height()), View.MeasureSpec.AT_MOST));
+        params.width = width;
+        params.height = Math.min(safe.height(), Math.max(dp(1), cardContainer.getMeasuredHeight()));
+    }
+
     private void clampPosition() {
         android.graphics.Rect bounds = safeArea();
         params.x = Math.max(bounds.left, Math.min(Math.max(bounds.left, bounds.right - cardWidthPx()), params.x));
@@ -1219,6 +1289,9 @@ final class FloatingClockOverlay {
                 ViewGroup.LayoutParams panelParams = panel.getLayoutParams();
                 panelParams.width = targetWidth;
                 panel.setLayoutParams(panelParams);
+                ViewGroup.LayoutParams panelViewportParams = panelScroll.getLayoutParams();
+                panelViewportParams.width = targetWidth;
+                panelScroll.setLayoutParams(panelViewportParams);
                 cardParams.width = targetWidth;
                 cardParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 cardContainer.setLayoutParams(cardParams);
