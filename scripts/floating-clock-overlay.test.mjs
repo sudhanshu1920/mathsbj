@@ -292,6 +292,7 @@ test("compact control uses resumable Stop Start while monotonic engine actions r
   assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
   assert.match(countdown, /countdown\.put\("stopped", true\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
+  assert.match(countdownCompact, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
   assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
