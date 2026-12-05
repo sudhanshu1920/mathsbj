@@ -4408,9 +4408,7 @@ html.desktop-mode .study-mode-page {
   margin-bottom: 0.75rem;
 }
 
-/* Keep the page in its own scroll surface, but render the shared Learning
-   topic header inside it so its spacing, appearance, and scroll behavior are
-   identical to every other topic page. */
+/* Keep the shared Learning topic header fixed above the page's single scroll surface. */
 .floating-clock-page-scroll {
   flex: 1 1 0%;
   min-height: 0;
