@@ -50,7 +50,7 @@ test("native overlay icons render through dedicated measured views instead of co
   }
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
   assert.match(overlay, /this\.modeIcon\.setIcon\(modeIcon, Color\.rgb\(190, 244, 222\), dp\(18\)\)/);
-  assert.match(overlay, /timerAction\.setIcon\(actionIcon, Color\.rgb\(221, 255, 242\), dp\(16\)\)/);
+  assert.match(overlay, /timerAction\.setIcon\(actionIcon, Color\.rgb\(221, 255, 242\), dp\(14\)\)/);
   const compactMetrics = between(overlay, "private void applyCompactElementMetrics(View element", "private void applyCompactScaledMetrics(");
   assert.match(compactMetrics, /base\.textSize > 0f && element instanceof TextView/);
   assert.match(compactMetrics, /ViewGroup\.LayoutParams layout = element\.getLayoutParams\(\)/);
