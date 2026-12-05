@@ -720,7 +720,8 @@ final class FloatingClockOverlay {
         cardContainer.measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int targetHeight = targetExpanded ? Math.max(targetHeaderHeight, cardContainer.getMeasuredHeight())
-            : compactHeight + (date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0);
+            : compactHeight + (date.getVisibility() == View.VISIBLE
+                ? Math.max(dp(12), Math.round(dp(16) * compactEffectiveScale(settings))) : 0);
         panel.setVisibility(targetExpanded || panelWasVisible ? View.VISIBLE : View.GONE);
         headerLayout.width = currentWidth; headerLayout.height = startHeaderHeight; header.setLayoutParams(headerLayout);
         dateLayout.width = currentWidth; date.setLayoutParams(dateLayout);
@@ -1424,6 +1425,7 @@ final class FloatingClockOverlay {
                     ((GradientDrawable)cardContainer.getBackground()).setCornerRadius(metrics.cornerRadiusPx);
             }
         }
+        applyCompactDigitScale(sizePct);
         String theme=settings.optString("theme","auto");
         int nightMode=context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if(!theme.equals(appliedTheme)||nightMode!=appliedNightMode) {
@@ -1511,8 +1513,8 @@ final class FloatingClockOverlay {
         float overallScale = expanded ? safeWidgetSize / 100f : compactEffectiveScale(engine.getSettings());
         float digitScale = effectiveDigitPct / 100f;
         float finalDigitPx = base.textSize * overallScale * digitScale;
-        float minimumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
-        float maximumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 96f, context.getResources().getDisplayMetrics());
+        float minimumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 8f * overallScale, context.getResources().getDisplayMetrics());
+        float maximumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 96f * overallScale, context.getResources().getDisplayMetrics());
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(minimumDigitPx, Math.min(maximumDigitPx, finalDigitPx)));
         if (expanded) {
             value.setPadding(0, 0, 0, 0);
