@@ -28,7 +28,6 @@ import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
 import android.view.WindowMetrics;
 import android.content.res.Configuration;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -64,9 +63,9 @@ final class FloatingClockOverlay {
     private FrameLayout header;
     private TextView value;
     private TextView date;
-    private TextView modeIcon;
+    private OverlayIconView modeIcon;
     private OverlayIcon modeIconType;
-    private TextView timerAction;
+    private OverlayIconView timerAction;
     private OverlayIcon timerActionType;
     private TextView expandedTime;
     private FrameLayout expandedTimeContainer;
@@ -218,8 +217,7 @@ final class FloatingClockOverlay {
         OverlayIcon modeIcon = "countdown".equals(mode) ? OverlayIcon.HOURGLASS : OverlayIcon.STOPWATCH;
         if (modeIcon != modeIconType) {
             modeIconType = modeIcon;
-            this.modeIcon.setText("");
-            setTopIcon(this.modeIcon, modeIcon, Color.rgb(190, 244, 222), dp(18));
+            this.modeIcon.setIcon(modeIcon, Color.rgb(190, 244, 222), dp(18));
         }
         boolean timerMode = "timer".equals(mode) && timer != null;
         boolean countdownMode = "countdown".equals(mode);
@@ -232,8 +230,7 @@ final class FloatingClockOverlay {
         if (actionIcon != timerActionType) {
             timerActionType = actionIcon;
             timerAction.animate().cancel();
-            timerAction.setText("");
-            setTopIcon(timerAction, actionIcon, Color.rgb(221, 255, 242), dp(16));
+            timerAction.setIcon(actionIcon, Color.rgb(221, 255, 242), dp(16));
             if (!morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
@@ -243,7 +240,6 @@ final class FloatingClockOverlay {
         }
         timerAction.setContentDescription(expanded ? "Reset timer or countdown"
             : operationRunning ? "Stop timer or countdown" : "Start timer or countdown");
-        timerAction.setTextColor(Color.rgb(221, 255, 242));
         long displayMs = 0L;
         boolean running = false;
         if ("timer".equals(mode) && timer != null) {
@@ -403,8 +399,11 @@ final class FloatingClockOverlay {
         header.setClipChildren(false);
         header.setClipToPadding(false);
         modeIcon = iconText("", context.getString(R.string.floating_clock_timer_mode));
+        modeIcon.setIcon(OverlayIcon.STOPWATCH, Color.rgb(190, 244, 222), dp(18));
+        modeIconType = OverlayIcon.STOPWATCH;
         timerAction = iconText("", context.getString(R.string.floating_clock_start_description));
-        timerAction.setTextSize(12f);
+        timerAction.setIcon(OverlayIcon.PLAY, Color.rgb(221, 255, 242), dp(16));
+        timerActionType = OverlayIcon.PLAY;
         timerAction.setClickable(true);
         timerAction.setFocusable(true);
         timerAction.setOnClickListener(view -> performTimerAction());
@@ -1725,13 +1724,9 @@ final class FloatingClockOverlay {
         return "TIMER  ·  " + (running ? "RUNNING" : "PAUSED");
     }
 
-    private TextView iconText(String text, String description) {
-        TextView icon = new TextView(context);
-        icon.setText(text);
+    private OverlayIconView iconText(String text, String description) {
+        OverlayIconView icon = new OverlayIconView(context);
         icon.setContentDescription(description);
-        icon.setTextColor(Color.rgb(168, 243, 220));
-        icon.setTextSize(13f);
-        icon.setGravity(Gravity.CENTER);
         return icon;
     }
 
@@ -1745,29 +1740,23 @@ final class FloatingClockOverlay {
 
     private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,
                                boolean active, boolean enabled) {
-        Button button = new Button(context);
-        button.setText("");
+        FrameLayout button = new FrameLayout(context);
         button.setContentDescription(description);
-        button.setTextColor(enabled ? Color.rgb(221, 255, 242) : Color.rgb(104, 143, 129));
-        button.setTextSize(18f);
-        button.setIncludeFontPadding(false);
-        button.setGravity(Gravity.CENTER);
-        button.setMinWidth(0);
-        button.setMinHeight(0);
-        button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
-        button.setAllCaps(false);
-        int iconColor = primaryIconColor(description, active);
-        setTopIcon(button, icon, iconColor, dp(21));
-        button.setCompoundDrawablePadding(0);
-        button.setMinWidth(dpSize(40));
-        button.setMinHeight(dpSize(42));
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setMinimumWidth(dpSize(40));
+        button.setMinimumHeight(dpSize(42));
         button.setPadding(dp(2), 0, dp(2), 0);
         button.setEnabled(enabled);
+        int iconColor = primaryIconColor(description, active);
+        OverlayIconView glyph = new OverlayIconView(context);
+        glyph.setIcon(icon, iconColor, dp(21));
+        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        button.addView(glyph, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
         boolean primary = description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description));
         boolean destructive = description.equals(context.getString(R.string.floating_clock_hide_description))
             || description.equals(context.getString(R.string.floating_clock_stop_timer_description));
-        if (primary) button.setTextColor(Color.rgb(3, 35, 25));
         GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             primary
                 ? new int[]{Color.rgb(91, 255, 183), Color.rgb(34, 207, 133)}
@@ -1810,22 +1799,49 @@ final class FloatingClockOverlay {
         row.addView(button, params);
     }
 
-    private void setTopIcon(TextView target, OverlayIcon icon, int color, int sizePx) {
-        OverlayVectorDrawable drawable = new OverlayVectorDrawable(icon, color, sizePx);
-        // Avoid relying on framework intrinsic-bound propagation in service-hosted
-        // TextViews/Buttons. Explicit bounds make the drawable's Canvas viewport
-        // deterministic in compact and expanded overlay controls.
-        drawable.setBounds(0, 0, sizePx, sizePx);
-        target.setCompoundDrawablePadding(0);
-        target.setCompoundDrawables(null, drawable, null, null);
-        target.invalidate();
-    }
-
     private int primaryIconColor(String description, boolean active) {
         if (description.equals(context.getString(R.string.floating_clock_start_description))
             || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
         if ("Unlock position".equals(description)) return Color.rgb(255, 208, 112);
         return active ? Color.rgb(62, 244, 169) : Color.rgb(221, 255, 242);
+    }
+
+    /**
+     * Draws icons directly in a measured View viewport. This deliberately avoids
+     * TextView/Button compound-drawable layout, whose baseline, padding and font
+     * metrics can vary across Android themes and overlay recreation.
+     */
+    private final class OverlayIconView extends View {
+        private OverlayIcon icon;
+        private int tint;
+        private int requestedSize;
+        private OverlayVectorDrawable drawable;
+
+        OverlayIconView(Context source) {
+            super(source);
+            setWillNotDraw(false);
+        }
+
+        void setIcon(OverlayIcon nextIcon, int nextTint, int sizePx) {
+            if (drawable == null || icon != nextIcon || tint != nextTint || requestedSize != sizePx) {
+                icon = nextIcon;
+                tint = nextTint;
+                requestedSize = Math.max(1, sizePx);
+                drawable = new OverlayVectorDrawable(icon, tint, requestedSize);
+                invalidate();
+            }
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (drawable == null || getWidth() <= 0 || getHeight() <= 0) return;
+            int size = Math.min(requestedSize, Math.min(getWidth(), getHeight()));
+            if (size <= 0) return;
+            int left = (getWidth() - size) / 2;
+            int top = (getHeight() - size) / 2;
+            drawable.setBounds(left, top, left + size, top + size);
+            drawable.draw(canvas);
+        }
     }
 
     /** Monochrome, resolution-independent vector strokes for the expanded controls. */
