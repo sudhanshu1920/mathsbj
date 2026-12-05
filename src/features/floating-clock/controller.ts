@@ -300,7 +300,6 @@ class NativeFloatingClockController implements FloatingClockController {
       return this.getSettings();
     }
     this.settings = refreshed;
-    this.scheduleLocalPersistence();
     return this.getSettings();
   }
 
