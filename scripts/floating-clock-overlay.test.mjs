@@ -36,21 +36,49 @@ test("Floating Clock reuses the shared Learning topic header and scrolls it with
   assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
 });
 
-test("native overlay icons receive explicit drawable bounds and opaque paint before drawing", () => {
-  assert.match(overlay, /private void setTopIcon\(TextView target, OverlayIcon icon, int color, int sizePx\)/);
-  assert.match(overlay, /private enum OverlayIcon[\s\S]*?STOPWATCH, HOURGLASS, HOME, CLOSE, PLAY, STOP, PAUSE, RESET, DOCK, LOCK, UNLOCK/);
-  assert.match(overlay, /case DOCK:/);
-  assert.match(overlay, /case STOP:/);
-  assert.doesNotMatch(overlay, /switch \(glyph\)|modeIconGlyph|timerActionGlyph/);
-  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
-  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
-  assert.match(overlay, /private int drawableAlpha = 255/);
-  assert.match(overlay, /paint\.setColor\(color\);\s*paint\.setAlpha\(drawableAlpha\);\s*canvas\.translate/);
-  assert.match(overlay, /drawableAlpha = Math\.max\(0, Math\.min\(255, alpha\)\)/);
-  assert.match(overlay, /paint\.setStrokeWidth\(2\.0f\)/);
-  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4,
-    "mode, compact action, and every expanded button must share the explicit-bound icon path");
+test("native overlay icons render through dedicated measured views instead of compound drawables", () => {
+  assert.match(overlay, /private enum OverlayIcon\s*\{\s*STOPWATCH, HOURGLASS, HOME, CLOSE, PLAY, STOP, PAUSE, RESET, DOCK, LOCK, UNLOCK/);
+  assert.match(overlay, /private final class OverlayIconView extends View/);
+  assert.match(overlay, /void setIcon\(OverlayIcon nextIcon, int nextTint, int sizePx\)/);
+  assert.match(overlay, /@Override protected void onDraw\(Canvas canvas\)[\s\S]*?drawable\.setBounds\(left, top, left \+ size, top \+ size\);\s*drawable\.draw\(canvas\)/);
+  assert.doesNotMatch(overlay, /setCompoundDrawables|setCompoundDrawablePadding|setTopIcon\(/,
+    "native overlay icons must not depend on TextView/Button compound-drawable layout");
+  assert.match(overlay, /modeIcon = iconText\([\s\S]*?modeIcon\.setIcon\(OverlayIcon\.STOPWATCH/);
+  assert.match(overlay, /timerAction = iconText\([\s\S]*?timerAction\.setIcon\(OverlayIcon\.PLAY/);
+  for (const icon of ["STOPWATCH", "HOURGLASS", "HOME", "CLOSE", "PLAY", "STOP", "PAUSE", "RESET", "DOCK", "LOCK", "UNLOCK"]) {
+    assert.match(overlay, new RegExp("case " + icon + ":"));
+  }
+  assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
+  assert.match(overlay, /this\.modeIcon\.setIcon\(modeIcon, Color\.rgb\(190, 244, 222\), dp\(18\)\)/);
+  assert.match(overlay, /timerAction\.setIcon\(actionIcon, Color\.rgb\(221, 255, 242\), dp\(16\)\)/);
+  const compactMetrics = between(overlay, "private void applyCompactElementMetrics(View element", "private void applyCompactScaledMetrics(");
+  assert.match(compactMetrics, /base\.textSize > 0f && element instanceof TextView/);
+  assert.match(compactMetrics, /ViewGroup\.LayoutParams layout = element\.getLayoutParams\(\)/);
 });
+
+test("native icon glyphs scale with compact customization and expanded widget scaling", () => {
+  assert.match(overlay, /private float iconScaleFactor = 1f/);
+  assert.match(overlay, /void setScaleFactor\(float factor\)/);
+  assert.match(overlay, /requestedSize \* iconScaleFactor/);
+  assert.match(overlay, /if \(element instanceof OverlayIconView\)[\s\S]*?setScaleFactor\(scale\)/);
+  assert.match(overlay, /if \(view instanceof OverlayIconView\)[\s\S]*?setScaleFactor\(scale\)/);
+  assert.match(overlay, /applyCompactElementMetrics\(modeIcon, logoSize/);
+  assert.match(overlay, /applyCompactElementMetrics\(timerAction, buttonSize/);
+});
+
+test("expanded icon controls use centered custom icon views while retaining clickable touch surfaces", () => {
+  const controls = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
+  assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
+  assert.match(controls, /OverlayIconView glyph = new OverlayIconView\(context\)/);
+  assert.match(controls, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
+  assert.match(controls, /button\.setOnTouchListener\([\s\S]*?return false;/);
+  assert.match(controls, /button\.setOnClickListener\([\s\S]*?action\.run\(\)/);
+  assert.match(controls, /button\.setContentDescription\(description\)/);
+  assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
+  assert.match(overlay, /private final class OverlayIconButton extends FrameLayout/);
+  assert.match(overlay, /if \(view instanceof OverlayIconButton\)[\s\S]*?setMinimumWidth\(scaledDimension\(dp\(40\), scale\)\)[\s\S]*?setMinimumHeight\(scaledDimension\(dp\(42\), scale\)\)/);
+});
+
 
 test("floating overlay routes completed header taps through actual clickable controls", () => {
   const drag = between(overlay, "private boolean handleDrag(", "private void beginPinch(");
@@ -628,12 +656,12 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
   assert.match(overlay, /glass\.setCornerRadius\(dp\(22\)\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /animator\.setDuration\(260L\)/);
-  assert.match(overlay, /button\.setTextSize\(18f\)/);
+  assert.match(overlay, /OverlayIconView glyph = new OverlayIconView\(context\)/);
   assert.match(overlay, /new LinearLayout\.LayoutParams\(0, dp\(42\), 1f\)/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
   assert.match(overlay, /new android\.view\.animation\.OvershootInterpolator\(2f\)/);
-  assert.match(overlay, /button\.setMinWidth\(0\)/);
-  assert.match(overlay, /button\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(overlay, /button\.setMinimumWidth\(dpSize\(40\)\)/);
+  assert.match(overlay, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
   assert.match(overlay, /boolean primary = description\.equals/);
   assert.match(overlay, /boolean destructive = description\.equals/);
 });
@@ -704,12 +732,12 @@ test("Floating Clock keeps a bounded viewport and one isolated scroll surface", 
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto[\s\S]*?overscroll-behavior-y:\s*contain/);
 });
 
-test("native overlay routes every custom icon through explicit drawable bounds", () => {
-  assert.equal((overlay.match(/setTopIcon\(/g) ?? []).length, 4);
-  assert.match(overlay, /private void setTopIcon\(TextView target, OverlayIcon icon, int color, int sizePx\)/);
-  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
-  assert.match(overlay, /target\.setCompoundDrawables\(null, drawable, null, null\)/);
-  assert.doesNotMatch(overlay, /setCompoundDrawablesWithIntrinsicBounds\(null,/);
+test("native overlay renders each custom icon in its own centered nonzero viewport", () => {
+  assert.doesNotMatch(overlay, /setTopIcon\(|setCompoundDrawables|setCompoundDrawablePadding/);
+  assert.match(overlay, /private final class OverlayIconView extends View/);
+  assert.match(overlay, /int scaledRequestedSize = Math\.max\(1, Math\.round\(requestedSize \* iconScaleFactor\)\)/);
+  assert.match(overlay, /Math\.max\(0\.5f, Math\.min\(4\.0f, factor\)\)/);
+  assert.match(overlay, /drawable\.setBounds\(left, top, left \+ size, top \+ size\)/);
   assert.match(overlay, /case RESET:[\s\S]*?canvas\.drawArc/);
   assert.match(overlay, /if \(bounds\.width\(\) <= 0 \|\| bounds\.height\(\) <= 0\) return/);
 });
@@ -805,8 +833,9 @@ test("snap and lock actions persist preferences and immediately publish native s
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(overlay, /snapStartAt\) \/ 260f/);
   assert.match(overlay, /view\.setScaleX\(0\.92f\)/);
-  assert.match(overlay, /setTopIcon\(button, icon, iconColor, dp\(21\)\)/);
-  assert.match(overlay, /drawable\.setBounds\(0, 0, sizePx, sizePx\)/);
+  assert.match(overlay, /OverlayIconView glyph = new OverlayIconView\(context\)/);
+  assert.match(overlay, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
+  assert.match(overlay, /drawable\.setBounds\(left, top, left \+ size, top \+ size\)/);
   assert.match(overlay, /private final class OverlayVectorDrawable extends Drawable/);
 });
 
