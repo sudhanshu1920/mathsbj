@@ -180,7 +180,9 @@ test("compact content is a centered horizontal row with scalable text and no ove
   assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
   assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
-});test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
+});
+
+test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /ValueAnimator\.ofFloat\(0f, 1f\)/);
   assert.match(transition, /animator\.setDuration\(260L\)/);
@@ -506,6 +508,9 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(panel, /onPointerUp=\{onCommit\}/);
   assert.match(panel, /onKeyUp=\{onCommit\}/);
   assert.match(panel, /commitSetting\('sizePct', latestSettingsRef\.current\.sizePct\)/);
+  assert.match(panel, /sizePreviewPct \?\? settings\.sizePct/);
+  assert.match(panel, /setSizePreviewPct\(v\); changeSetting\('sizePct', v\)/);
+  assert.match(panel, /setSizePreviewPct\(preset\.value\); commitSetting\('sizePct', preset\.value\)/);
   assert.match(panel, /onClick=\{\(\) => commitSetting\('sizePct', preset\.value\)\}/);
   assert.match(panel, /requestAnimationFrame\(\(\) => \{/);
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
