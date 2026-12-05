@@ -4298,6 +4298,8 @@ html.desktop-mode .study-mode-page {
   min-width: 0;
   margin-inline: auto;
   padding-inline: clamp(0px, 1.5vw, 1rem);
+  container-name: floating-clock-page;
+  container-type: inline-size;
 }
 .floating-clock-content,
 .floating-clock-settings-grid {
@@ -4327,7 +4329,7 @@ html.desktop-mode .study-mode-page {
 .floating-clock-page button {
   touch-action: manipulation;
 }
-@media (min-width: 48rem) {
+@container floating-clock-page (min-width: 48rem) {
   .floating-clock-content {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
@@ -4377,6 +4379,15 @@ html.desktop-mode .study-mode-page {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   overflow: hidden;
+}
+
+/* Floating Clock is the only Learning topic that intentionally uses the
+   complete app-frame width; other topics keep their existing max-w-lg shell. */
+.app-frame-scroll--floating-clock > div,
+.app-frame-scroll--floating-clock > div > div {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
 }
 
 .floating-clock-shell {

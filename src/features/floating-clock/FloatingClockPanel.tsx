@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
-import { Clock3, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
+import { Clock3, Hourglass, LockKeyhole, Pause, Play, RotateCcw, Square, Timer, Vibrate, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -208,7 +208,7 @@ const FloatingClockPanel = () => {
               ['notifications', strings.notifications, false],
               ['exactAlarm', strings.exactAlarms, false],
             ] as const).map(([key, label, required]) => (
-              <div key={key} className="flex items-center justify-between gap-3 text-xs">
+              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
                 <span className="min-w-0">{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className={`rounded-full px-2 py-0.5 ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'}`}>
@@ -255,15 +255,23 @@ const FloatingClockPanel = () => {
             borderRadius: `${DEFAULT_CLOCK_SETTINGS.cornerRadiusDp}px`,
           }}
         >
+          <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
+            {state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
+          </span>
           <p
-            className="whitespace-nowrap font-mono font-bold tabular-nums tracking-tight"
+            className="min-w-0 flex-1 whitespace-nowrap text-center font-mono font-bold tabular-nums tracking-tight"
             style={{ fontSize: '23px' }}
             aria-live="polite"
           >{preview}</p>
+          <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
+            {(state.mode === 'countdown' ? state.countdown.running : state.timer.running)
+              ? <Square size={14} fill="currentColor" />
+              : <Play size={14} fill="currentColor" />}
+          </span>
         </div>
         {state.mode === 'clock' && DEFAULT_CLOCK_SETTINGS.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
-          <div className="mt-3 flex justify-center gap-2">
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Button onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>
               {state.timer.running ? <Pause size={16} /> : <Play size={16} />}
               {state.timer.running ? strings.pause : state.timer.accumulatedMs > 0 ? strings.resume : strings.start}
@@ -346,10 +354,10 @@ const FloatingClockPanel = () => {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-3">
             {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%')}
-            <div className="flex items-center gap-1.5">
-              <span className="mr-1 shrink-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
+              <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
               {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
-                <Button key={preset.value} className="h-8 min-w-0 flex-1 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
+                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
               ))}
             </div>
           </div>
