@@ -118,6 +118,16 @@ const FloatingClockPanel = () => {
     latestSettingsRef.current = nextSettings;
     void persistSettings(nextSettings);
   };
+  const flushPendingSettings = () => {
+    if (settingsFrameRef.current !== null) {
+      cancelAnimationFrame(settingsFrameRef.current);
+      settingsFrameRef.current = null;
+    }
+    const pending = pendingSettingsRef.current;
+    pendingSettingsRef.current = null;
+    pendingSettingsDirtyKeysRef.current.clear();
+    if (pending) void persistSettings(pending);
+  };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
   const startCountdown = async (ms: number) => {
     if (ms <= 0) return;
@@ -358,7 +368,7 @@ const FloatingClockPanel = () => {
         <span className="min-w-0 truncate text-muted-foreground">{label}</span>
         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums">{value}{suffix === '%' ? '%' : ` ${suffix}`}</span>
       </span>
-      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} onPointerUp={onCommit} onKeyUp={onCommit} />
+      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-y accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} onPointerUp={() => { onCommit?.(); flushPendingSettings(); }} onTouchEnd={flushPendingSettings} onKeyUp={() => { onCommit?.(); flushPendingSettings(); }} />
     </label>
   );
 
