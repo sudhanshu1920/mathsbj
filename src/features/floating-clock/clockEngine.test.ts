@@ -9,6 +9,10 @@ describe('Floating Clock engine', () => {
     expect(normalizeDigitOffsetDp(7.6)).toBe(8);
     expect(normalizeDigitOffsetDp('not-a-number')).toBe(0);
     expect(normalizeDigitOffsetDp(null)).toBe(0);
+    expect(normalizeDigitOffsetDp(-200, -120, 120)).toBe(-120);
+    expect(normalizeDigitOffsetDp(200, -120, 120)).toBe(120);
+    expect(normalizeDigitOffsetDp(-100, -60, 60)).toBe(-60);
+    expect(normalizeDigitOffsetDp(100, -60, 60)).toBe(60);
   });
 
   it('keeps elapsed time timestamp-based across pause and resume', () => {
