@@ -1541,8 +1541,9 @@ final class FloatingClockOverlay {
         float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - dp(2) * widgetScale);
         float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
         float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
-        float minimumX = -horizontalRoom;
-        float maximumX = horizontalRoom;
+        float minimumX = element == modeIcon ? -horizontalRoom : -dp(3.5f) * widgetScale;
+        float maximumX = element == modeIcon ? Math.min(horizontalRoom, dp(3.5f) * widgetScale)
+            : dp(4.5f) * widgetScale;
         float minimumY = -verticalRoom;
         float maximumY = verticalRoom;
         float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
@@ -1559,8 +1560,16 @@ final class FloatingClockOverlay {
                 value.setTranslationY(0f);
             } else {
                 float scaleFactor = compactEffectiveScale(settings);
-                float offsetX = dp(Math.max(-24, Math.min(24, settings.optInt("compactDigitOffsetXDp", 0)))) * scaleFactor;
-                float offsetY = dp(Math.max(-24, Math.min(24, settings.optInt("compactDigitOffsetYDp", 0)))) * scaleFactor;
+                int headerWidth = Math.max(header.getWidth(), header.getMeasuredWidth());
+                int headerHeight = Math.max(header.getHeight(), header.getMeasuredHeight());
+                int rowWidth = Math.max(compactRow.getWidth(), compactRow.getMeasuredWidth());
+                int digitHeight = Math.max(value.getHeight(), value.getMeasuredHeight());
+                float horizontalRoom = Math.max(0f, (headerWidth - rowWidth) / 2f + dp(12) * scaleFactor);
+                float verticalRoom = Math.max(0f, (headerHeight - digitHeight) / 2f - dp(1) * scaleFactor);
+                float requestedX = dp(Math.max(-24, Math.min(24, settings.optInt("compactDigitOffsetXDp", 0)))) * scaleFactor;
+                float requestedY = dp(Math.max(-24, Math.min(24, settings.optInt("compactDigitOffsetYDp", 0)))) * scaleFactor;
+                float offsetX = Math.max(-dp(4.5f) * scaleFactor, Math.min(horizontalRoom, requestedX));
+                float offsetY = Math.max(-verticalRoom, Math.min(verticalRoom, requestedY));
                 value.setTranslationX(offsetX);
                 value.setTranslationY(offsetY);
             }
