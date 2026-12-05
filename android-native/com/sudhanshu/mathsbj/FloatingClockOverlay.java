@@ -670,7 +670,6 @@ final class FloatingClockOverlay {
         boolean panelWasVisible = panel.getVisibility() == View.VISIBLE;
         float startPanelAlpha = panelWasVisible ? panel.getAlpha() : 0f;
         float startDigitTextSize = value.getTextSize();
-        JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
         expandedBalanceSpacer.setVisibility(targetExpanded ? View.VISIBLE : View.GONE);
         int requestedSizePct = targetExpanded
@@ -720,7 +719,8 @@ final class FloatingClockOverlay {
         if (!targetExpanded) panel.setVisibility(View.GONE);
         cardContainer.measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int targetHeight = targetExpanded ? Math.max(targetHeaderHeight, cardContainer.getMeasuredHeight()) : compactHeight;
+        int targetHeight = targetExpanded ? Math.max(targetHeaderHeight, cardContainer.getMeasuredHeight())
+            : compactHeight + (date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0);
         panel.setVisibility(targetExpanded || panelWasVisible ? View.VISIBLE : View.GONE);
         headerLayout.width = currentWidth; headerLayout.height = startHeaderHeight; header.setLayoutParams(headerLayout);
         dateLayout.width = currentWidth; date.setLayoutParams(dateLayout);
