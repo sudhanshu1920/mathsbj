@@ -267,7 +267,7 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
   assert.match(position, /computeCompactMetrics\(settings\)/);
   assert.match(position, /metrics\.digitOffsetX/);
-  assert.match(position, /compactDigitOffsetYDp/);
+  assert.match(position, /metrics\.digitOffsetY/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
     "digit positioning must never move the WindowManager overlay");
   assert.match(overlay, /expandedTimeCapsule\.setBackground\(statusSurface\)/);
@@ -1089,7 +1089,7 @@ test("logo and operation button customization scales from the shared compact sca
 test("compact digit offsets follow effective scale and wrap-content measurement prevents clipping", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
   assert.match(position, /computeCompactMetrics\(settings\)/);
-  assert.match(position, /compactDigitOffsetXDp/);
+  assert.match(position, /metrics\.digitOffsetX/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
   assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
   assert.match(fit, /measuredHeight > availableHeight/);
