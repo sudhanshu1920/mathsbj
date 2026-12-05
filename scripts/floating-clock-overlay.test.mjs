@@ -59,6 +59,18 @@ test("successful native clock commands remain resolved when overlay or notificat
   assert.match(applyCommand, /return state;/);
 });
 
+test("native command event delivery cannot reject a command after its state acknowledgement", () => {
+  const commandMethod = between(plugin, "@PluginMethod\\n    public void command(PluginCall call)", "@PluginMethod\\n    public void updateSettings(PluginCall call)");
+  assert.match(commandMethod, /call\.resolve\(response\);[\s\S]*?try \{\s*emitState\(state\);\s*\} catch \(RuntimeException error\)/);
+});
+
+test("Reset All and per-control resets persist the selected defaults through the settings controller", () => {
+  assert.match(panel, /onClick=\{\(\) => \{ setSizePreviewPct\(DEFAULT_CLOCK_SETTINGS\.sizePct\); void persistSettings\(\{ \.\.\.DEFAULT_CLOCK_SETTINGS/);
+  assert.match(panel, /const resetDigits = \(\) => void persistSettings\(/);
+  assert.match(controller, /async saveSettings\(settings: ClockSettings\): Promise<void>/);
+  assert.match(controller, /await NativeFloatingClock\.updateSettings\(patch\)/);
+});
+
 test("native overlay icons render through dedicated measured views instead of compound drawables", () => {
   assert.match(overlay, /private enum OverlayIcon\s*\{\s*STOPWATCH, HOURGLASS, HOME, CLOSE, PLAY, STOP, PAUSE, RESET, DOCK, LOCK, UNLOCK/);
   assert.match(overlay, /private final class OverlayIconView extends View/);
