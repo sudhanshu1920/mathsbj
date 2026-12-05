@@ -542,7 +542,7 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(scaling, /int sizePct = Math\.max\(50, Math\.min\(220, requestedSizePct\)\)/);
   assert.match(scaling, /float scale = expandedScaleForSize\(Math\.min\(maxAllowedSizePct\(\), sizePct\)\)/);
   assert.match(scaling, /applyCompactLayoutImmediate\(settings,cx,cy\)/);
-  assert.match(scaling, /if \(!expanded &&/);
+  assert.match(scaling, /if\\s*\\(!expanded &&/);
   assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
 
   const scopedHelpers = between(overlay, "private void applyCompactOpacity(", "private void applyScaledMetrics(");
