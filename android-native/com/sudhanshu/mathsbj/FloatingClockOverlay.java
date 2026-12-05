@@ -63,6 +63,7 @@ final class FloatingClockOverlay {
     private ScrollView panelScroll;
     private FrameLayout header;
     private LinearLayout compactRow;
+    private View expandedBalanceSpacer;
     private TextView value;
     private TextView date;
     private OverlayIconView modeIcon;
@@ -481,6 +482,9 @@ final class FloatingClockOverlay {
         compactRow.addView(timerAction, actionParams);
         compactRow.addView(value, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        expandedBalanceSpacer = new View(context);
+        expandedBalanceSpacer.setVisibility(View.GONE);
+        compactRow.addView(expandedBalanceSpacer, new LinearLayout.LayoutParams(dp(62), dp(1)));
         header.addView(compactRow, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         cardContainer.setMinimumWidth(0);
@@ -657,6 +661,7 @@ final class FloatingClockOverlay {
         float startDigitTextSize = value.getTextSize();
         JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
+        expandedBalanceSpacer.setVisibility(targetExpanded ? View.VISIBLE : View.GONE);
         int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
         appliedSizePct = -1;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
@@ -1462,7 +1467,7 @@ final class FloatingClockOverlay {
         float maximumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 56f, context.getResources().getDisplayMetrics());
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(minimumDigitPx, Math.min(maximumDigitPx, finalDigitPx)));
         if (expanded) {
-            value.setPadding(dp(48), 0, dp(48), 0);
+            value.setPadding(0, 0, 0, 0);
             fitCompactDigitsToContainer();
         } else {
             value.setMinWidth(0);
