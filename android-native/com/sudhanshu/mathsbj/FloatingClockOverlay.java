@@ -652,8 +652,10 @@ final class FloatingClockOverlay {
         timerAction.setScaleY(1f);
         JSONObject settings = engine.getSettings();
         CompactMetrics compactMetrics = computeCompactMetrics(settings);
+        int compactDateHeight = date.getVisibility() == View.VISIBLE
+            ? Math.max(dp(12), Math.round(dp(16) * compactEffectiveScale(settings))) : 0;
         int currentWidth = expanded ? Math.max(1, cardContainer.getWidth()) : compactMetrics.widthPx;
-        int currentHeight = expanded ? Math.max(1, cardContainer.getHeight()) : compactMetrics.heightPx;
+        int currentHeight = expanded ? Math.max(1, cardContainer.getHeight()) : compactMetrics.heightPx + compactDateHeight;
         if (currentWidth <= 1) currentWidth = compactMetrics.widthPx;
         if (currentHeight <= 1) currentHeight = compactMetrics.heightPx;
         int currentWindowWidth = params.width > 0 ? params.width : currentWidth;
@@ -1403,6 +1405,8 @@ final class FloatingClockOverlay {
             appliedSizePct = Math.round(scale * 100f);
         } else {
             CompactMetrics metrics = computeCompactMetrics(settings);
+            int expectedCardHeight = metrics.heightPx + (date.getVisibility() == View.VISIBLE
+                ? Math.max(dp(12), Math.round(dp(16) * compactEffectiveScale(settings))) : 0);
             boolean changed = appliedSizePct != sizePct
                 || appliedCompactWidthDp != settings.optInt("compactWidthDp",144)
                 || appliedCompactHeightDp != settings.optInt("compactHeightDp",40)
@@ -1410,7 +1414,7 @@ final class FloatingClockOverlay {
                 || appliedCornerRadiusDp != settings.optInt("cornerRadiusDp",32)
                 || appliedCompactLogoSizePct != settings.optInt("compactLogoSizePct",100)
                 || appliedCompactButtonSizePct != settings.optInt("compactButtonSizePct",100);
-            if (changed || params.width != metrics.widthPx || params.height != metrics.heightPx) {
+            if (changed || params.width != metrics.widthPx || params.height != expectedCardHeight) {
                 int cx = params.x + Math.max(1,params.width)/2, cy = params.y + Math.max(1,params.height)/2;
                 applyCompactLayoutImmediate(settings,cx,cy);
                 appliedSizePct=sizePct;
