@@ -508,8 +508,9 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
 });test("master size slider coalesces drag updates and commits the final value immediately", () => {
   assert.match(panel, /const commitSetting = \(key: keyof ClockSettings/);
-  assert.match(panel, /onPointerUp=\{onCommit\}/);
-  assert.match(panel, /onKeyUp=\{onCommit\}/);
+  assert.match(panel, /onPointerUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
+  assert.match(panel, /onTouchEnd=\{flushPendingSettings\}/);
+  assert.match(panel, /onKeyUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
   assert.match(panel, /commitSetting\('sizePct', latestSettingsRef\.current\.sizePct\)/);
   assert.match(panel, /sizePreviewPct \?\? settings\.sizePct/);
   assert.match(panel, /setSizePreviewPct\(v\); changeSetting\('sizePct', v\)/);
@@ -878,7 +879,8 @@ test("native and React settings changes merge by changed key without stale full-
   assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
   assert.match(controller, /settingsReadSequence = 0/);
   assert.match(controller, /readSequence !== this\.settingsReadSequence/);
-  assert.match(engine, /JSONObject defaults = FloatingClockStore\.readSettings\(context\)/);
+  assert.match(engine, /JSONObject defaults = copy\(settings\)/);
+  assert.match(engine, /settings = FloatingClockStore\.normalizeSettings\(defaults\)/);
   assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
   assert.match(useClock, /if \(settingsWritePending\.current\) \{[\s\S]*?settingsPromise = Promise\.resolve\(controller\.getSettings\(\)\)/);
   assert.match(useClock, /settingsRefreshQueued\.current = true/);
@@ -957,14 +959,14 @@ test("expanded panel rebuild never reapplies compact header metrics", () => {
     "rebuilding expanded controls must not reset the expanded header to compact base dimensions");
 });
 
-test("native controller serializes settings writes and rejects stale refresh results", () => {
+test("native controller sends minimal patches without a serialized write queue", () => {
   const nativeController = between(controller, "class NativeFloatingClockController", "let controller:");
   assert.match(nativeController, /private settingsRevision = 0/);
-  assert.match(nativeController, /private settingsWriteQueue: Promise<void> = Promise\.resolve\(\)/);
-  assert.match(nativeController, /await this\.settingsWriteQueue/);
+  assert.doesNotMatch(nativeController, /settingsWriteQueue/);
   assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
-  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) =>[\s\S]*?NativeFloatingClock\.updateSettings\(patch\)/);
-  assert.match(nativeController, /this\.settingsWriteQueue = write\.catch\(\(\) => undefined\)/);
+  assert.match(nativeController, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(nativeController, /this\.scheduleLocalPersistence\(\)/);
+  assert.match(nativeController, /}, 400\)/);
 });
 
 test("revision guard keeps a stale native read from replacing a newer saved snapshot", async () => {
