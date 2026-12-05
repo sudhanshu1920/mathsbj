@@ -1339,7 +1339,7 @@ final class FloatingClockOverlay {
 
     private void setCompactValueText(String text) {
         if (value == null) return;
-        int previousLength = value.length();
+        int previousLength = value.getText().length();
         value.setText(text);
         if (previousLength != text.length()) requestCompactTextLayout();
     }
