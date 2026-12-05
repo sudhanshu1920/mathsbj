@@ -1862,7 +1862,7 @@ final class FloatingClockOverlay {
         }
 
         void setScaleFactor(float factor) {
-            float safeFactor = Math.max(0.5f, Math.min(2.0f, factor));
+            float safeFactor = Math.max(0.5f, Math.min(4.0f, factor));
             if (Math.abs(iconScaleFactor - safeFactor) > 0.001f) {
                 iconScaleFactor = safeFactor;
                 invalidate();
