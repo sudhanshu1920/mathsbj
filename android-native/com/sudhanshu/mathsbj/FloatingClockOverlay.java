@@ -662,7 +662,9 @@ final class FloatingClockOverlay {
         JSONObject settings = engine.getSettings();
         expanded = targetExpanded;
         expandedBalanceSpacer.setVisibility(targetExpanded ? View.VISIBLE : View.GONE);
-        int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
+        int requestedSizePct = targetExpanded
+            ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)))
+            : Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
         appliedSizePct = -1;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
         appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
@@ -802,7 +804,7 @@ final class FloatingClockOverlay {
     private void finishMorph(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize) {
         morphInProgress = false; morphAnimator = null; handler.removeCallbacks(collapse);
         JSONObject settings = engine.getSettings();
-        int sizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+        int sizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
         float scale = expandedScaleForSize(sizePct);
         float compactScale = compactEffectiveScale(settings);
         ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = targetWidth;
