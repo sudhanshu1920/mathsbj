@@ -4397,7 +4397,15 @@ html.desktop-mode .study-mode-page {
   width: 100%;
   height: 100dvh;
   min-height: 0;
+  padding-top: max(28px, env(safe-area-inset-top, 0px));
   overflow: hidden;
+}
+
+.floating-clock-shell > .app-topbar-page {
+  flex: 0 0 auto;
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  margin-bottom: 0.75rem;
 }
 
 /* Keep the page in its own scroll surface, but render the shared Learning
@@ -4421,7 +4429,7 @@ html.desktop-mode .study-mode-page {
 }
 
 @media (max-width: 767px) {
-  .floating-clock-page-scroll {
+  .floating-clock-shell {
     padding-top: max(28px, env(safe-area-inset-top, 0px));
   }
 }
