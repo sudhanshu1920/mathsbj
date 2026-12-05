@@ -580,6 +580,14 @@ public final class FloatingClockService extends Service {
     }
 
     @Override public void onDestroy() {
+        Choreographer.getInstance().removeFrameCallback(applyPendingPatchFrame);
+        JSONObject finalPatch;
+        synchronized (pendingPatchLock) {
+            finalPatch = pendingPatch;
+            pendingPatch = new JSONObject();
+            patchScheduled.set(false);
+        }
+        if (engine != null && finalPatch.length() > 0) engine.updateSettings(finalPatch, false);
         handler.removeCallbacksAndMessages(null);
         stopAlert();
         if (overlay != null) {
