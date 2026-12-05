@@ -136,6 +136,12 @@ public final class FloatingClockPlugin extends Plugin {
             return;
         }
         try {
+            FloatingClockService active = FloatingClockService.activeInstance;
+            if (active != null) {
+                if (!active.showOverlayNow()) throw new IllegalStateException("Floating Clock overlay could not be attached.");
+                call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
+                return;
+            }
             startService(FloatingClockService.ACTION_SHOW);
             call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
         } catch (RuntimeException error) {
@@ -147,6 +153,12 @@ public final class FloatingClockPlugin extends Plugin {
     public void hide(PluginCall call) {
         activePlugin = this;
         try {
+            FloatingClockService active = FloatingClockService.activeInstance;
+            if (active != null) {
+                active.hideOverlayNow();
+                call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
+                return;
+            }
             getContext().startService(new Intent(getContext(), FloatingClockService.class)
                 .setAction(FloatingClockService.ACTION_HIDE));
             call.resolve(toJs(FloatingClockEngine.get(getContext()).setVisible(false)));
@@ -159,6 +171,12 @@ public final class FloatingClockPlugin extends Plugin {
     public void stopAll(PluginCall call) {
         activePlugin = this;
         try {
+            FloatingClockService active = FloatingClockService.activeInstance;
+            if (active != null) {
+                active.stopAllNow();
+                call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
+                return;
+            }
             startService(FloatingClockService.ACTION_STOP_ALL);
             call.resolve(toJs(FloatingClockEngine.get(getContext()).stopAll()));
         } catch (RuntimeException error) {
@@ -182,12 +200,15 @@ public final class FloatingClockPlugin extends Plugin {
     public void command(PluginCall call) {
         activePlugin = this;
         try {
-            JSONObject state = FloatingClockEngine.get(getContext()).command(call.getData());
-            if (FloatingClockEngine.get(getContext()).shouldRunService()) {
-                startService(FloatingClockService.ACTION_UPDATE);
+            FloatingClockService active = FloatingClockService.activeInstance;
+            JSONObject state;
+            if (active != null) {
+                state = active.applyCommand(call.getData());
             } else {
-                getContext().startService(new Intent(getContext(), FloatingClockService.class)
-                    .setAction(FloatingClockService.ACTION_UPDATE));
+                state = FloatingClockEngine.get(getContext()).command(call.getData());
+                if (FloatingClockEngine.get(getContext()).shouldRunService()) {
+                    startService(FloatingClockService.ACTION_UPDATE);
+                }
             }
             call.resolve(toJs(state));
             emitState(state);
@@ -202,12 +223,14 @@ public final class FloatingClockPlugin extends Plugin {
     public void updateSettings(PluginCall call) {
         activePlugin = this;
         try {
-            JSONObject settings = FloatingClockEngine.get(getContext()).updateSettings(call.getData());
-            if (FloatingClockEngine.get(getContext()).shouldRunService()) {
-                startService(FloatingClockService.ACTION_UPDATE);
+            FloatingClockService active = FloatingClockService.activeInstance;
+            if (active != null) {
+                active.enqueueFastPatch(call.getData());
+                call.resolve();
+                return;
             }
+            FloatingClockEngine.get(getContext()).updateSettings(call.getData());
             call.resolve();
-            emitState(FloatingClockEngine.get(getContext()).getState());
         } catch (IllegalArgumentException error) {
             call.reject(error.getMessage(), error);
         } catch (RuntimeException error) {

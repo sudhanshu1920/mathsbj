@@ -114,6 +114,10 @@ final class FloatingClockOverlay {
     private final PathInterpolator snapInterpolator = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
     private int snapEndX;
     private int snapEndY;
+    private int lastWindowWidth = Integer.MIN_VALUE;
+    private int lastWindowHeight = Integer.MIN_VALUE;
+    private int lastWindowX = Integer.MIN_VALUE;
+    private int lastWindowY = Integer.MIN_VALUE;
     private int preExpandCenterX;
     private int preExpandCenterY;
     private boolean hasPreExpandAnchor;
@@ -199,6 +203,7 @@ final class FloatingClockOverlay {
         try {
             windowManager.addView(root, params);
             attached = true;
+            rememberWindowBounds();
             refresh();
             return true;
         } catch (WindowManager.BadTokenException | SecurityException | IllegalStateException error) {
@@ -209,7 +214,9 @@ final class FloatingClockOverlay {
 
     boolean isVisible() { return attached && !dismissing; }
 
-    void refresh() {
+    void refresh() { refresh(true); }
+
+    void refresh(boolean animateTransitions) {
         if (!attached) return;
         if (!android.provider.Settings.canDrawOverlays(context)) {
             dismiss();
@@ -240,11 +247,15 @@ final class FloatingClockOverlay {
             timerActionType = actionIcon;
             timerAction.animate().cancel();
             timerAction.setIcon(actionIcon, Color.rgb(221, 255, 242), dp(14));
-            if (!morphInProgress) {
+            if (animateTransitions && !morphInProgress) {
                 timerAction.setScaleX(0.82f);
                 timerAction.setScaleY(0.82f);
                 timerAction.setAlpha(0.65f);
                 timerAction.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start();
+            } else {
+                timerAction.setScaleX(1f);
+                timerAction.setScaleY(1f);
+                timerAction.setAlpha(1f);
             }
         }
         timerAction.setContentDescription(expanded ? "Reset timer or countdown"
@@ -372,6 +383,7 @@ final class FloatingClockOverlay {
         panelLocked = false;
         panelSnapToEdge = false;
         appliedSizePct = -1;
+        lastWindowWidth = lastWindowHeight = lastWindowX = lastWindowY = Integer.MIN_VALUE;
         appliedCompactDigitSizePct = -1;
         appliedCompactBaseSizePct = -1;
         appliedCompactLogoSizePct = -1;
@@ -872,9 +884,7 @@ final class FloatingClockOverlay {
             JSONObject command = new JSONObject();
             command.put("type", mode);
             command.put("action", action);
-            engine.command(command);
-            service.refreshCountdownAlarm();
-            refresh();
+            service.applyCommand(command);
             FloatingClockPlugin.emitState(engine.getState());
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not apply overlay action.", error);
@@ -887,9 +897,7 @@ final class FloatingClockOverlay {
             command.put("type", "countdown");
             command.put("action", "add");
             command.put("addMs", 60_000L);
-            engine.command(command);
-            service.refreshCountdownAlarm();
-            refresh();
+            service.applyCommand(command);
             FloatingClockPlugin.emitState(engine.getState());
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not add countdown time.", error);
@@ -899,9 +907,7 @@ final class FloatingClockOverlay {
     private void setMode(String mode) {
         try {
             JSONObject command = new JSONObject().put("type", "setMode").put("mode", mode);
-            engine.command(command);
-            service.refreshCountdownAlarm();
-            refresh();
+            service.applyCommand(command);
             FloatingClockPlugin.emitState(engine.getState());
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not change clock mode.", error);
@@ -910,12 +916,8 @@ final class FloatingClockOverlay {
 
     private void toggleLock(JSONObject settings) {
         try {
-            JSONObject next = engine.getSettings();
-            next.put("lockPosition", !settings.optBoolean("lockPosition", false));
-            engine.updateSettings(next);
-            refresh();
-            FloatingClockPlugin.emitState(engine.getState());
-            service.refreshCountdownAlarm();
+            service.enqueueFastPatch(new JSONObject().put("lockPosition",
+                !settings.optBoolean("lockPosition", false)), true);
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update position lock.", error);
         }
@@ -923,14 +925,9 @@ final class FloatingClockOverlay {
 
     private void toggleSnapToEdge() {
         try {
-            JSONObject next = engine.getSettings();
-            boolean enabled = !next.optBoolean("snapToEdge", true);
-            next.put("snapToEdge", enabled);
-            engine.updateSettings(next);
-            refresh();
+            boolean enabled = !engine.getSettings().optBoolean("snapToEdge", true);
+            service.enqueueFastPatch(new JSONObject().put("snapToEdge", enabled), true);
             if (enabled) snapToNearestEdge();
-            FloatingClockPlugin.emitState(engine.getState());
-            service.refreshCountdownAlarm();
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not update snap preference.", error);
         }
@@ -1053,10 +1050,7 @@ final class FloatingClockOverlay {
             return;
         }
         try {
-            JSONObject settings = engine.getSettings();
-            settings.put("sizePct", pinchSizePct);
-            engine.updateSettings(settings);
-            refresh();
+            service.enqueueFastPatch(new JSONObject().put("sizePct", pinchSizePct), true);
             savePosition();
             if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
             FloatingClockPlugin.emitState(engine.getState());
@@ -1288,12 +1282,22 @@ final class FloatingClockOverlay {
             .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply();
     }
 
+    private void rememberWindowBounds() {
+        if (params == null) return;
+        lastWindowWidth = params.width;
+        lastWindowHeight = params.height;
+        lastWindowX = params.x;
+        lastWindowY = params.y;
+    }
+
     private void updateLayout() {
-        if (!attached) return;
+        if (!attached || params == null) return;
+        if (params.width == lastWindowWidth && params.height == lastWindowHeight
+            && params.x == lastWindowX && params.y == lastWindowY) return;
         try {
-            // updateViewLayout is sufficient for window-position/size changes.
-            // Do not force a full child re-measure on every drag or animation frame.
+            // Avoid WindowManager work unless one of the actual window bounds changed.
             windowManager.updateViewLayout(root, params);
+            rememberWindowBounds();
         }
         catch (WindowManager.BadTokenException | IllegalArgumentException | SecurityException error) {
             dismiss();

@@ -456,13 +456,11 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(pinch, /applyScaleAndPalette\(engine\.getSettings\(\)\)/);
   assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, expandedScale\)/);
-  assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /hp\.width = metrics\.widthPx/);
-  assert.match(overlay, /hp\.height = metrics\.heightPx/);
-  assert.match(overlay, /dateParams\.width = metrics\.widthPx/);
+  assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
+  assert.match(pinch, /applyCompactDigitScale\(nextSizePct\)/);
+  assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
-  assert.match(overlay, /engine\.updateSettings\(settings\)/);
   assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(engine, /countdown\.put\("endsAtMs", now \+ remaining\)/);
@@ -508,8 +506,9 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
 });test("master size slider coalesces drag updates and commits the final value immediately", () => {
   assert.match(panel, /const commitSetting = \(key: keyof ClockSettings/);
-  assert.match(panel, /onPointerUp=\{onCommit\}/);
-  assert.match(panel, /onKeyUp=\{onCommit\}/);
+  assert.match(panel, /onPointerUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
+  assert.match(panel, /onTouchEnd=\{flushPendingSettings\}/);
+  assert.match(panel, /onKeyUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
   assert.match(panel, /commitSetting\('sizePct', latestSettingsRef\.current\.sizePct\)/);
   assert.match(panel, /sizePreviewPct \?\? settings\.sizePct/);
   assert.match(panel, /setSizePreviewPct\(v\); changeSetting\('sizePct', v\)/);
@@ -800,9 +799,9 @@ test("snap and lock actions persist preferences and immediately publish native s
   const snap = between(overlay, "private void toggleSnapToEdge()", "private boolean handleDrag(");
   const lock = between(overlay, "private void toggleLock(", "private void toggleSnapToEdge()");
   for (const method of [snap, lock]) {
-    assert.match(method, /engine\.updateSettings\(next\)/);
-    assert.match(method, /FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
-    assert.match(method, /service\.refreshCountdownAlarm\(\)/);
+    assert.match(method, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\(/);
+    assert.match(method, /, true\)/);
+    assert.doesNotMatch(method, /engine\.updateSettings\(|service\.refreshCountdownAlarm\(\)/);
   }
   assert.match(snap, /if \(enabled\) snapToNearestEdge\(\)/);
   assert.match(overlay, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
@@ -878,7 +877,8 @@ test("native and React settings changes merge by changed key without stale full-
   assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
   assert.match(controller, /settingsReadSequence = 0/);
   assert.match(controller, /readSequence !== this\.settingsReadSequence/);
-  assert.match(engine, /JSONObject defaults = FloatingClockStore\.readSettings\(context\)/);
+  assert.match(engine, /JSONObject defaults = copy\(settings\)/);
+  assert.match(engine, /settings = FloatingClockStore\.normalizeSettings\(defaults\)/);
   assert.match(useClock, /settingsRefreshQueued = useRef\(false\)/);
   assert.match(useClock, /if \(settingsWritePending\.current\) \{[\s\S]*?settingsPromise = Promise\.resolve\(controller\.getSettings\(\)\)/);
   assert.match(useClock, /settingsRefreshQueued\.current = true/);
@@ -957,14 +957,14 @@ test("expanded panel rebuild never reapplies compact header metrics", () => {
     "rebuilding expanded controls must not reset the expanded header to compact base dimensions");
 });
 
-test("native controller serializes settings writes and rejects stale refresh results", () => {
+test("native controller sends minimal patches without a serialized write queue", () => {
   const nativeController = between(controller, "class NativeFloatingClockController", "let controller:");
   assert.match(nativeController, /private settingsRevision = 0/);
-  assert.match(nativeController, /private settingsWriteQueue: Promise<void> = Promise\.resolve\(\)/);
-  assert.match(nativeController, /await this\.settingsWriteQueue/);
+  assert.doesNotMatch(nativeController, /settingsWriteQueue/);
   assert.match(nativeController, /revisionAtStart !== this\.settingsRevision/);
-  assert.match(nativeController, /const write = this\.settingsWriteQueue\.then\(\(\) =>[\s\S]*?NativeFloatingClock\.updateSettings\(patch\)/);
-  assert.match(nativeController, /this\.settingsWriteQueue = write\.catch\(\(\) => undefined\)/);
+  assert.match(nativeController, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(nativeController, /this\.scheduleLocalPersistence\(\)/);
+  assert.match(nativeController, /setTimeout\(\(\) => this\.flushLocalSettings\(\), 400\)/);
 });
 
 test("revision guard keeps a stale native read from replacing a newer saved snapshot", async () => {
@@ -1128,7 +1128,7 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(css, /\.floating-clock-subcard\s*\{/);
   assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{13\} \/>/);
   assert.match(widget, /state\.mode === 'clock' \? Clock3 : state\.mode === 'countdown' \? Hourglass : Timer/);
-  assert.match(panel, /className="floating-clock-slider w-full touch-pan-x accent-primary"/);
+  assert.match(panel, /className="floating-clock-slider w-full touch-pan-y accent-primary"/);
   assert.match(css, /\.floating-clock-slider::-webkit-slider-runnable-track/);
   assert.match(css, /\.floating-clock-slider::-moz-range-thumb/);
   assert.match(css, /\.floating-clock-select:focus-visible/);
@@ -1176,4 +1176,71 @@ test("timer digit size and X/Y offsets accept expanded limits across React, JS a
   assert.match(store, /compactDigitOffsetYDp", 0\), -60, 60/);
   assert.match(overlay, /compactDigitOffsetXDp", 0\)\)\) \* scale/);
   assert.match(overlay, /compactDigitOffsetYDp", 0\)\)\) \* scale/);
+});
+
+
+test("native appearance patches are coalesced at the next frame and persisted asynchronously", () => {
+  assert.match(service, /static volatile FloatingClockService activeInstance/);
+  assert.match(service, /private final Object pendingPatchLock = new Object\(\)/);
+  assert.match(service, /private final AtomicBoolean patchScheduled = new AtomicBoolean\(false\)/);
+  assert.match(service, /Choreographer\.getInstance\(\)\.postFrameCallback\(applyPendingPatchFrame\)/);
+  assert.match(service, /engine\.updateSettings\(patch, false\)/);
+  assert.match(service, /postDelayed\(persistSettingsRunnable, 350L\)/);
+  assert.match(service, /if \(activeInstance == this\) activeInstance = null/);
+  assert.match(engine, /synchronized JSONObject getSettings\(\)[\s\S]*?return copy\(settings\)/);
+  assert.match(engine, /synchronized void persistSettings\(\)/);
+  assert.match(store, /static void saveState\(Context context, JSONObject state\)[\s\S]*?\.apply\(\)/);
+  assert.doesNotMatch(between(store, "static void saveState(", "static void saveSettings("), /\.commit\(\)/);
+});
+
+test("active Capacitor commands and setting patches bypass service-start IPC and state echo", () => {
+  const updateSettings = between(plugin, "public void updateSettings(PluginCall call)", "private void startService(");
+  assert.match(updateSettings, /FloatingClockService\.activeInstance/);
+  assert.match(updateSettings, /active\.enqueueFastPatch\(call\.getData\(\)\)/);
+  assert.doesNotMatch(updateSettings, /startService\(|sendBroadcast\(|emitState\(/);
+  const command = between(plugin, "public void command(PluginCall call)", "public void updateSettings(PluginCall call)");
+  assert.match(command, /active\.applyCommand\(call\.getData\(\)\)/);
+  assert.match(command, /startService\(FloatingClockService\.ACTION_UPDATE\)/);
+});
+
+test("fast overlay refresh disables tap animations and skips unchanged WindowManager bounds", () => {
+  assert.match(overlay, /void refresh\(\) \{ refresh\(true\); \}/);
+  assert.match(overlay, /void refresh\(boolean animateTransitions\)/);
+  assert.match(overlay, /if \(animateTransitions && !morphInProgress\)/);
+  const updateLayout = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate");
+  assert.match(updateLayout, /params\.width == lastWindowWidth/);
+  assert.match(updateLayout, /params\.height == lastWindowHeight/);
+  assert.match(updateLayout, /params\.x == lastWindowX/);
+  assert.match(updateLayout, /params\.y == lastWindowY/);
+  assert.match(updateLayout, /windowManager\.updateViewLayout\(root, params\)/);
+});
+
+test("native settings bridge avoids serialized write/readback queues and defers localStorage", () => {
+  assert.doesNotMatch(controller, /settingsWriteQueue/);
+  assert.match(controller, /NativeFloatingClock\.updateSettings\(patch\)/);
+  assert.match(controller, /}, 400\)/);
+  assert.match(controller, /visibilityState === 'hidden'/);
+  assert.match(panel, /flushPendingSettings/);
+  assert.match(panel, /onPointerUp=\{\(\) => \{ onCommit\?\.\(\); flushPendingSettings\(\); \}\}/);
+  assert.match(panel, /touch-pan-y/);
+});
+
+
+test("expanded overlay controls use direct service dispatch and teardown flushes queued patches", () => {
+  const commands = between(overlay, "private void command(String mode, String action)", "private void toggleLock(");
+  assert.match(commands, /service\.applyCommand\(command\)/);
+  assert.doesNotMatch(commands, /service\.refreshCountdownAlarm\(\)|refresh\(\)/);
+  const destroy = between(service, "@Override public void onDestroy()", "@Override public IBinder onBind");
+  assert.match(destroy, /removeFrameCallback\(applyPendingPatchFrame\)/);
+  assert.match(destroy, /finalPatch = pendingPatch/);
+  assert.match(destroy, /engine\.updateSettings\(finalPatch, false\)/);
+  assert.match(destroy, /engine\.persistSettings\(\)/);
+});
+
+test("React-originated patches do not echo while expanded-overlay setting changes synchronize back", () => {
+  assert.match(service, /void enqueueFastPatch\(JSONObject patch\) \{ enqueueFastPatch\(patch, false\); \}/);
+  assert.match(service, /pendingPatchNotifySettings \|= notifySettingsChange/);
+  assert.match(service, /if \(notifySettingsChange\) FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
+  assert.match(overlay, /new JSONObject\(\)\.put\("lockPosition",[\s\S]*?\), true\)/);
+  assert.match(overlay, /new JSONObject\(\)\.put\("snapToEdge", enabled\), true\)/);
 });

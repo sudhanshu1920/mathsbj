@@ -13,6 +13,7 @@ final class FloatingClockEngine {
     private static volatile FloatingClockEngine instance;
     private final Context context;
     private JSONObject state;
+    private JSONObject settings;
     private final int bootCount;
 
     static FloatingClockEngine get(Context context) {
@@ -27,6 +28,7 @@ final class FloatingClockEngine {
     private FloatingClockEngine(Context source) {
         context = source;
         state = FloatingClockStore.readState(context);
+        settings = FloatingClockStore.readSettings(context);
         long now = SystemClock.elapsedRealtime();
         long lastElapsedMs = state.optLong("nowMs", now);
         bootCount = currentBootCount();
@@ -45,11 +47,15 @@ final class FloatingClockEngine {
     }
 
     synchronized JSONObject getSettings() {
-        return FloatingClockStore.readSettings(context);
+        return copy(settings);
     }
 
-    synchronized JSONObject updateSettings(JSONObject settings) {
-        JSONObject defaults = FloatingClockStore.readSettings(context);
+    synchronized JSONObject updateSettings(JSONObject patch) {
+        return updateSettings(patch, true);
+    }
+
+    synchronized JSONObject updateSettings(JSONObject patch, boolean persist) {
+        JSONObject defaults = copy(settings);
         for (String key : new String[] {
             "sizePct", "compactDigitSizePct", "compactDigitOffsetXDp", "compactDigitOffsetYDp",
             "compactLogoSizePct", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
@@ -59,14 +65,14 @@ final class FloatingClockEngine {
             "lockPosition", "snapToEdge", "alertSound", "alertVibrate", "ringSeconds",
             "lastCountdownMs", "presetsMs"
         }) {
-            if (settings.has(key)) {
-                try { defaults.put(key, settings.get(key)); }
+            if (patch.has(key)) {
+                try { defaults.put(key, patch.get(key)); }
                 catch (JSONException error) { throw new IllegalArgumentException("Invalid Floating Clock setting: " + key, error); }
             }
         }
-        FloatingClockStore.saveSettings(context, defaults);
-        save();
-        return defaults;
+        settings = FloatingClockStore.normalizeSettings(defaults);
+        if (persist) persistSettings();
+        return copy(settings);
     }
 
     synchronized JSONObject setVisible(boolean visible) {
@@ -216,7 +222,7 @@ final class FloatingClockEngine {
 
     private void countdownCommand(JSONObject command, long now) throws JSONException {
         JSONObject countdown = state.getJSONObject("countdown");
-        JSONObject settings = FloatingClockStore.readSettings(context);
+        JSONObject settings = this.settings;
         String action = command.optString("action", "");
         boolean running = countdown.optBoolean("running", false);
         boolean toggle = "toggle".equals(action) || "stopOrReset".equals(action);
@@ -353,6 +359,10 @@ final class FloatingClockEngine {
     private JSONObject copy(JSONObject value) {
         try { return new JSONObject(value.toString()); }
         catch (JSONException error) { throw new IllegalStateException(error); }
+    }
+
+    synchronized void persistSettings() {
+        FloatingClockStore.saveSettings(context, settings);
     }
 
     private void save() { FloatingClockStore.saveState(context, state); }

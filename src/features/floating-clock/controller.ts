@@ -109,6 +109,7 @@ class WebFloatingClockController implements FloatingClockController {
   private state = readSaved().state;
   private settings = readSaved().settings;
   private audioContext: AudioContext | null = null;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     window.addEventListener('storage', (event) => {
@@ -138,7 +139,7 @@ class WebFloatingClockController implements FloatingClockController {
 
   async saveSettings(settings: ClockSettings): Promise<void> {
     this.settings = clampSettings(settings);
-    this.persist();
+    this.schedulePersist();
     this.emit('stateChanged');
   }
 
@@ -259,6 +260,14 @@ class WebFloatingClockController implements FloatingClockController {
     }
   }
 
+  private schedulePersist() {
+    if (this.persistTimer !== null) clearTimeout(this.persistTimer);
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      this.persist();
+    }, 400);
+  }
+
   private emit(event: FloatingClockEvent) {
     const snapshot = { ...this.state };
     this.listeners.get(event)?.forEach((listener) => listener(snapshot));
@@ -270,29 +279,30 @@ class NativeFloatingClockController implements FloatingClockController {
   private settings = clampSettings(readSaved().settings);
   private settingsRevision = 0;
   private settingsReadSequence = 0;
-  private settingsWriteQueue: Promise<void> = Promise.resolve();
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    const flush = () => this.flushLocalSettings();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
+  }
 
   async getState(): Promise<ClockState> { return NativeFloatingClock.getState(); }
   getSettings(): ClockSettings { return { ...this.settings, presetsMs: [...this.settings.presetsMs] }; }
+
   async refreshSettings(): Promise<ClockSettings> {
     const readSequence = ++this.settingsReadSequence;
     const revisionAtStart = this.settingsRevision;
-    // Never read native settings while an earlier write is still in flight.
-    await this.settingsWriteQueue;
-    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
-
     const refreshed = clampSettings(await NativeFloatingClock.getSettings());
-    // Ignore stale reads when a newer native state event or a JS write has arrived.
-    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) return this.getSettings();
-
-    this.settings = refreshed;
-    try {
-      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
-    } catch {
-      // Native settings remain authoritative even when web storage is unavailable.
+    if (readSequence !== this.settingsReadSequence || revisionAtStart !== this.settingsRevision) {
+      return this.getSettings();
     }
+    this.settings = refreshed;
     return this.getSettings();
   }
+
   async saveSettings(settings: ClockSettings): Promise<void> {
     const previousSettings = this.settings;
     const nextSettings = clampSettings(settings);
@@ -304,26 +314,33 @@ class NativeFloatingClockController implements FloatingClockController {
     }
 
     this.settingsRevision += 1;
+    this.settingsReadSequence += 1;
     this.settings = nextSettings;
-    try {
-      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: nextSettings }));
-    } catch {
-      // Native settings remain authoritative even when web storage is unavailable.
-    }
+    this.scheduleLocalPersistence();
 
-    // Write only changed keys: native overlay actions can update other preferences
-    // concurrently without being overwritten by a stale full-settings snapshot.
-    const write = this.settingsWriteQueue.then(() =>
-      Object.keys(patch).length > 0 ? NativeFloatingClock.updateSettings(patch) : Promise.resolve());
-    this.settingsWriteQueue = write.catch(() => undefined);
+    // Send each frame's minimal delta immediately. Native service coalesces the
+    // deltas at the next Choreographer frame; never serialize writes behind a
+    // promise queue or issue a read-back for every slider sample.
+    if (Object.keys(patch).length > 0) await NativeFloatingClock.updateSettings(patch);
+  }
+
+  private scheduleLocalPersistence() {
+    if (this.persistTimer !== null) clearTimeout(this.persistTimer);
+    this.persistTimer = setTimeout(() => this.flushLocalSettings(), 400);
+  }
+
+  private flushLocalSettings() {
+    if (this.persistTimer !== null) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
     try {
-      await write;
-      await this.refreshSettings();
-    } catch (error) {
-      await this.refreshSettings().catch(() => this.getSettings());
-      throw error;
+      localStorage.setItem(FLOATING_CLOCK_PREFS_KEY, JSON.stringify({ settings: this.settings }));
+    } catch {
+      // Native preferences remain authoritative if WebView storage is unavailable.
     }
   }
+
   getPermissionStatus(): Promise<FloatingClockPermissions> { return NativeFloatingClock.getPermissionStatus(); }
   requestOverlayPermission(): Promise<void> { return NativeFloatingClock.requestOverlayPermission(); }
   async requestNotificationPermission(): Promise<boolean> {
