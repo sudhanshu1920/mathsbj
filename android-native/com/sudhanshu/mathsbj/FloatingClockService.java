@@ -13,6 +13,7 @@ import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
+import android.view.Choreographer;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -29,6 +30,8 @@ import androidx.core.content.ContextCompat;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
+import java.util.Iterator;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class FloatingClockService extends Service {
     static final String ACTION_SHOW = "com.sudhanshu.mathsbj.FLOATING_CLOCK_SHOW";
@@ -48,8 +51,16 @@ public final class FloatingClockService extends Service {
     private static final String KEY_POSITION_Y = "overlay_y";
     private static final long TICK_MS = 1000L;
     private static volatile WeakReference<FloatingClockService> activeService = new WeakReference<>(null);
+    static volatile FloatingClockService activeInstance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Object pendingPatchLock = new Object();
+    private JSONObject pendingPatch = new JSONObject();
+    private final AtomicBoolean patchScheduled = new AtomicBoolean(false);
+    private final Runnable persistSettingsRunnable = () -> {
+        if (engine != null) engine.persistSettings();
+    };
+    private final Choreographer.FrameCallback applyPendingPatchFrame = frameTimeNanos -> applyPendingPatch();
     private FloatingClockEngine engine;
     private FloatingClockOverlay overlay;
     private MediaPlayer player;
@@ -83,9 +94,67 @@ public final class FloatingClockService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         activeService = new WeakReference<>(this);
+        activeInstance = this;
         engine = FloatingClockEngine.get(this);
         createChannels();
         vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+    }
+
+    void enqueueFastPatch(JSONObject patch) {
+        if (patch == null || patch.length() == 0) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post(() -> enqueueFastPatch(patch));
+            return;
+        }
+        synchronized (pendingPatchLock) {
+            Iterator<String> keys = patch.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                try { pendingPatch.put(key, patch.get(key)); }
+                catch (org.json.JSONException ignored) {}
+            }
+            if (patchScheduled.compareAndSet(false, true)) {
+                Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
+            }
+        }
+    }
+
+    private void applyPendingPatch() {
+        JSONObject patch;
+        synchronized (pendingPatchLock) {
+            patch = pendingPatch;
+            pendingPatch = new JSONObject();
+            patchScheduled.set(false);
+        }
+        if (engine == null || patch.length() == 0) return;
+        engine.updateSettings(patch, false);
+        if (overlay != null && overlay.isVisible()) overlay.refresh(false);
+        handler.removeCallbacks(persistSettingsRunnable);
+        handler.postDelayed(persistSettingsRunnable, 350L);
+        synchronized (pendingPatchLock) {
+            if (pendingPatch.length() > 0 && patchScheduled.compareAndSet(false, true)) {
+                Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
+            }
+        }
+    }
+
+    JSONObject applyCommand(JSONObject command) {
+        JSONObject before = engine.getState();
+        JSONObject state = engine.command(command);
+        if (overlay != null && overlay.isVisible()) overlay.refresh(false);
+        if ("countdown".equals(command.optString("type"))) updateAlarm();
+        if (!before.optString("mode").equals(state.optString("mode"))
+            || timerOrCountdownRunningChanged(before, state)) {
+            updateOngoingNotification();
+        }
+        return state;
+    }
+
+    private boolean timerOrCountdownRunningChanged(JSONObject before, JSONObject after) {
+        JSONObject bt = before.optJSONObject("timer"), at = after.optJSONObject("timer");
+        JSONObject bc = before.optJSONObject("countdown"), ac = after.optJSONObject("countdown");
+        return (bt != null && bt.optBoolean("running")) != (at != null && at.optBoolean("running"))
+            || (bc != null && bc.optBoolean("running")) != (ac != null && ac.optBoolean("running"));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -489,7 +558,10 @@ public final class FloatingClockService extends Service {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             foregroundStarted = false;
         }
+        handler.removeCallbacks(persistSettingsRunnable);
+        if (engine != null) engine.persistSettings();
         if (activeService.get() == this) activeService = new WeakReference<>(null);
+        if (activeInstance == this) activeInstance = null;
         super.onDestroy();
     }
 
