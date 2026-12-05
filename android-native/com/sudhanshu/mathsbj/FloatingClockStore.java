@@ -97,9 +97,9 @@ final class FloatingClockStore {
     }
 
     static void saveState(Context context, JSONObject state) {
-        if (!prefs(context).edit().putString(KEY_STATE, state.toString()).commit()) {
-            throw new IllegalStateException("Floating Clock state could not be saved.");
-        }
+        // SharedPreferences.apply() updates the in-memory snapshot immediately and
+        // persists asynchronously, keeping timer/button interactions off disk I/O.
+        prefs(context).edit().putString(KEY_STATE, state.toString()).apply();
     }
 
     static void saveSettings(Context context, JSONObject settings) {
