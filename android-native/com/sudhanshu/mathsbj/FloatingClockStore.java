@@ -34,8 +34,12 @@ final class FloatingClockStore {
             if (preferences.getInt(KEY_COMPACT_LAYOUT_VERSION, 0) < 1) {
                 // The former 184dp/38dp defaults created a permanently wide,
                 // shallow compact pill. Migrate only those untouched defaults.
-                if (stored.optInt("compactWidthDp", 184) == 184) stored.put("compactWidthDp", 144);
-                if (stored.optInt("compactHeightDp", 38) == 38) stored.put("compactHeightDp", 40);
+                boolean legacyCompactDefaults = stored.optInt("compactWidthDp", 184) == 184
+                    && stored.optInt("compactHeightDp", 38) == 38;
+                if (legacyCompactDefaults) {
+                    stored.put("compactWidthDp", 144);
+                    stored.put("compactHeightDp", 40);
+                }
                 preferences.edit()
                     .putString(KEY_SETTINGS, stored.toString())
                     .putInt(KEY_COMPACT_LAYOUT_VERSION, 1)
