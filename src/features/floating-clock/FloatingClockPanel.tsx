@@ -21,6 +21,7 @@ const FloatingClockPanel = () => {
   const [minutes, setMinutes] = useState('00');
   const [seconds, setSeconds] = useState('00');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [sizePreviewPct, setSizePreviewPct] = useState<number | null>(null);
   const pendingOverlayEnable = useRef(false);
   const pendingSettingsRef = useRef<ClockSettings | null>(null);
   const pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>(new Set());
@@ -43,6 +44,10 @@ const FloatingClockPanel = () => {
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
   }, [state]);
+
+  useEffect(() => {
+    if (sizePreviewPct !== null && settings.sizePct === sizePreviewPct) setSizePreviewPct(null);
+  }, [settings.sizePct, sizePreviewPct]);
 
   useEffect(() => {
     const pending = pendingSettingsRef.current;
@@ -101,6 +106,17 @@ const FloatingClockPanel = () => {
       pendingSettingsRef.current = null;
       if (pending) void persistSettings(pending);
     });
+  };
+  const commitSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
+    const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
+    if (settingsFrameRef.current !== null) {
+      cancelAnimationFrame(settingsFrameRef.current);
+      settingsFrameRef.current = null;
+    }
+    pendingSettingsRef.current = null;
+    pendingSettingsDirtyKeysRef.current.clear();
+    latestSettingsRef.current = nextSettings;
+    void persistSettings(nextSettings);
   };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
   const startCountdown = async (ms: number) => {
@@ -336,13 +352,13 @@ const FloatingClockPanel = () => {
   const resetDigits = () => void persistSettings({ ...latestSettingsRef.current, compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 });
   const resetLogo = () => void persistSettings({ ...latestSettingsRef.current, compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 });
   const resetButton = () => void persistSettings({ ...latestSettingsRef.current, compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 });
-  const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp', ariaLabel?: string) => (
+  const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp', ariaLabel?: string, onCommit?: () => void) => (
     <label className="block min-w-0 space-y-2 text-xs">
       <span className="flex items-center justify-between gap-2 whitespace-nowrap">
         <span className="min-w-0 truncate text-muted-foreground">{label}</span>
         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums">{value}{suffix === '%' ? '%' : ` ${suffix}`}</span>
       </span>
-      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} onPointerUp={onCommit} onKeyUp={onCommit} />
     </label>
   );
 
@@ -351,24 +367,24 @@ const FloatingClockPanel = () => {
       <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">{strings.display}</h3>
-          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] })}>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => { setSizePreviewPct(DEFAULT_CLOCK_SETTINGS.sizePct); void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] }); }}>
             <RotateCcw size={13} />Reset All
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%')}
+            {rangeControl(strings.size, sizePreviewPct ?? settings.sizePct, 80, 200, 5, (v) => { setSizePreviewPct(v); changeSetting('sizePct', v); }, '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
               <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
-              {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
-                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
+              {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 195 }] as const).map((preset) => (
+                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={(sizePreviewPct ?? settings.sizePct) === preset.value ? 'default' : 'outline'} onClick={() => { setSizePreviewPct(preset.value); commitSetting('sizePct', preset.value); }}>{preset.label}</Button>
               ))}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
             {rangeControl('Corner radius', settings.cornerRadiusDp, 4, 48, 1, (v) => changeSetting('cornerRadiusDp', v), 'dp', 'Compact clock corner radius')}
-            {rangeControl('Compact width', settings.compactWidthDp, 176, 320, 2, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
+            {rangeControl('Compact width', settings.compactWidthDp, 120, 320, 2, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
             {rangeControl('Compact height', settings.compactHeightDp, 34, 88, 1, (v) => changeSetting('compactHeightDp', v), 'dp', 'Compact clock height')}
           </div>
         </div>

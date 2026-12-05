@@ -11,6 +11,7 @@ final class FloatingClockStore {
     private static final String PREFS = "math_master_floating_clock_v1";
     private static final String KEY_STATE = "state";
     private static final String KEY_SETTINGS = "settings";
+    private static final String KEY_COMPACT_LAYOUT_VERSION = "compact_layout_version";
 
     private FloatingClockStore() {}
 
@@ -27,8 +28,24 @@ final class FloatingClockStore {
     }
 
     static JSONObject readSettings(Context context) {
+        SharedPreferences preferences = prefs(context);
         try {
-            return normalizeSettings(new JSONObject(prefs(context).getString(KEY_SETTINGS, "")));
+            JSONObject stored = new JSONObject(preferences.getString(KEY_SETTINGS, ""));
+            if (preferences.getInt(KEY_COMPACT_LAYOUT_VERSION, 0) < 1) {
+                // The former 184dp/38dp defaults created a permanently wide,
+                // shallow compact pill. Migrate only those untouched defaults.
+                boolean legacyCompactDefaults = stored.optInt("compactWidthDp", 184) == 184
+                    && stored.optInt("compactHeightDp", 38) == 38;
+                if (legacyCompactDefaults) {
+                    stored.put("compactWidthDp", 144);
+                    stored.put("compactHeightDp", 40);
+                }
+                preferences.edit()
+                    .putString(KEY_SETTINGS, stored.toString())
+                    .putInt(KEY_COMPACT_LAYOUT_VERSION, 1)
+                    .apply();
+            }
+            return normalizeSettings(stored);
         } catch (JSONException | RuntimeException error) {
             return defaultSettings();
         }
@@ -51,8 +68,8 @@ final class FloatingClockStore {
             defaults.put("compactDigitOffsetYDp", clamp(stored.optInt("compactDigitOffsetYDp", 0), -24, 24));
             defaults.put("expandedDigitOffsetXDp", clamp(stored.optInt("expandedDigitOffsetXDp", 0), -24, 24));
             defaults.put("expandedDigitOffsetYDp", clamp(stored.optInt("expandedDigitOffsetYDp", 0), -24, 24));
-            defaults.put("compactWidthDp", clamp(stored.optInt("compactWidthDp", 184), 176, 320));
-            defaults.put("compactHeightDp", clamp(stored.optInt("compactHeightDp", 38), 34, 88));
+            defaults.put("compactWidthDp", clamp(stored.optInt("compactWidthDp", 144), 120, 320));
+            defaults.put("compactHeightDp", clamp(stored.optInt("compactHeightDp", 40), 34, 88));
             defaults.put("cornerRadiusDp", clamp(stored.optInt("cornerRadiusDp", 32), 4, 48));
             defaults.put("opacityPct", clamp(stored.optInt("opacityPct", 100), 30, 100));
             defaults.put("theme", validTheme(stored.optString("theme", "auto")));
@@ -131,8 +148,8 @@ final class FloatingClockStore {
             settings.put("compactDigitOffsetYDp", 0);
             settings.put("expandedDigitOffsetXDp", 0);
             settings.put("expandedDigitOffsetYDp", 0);
-            settings.put("compactWidthDp", 184);
-            settings.put("compactHeightDp", 38);
+            settings.put("compactWidthDp", 144);
+            settings.put("compactHeightDp", 40);
             settings.put("cornerRadiusDp", 32);
             settings.put("opacityPct", 100);
             settings.put("theme", "auto");
