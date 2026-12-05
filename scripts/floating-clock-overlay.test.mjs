@@ -757,6 +757,17 @@ test("compact Start and Stop preserve elapsed or remaining time without adding c
   assert.match(engine, /else if \(\(toggle \|\| "start"\.equals\(action\)\) && !running\)[\s\S]*?if \(timer\.optBoolean\("stopped", false\)\)[\s\S]*?timer\.put\("running", true\)/);
 });
 
+
+test("expanded overlay content remains scrollable inside safe display bounds", () => {
+  assert.match(overlay, /panelScroll = new ScrollView\(context\)/);
+  assert.match(overlay, /panelScroll\.addView\(panel, new ScrollView\.LayoutParams/);
+  assert.match(overlay, /panelScrollLayout\.height = Math\.min\(panel\.getMeasuredHeight\(\), maxPanelHeight\)/);
+  assert.match(overlay, /int maxPanelHeight = Math\.max\(dp\(1\), safeHeight - targetHeaderHeight - dateHeight - dp\(8\)\)/);
+  assert.match(overlay, /private void fitExpandedPanelToSafeArea\(\)/);
+  assert.match(overlay, /params\.height = Math\.min\(safe\.height\(\), Math\.max\(dp\(1\), cardContainer\.getMeasuredHeight\(\)\)\)/);
+  assert.match(overlay, /fitExpandedPanelToSafeArea\(\);\s*clampPosition\(\);\s*updateLayout\(\);/);
+});
+
 test("new and legacy-default overlays are positioned bottom-right while custom saved positions survive", () => {
   const restore = between(overlay, "private void restorePosition()", "private void savePosition()");
   assert.match(restore, /legacyTopLeftDefault/);
