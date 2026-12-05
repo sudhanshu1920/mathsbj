@@ -28,6 +28,7 @@ import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
 import android.view.WindowMetrics;
 import android.content.res.Configuration;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
