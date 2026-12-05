@@ -102,6 +102,17 @@ const FloatingClockPanel = () => {
       if (pending) void persistSettings(pending);
     });
   };
+  const commitSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
+    const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
+    if (settingsFrameRef.current !== null) {
+      cancelAnimationFrame(settingsFrameRef.current);
+      settingsFrameRef.current = null;
+    }
+    pendingSettingsRef.current = null;
+    pendingSettingsDirtyKeysRef.current.clear();
+    latestSettingsRef.current = nextSettings;
+    void persistSettings(nextSettings);
+  };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
   const startCountdown = async (ms: number) => {
     if (ms <= 0) return;
@@ -336,13 +347,13 @@ const FloatingClockPanel = () => {
   const resetDigits = () => void persistSettings({ ...latestSettingsRef.current, compactDigitSizePct: DEFAULT_CLOCK_SETTINGS.compactDigitSizePct, compactDigitOffsetXDp: 0, compactDigitOffsetYDp: 0 });
   const resetLogo = () => void persistSettings({ ...latestSettingsRef.current, compactLogoSizePct: DEFAULT_CLOCK_SETTINGS.compactLogoSizePct, compactLogoOffsetXDp: 0, compactLogoOffsetYDp: 0 });
   const resetButton = () => void persistSettings({ ...latestSettingsRef.current, compactButtonSizePct: DEFAULT_CLOCK_SETTINGS.compactButtonSizePct, compactButtonOffsetXDp: 0, compactButtonOffsetYDp: 0 });
-  const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp', ariaLabel?: string) => (
+  const rangeControl = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, suffix = 'dp', ariaLabel?: string, onCommit?: () => void) => (
     <label className="block min-w-0 space-y-2 text-xs">
       <span className="flex items-center justify-between gap-2 whitespace-nowrap">
         <span className="min-w-0 truncate text-muted-foreground">{label}</span>
         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums">{value}{suffix === '%' ? '%' : ` ${suffix}`}</span>
       </span>
-      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <input aria-label={ariaLabel ?? label} className="floating-clock-slider w-full touch-pan-x accent-primary" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} onPointerUp={onCommit} onKeyUp={onCommit} />
     </label>
   );
 
@@ -357,18 +368,18 @@ const FloatingClockPanel = () => {
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%')}
+            {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
               <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
               {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
-                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => changeSetting('sizePct', preset.value)}>{preset.label}</Button>
+                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => commitSetting('sizePct', preset.value)}>{preset.label}</Button>
               ))}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
             {rangeControl('Corner radius', settings.cornerRadiusDp, 4, 48, 1, (v) => changeSetting('cornerRadiusDp', v), 'dp', 'Compact clock corner radius')}
-            {rangeControl('Compact width', settings.compactWidthDp, 176, 320, 2, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
+            {rangeControl('Compact width', settings.compactWidthDp, 120, 320, 2, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
             {rangeControl('Compact height', settings.compactHeightDp, 34, 88, 1, (v) => changeSetting('compactHeightDp', v), 'dp', 'Compact clock height')}
           </div>
         </div>
