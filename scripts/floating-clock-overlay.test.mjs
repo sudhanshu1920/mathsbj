@@ -1238,3 +1238,11 @@ test("expanded overlay controls use direct service dispatch and teardown flushes
   assert.match(destroy, /engine\.updateSettings\(finalPatch, false\)/);
   assert.match(destroy, /engine\.persistSettings\(\)/);
 });
+
+test("React-originated patches do not echo while expanded-overlay setting changes synchronize back", () => {
+  assert.match(service, /void enqueueFastPatch\(JSONObject patch\) \{ enqueueFastPatch\(patch, false\); \}/);
+  assert.match(service, /pendingPatchNotifySettings \|= notifySettingsChange/);
+  assert.match(service, /if \(notifySettingsChange\) FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
+  assert.match(overlay, /new JSONObject\(\)\.put\("lockPosition",[\s\S]*?\), true\)/);
+  assert.match(overlay, /new JSONObject\(\)\.put\("snapToEdge", enabled\), true\)/);
+});
