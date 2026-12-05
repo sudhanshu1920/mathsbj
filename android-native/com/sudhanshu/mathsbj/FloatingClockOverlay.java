@@ -1527,14 +1527,26 @@ final class FloatingClockOverlay {
             element.setLayoutParams(layout);
         }
 
+        if (base.textSize > 0f && element instanceof TextView) {
+            TextView textElement = (TextView) element;
+            float targetTextSize = base.textSize * scale;
+            if (Math.abs(textElement.getTextSize() - targetTextSize) > 0.5f) {
+                textElement.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
+            }
+        }
+
         int headerWidth = header.getWidth() > 0 ? header.getWidth() : header.getMeasuredWidth();
         int headerHeight = header.getHeight() > 0 ? header.getHeight() : header.getMeasuredHeight();
         float horizontalRoom = Math.max(0f, (headerWidth - targetWidth) / 2f - dp(2) * widgetScale);
         float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - dp(2) * widgetScale);
         float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
         float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
-        float translationX = Math.max(-horizontalRoom, Math.min(horizontalRoom, requestedX));
-        float translationY = Math.max(-verticalRoom, Math.min(verticalRoom, requestedY));
+        float minimumX = -horizontalRoom;
+        float maximumX = horizontalRoom;
+        float minimumY = -verticalRoom;
+        float maximumY = verticalRoom;
+        float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
+        float translationY = Math.max(minimumY, Math.min(maximumY, requestedY));
         if (Math.abs(element.getTranslationX() - translationX) > 0.5f) element.setTranslationX(translationX);
         if (Math.abs(element.getTranslationY() - translationY) > 0.5f) element.setTranslationY(translationY);
     }
