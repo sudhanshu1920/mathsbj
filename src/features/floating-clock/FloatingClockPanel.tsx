@@ -367,7 +367,7 @@ const FloatingClockPanel = () => {
       <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">{strings.display}</h3>
-          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => { setSizePreviewPct(null); void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] }); }}>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => { setSizePreviewPct(DEFAULT_CLOCK_SETTINGS.sizePct); void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] }); }}>
             <RotateCcw size={13} />Reset All
           </Button>
         </div>
