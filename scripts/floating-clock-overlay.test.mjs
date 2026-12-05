@@ -55,7 +55,7 @@ test("native overlay icons render through dedicated measured views instead of co
 
 test("expanded icon controls use centered custom icon views while retaining clickable touch surfaces", () => {
   const controls = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
-  assert.match(controls, /FrameLayout button = new FrameLayout\(context\)/);
+  assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
   assert.match(controls, /OverlayIconView glyph = new OverlayIconView\(context\)/);
   assert.match(controls, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
   assert.match(controls, /button\.setOnTouchListener\([\s\S]*?return false;/);
