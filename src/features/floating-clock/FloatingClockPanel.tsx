@@ -373,7 +373,7 @@ const FloatingClockPanel = () => {
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            {rangeControl(strings.size, sizePreviewPct ?? settings.sizePct, 80, 200, 5, (v) => { setSizePreviewPct(v); changeSetting('sizePct', v); }, '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
+            {rangeControl(strings.size, sizePreviewPct ?? settings.sizePct, 50, 220, 1, (v) => { setSizePreviewPct(v); changeSetting('sizePct', v); }, '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
               <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
               {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 195 }] as const).map((preset) => (
@@ -383,18 +383,18 @@ const FloatingClockPanel = () => {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {rangeControl(strings.opacity, settings.opacityPct, 30, 100, 1, (v) => changeSetting('opacityPct', v), '%')}
-            {rangeControl('Corner radius', settings.cornerRadiusDp, 4, 48, 1, (v) => changeSetting('cornerRadiusDp', v), 'dp', 'Compact clock corner radius')}
-            {rangeControl('Compact width', settings.compactWidthDp, 120, 320, 2, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
-            {rangeControl('Compact height', settings.compactHeightDp, 34, 88, 1, (v) => changeSetting('compactHeightDp', v), 'dp', 'Compact clock height')}
+            {rangeControl('Corner radius', settings.cornerRadiusDp, 0, 80, 1, (v) => changeSetting('cornerRadiusDp', v), 'dp', 'Compact clock corner radius')}
+            {rangeControl('Compact width', settings.compactWidthDp, 80, 420, 1, (v) => changeSetting('compactWidthDp', v), 'dp', 'Compact clock width')}
+            {rangeControl('Compact height', settings.compactHeightDp, 24, 160, 1, (v) => changeSetting('compactHeightDp', v), 'dp', 'Compact clock height')}
           </div>
         </div>
         <div className="border-t border-border/60 pt-4">
           <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
             <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
               <h4 className="text-xs font-semibold">Timer Digits</h4>
-              {rangeControl('Digit size', settings.compactDigitSizePct, 80, 180, 5, (v) => changeSetting('compactDigitSizePct', v), '%', 'Compact timer digit size')}
-              {rangeControl('Horizontal (X)', settings.compactDigitOffsetXDp, -24, 24, 1, (v) => changeSetting('compactDigitOffsetXDp', v), 'dp', 'Compact timer digits horizontal position')}
-              {rangeControl('Vertical (Y)', settings.compactDigitOffsetYDp, -24, 24, 1, (v) => changeSetting('compactDigitOffsetYDp', v), 'dp', 'Compact timer digits vertical position')}
+              {rangeControl('Digit size', settings.compactDigitSizePct, 40, 350, 1, (v) => changeSetting('compactDigitSizePct', v), '%', 'Compact timer digit size')}
+              {rangeControl('Horizontal (X)', settings.compactDigitOffsetXDp, -120, 120, 1, (v) => changeSetting('compactDigitOffsetXDp', v), 'dp', 'Compact timer digits horizontal position')}
+              {rangeControl('Vertical (Y)', settings.compactDigitOffsetYDp, -60, 60, 1, (v) => changeSetting('compactDigitOffsetYDp', v), 'dp', 'Compact timer digits vertical position')}
               <Button className="mt-auto w-full rounded-xl py-2 text-xs font-medium" size="sm" variant="outline" onClick={resetDigits}>Reset Digits</Button>
             </div>
             <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">

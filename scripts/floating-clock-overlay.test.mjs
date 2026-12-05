@@ -131,7 +131,7 @@ test("compact timer scales the logo, operation button, and digits as one measure
   assert.match(overlay, /value\.setTextSize\(19f\)/);
   assert.match(overlay, /compactRow\.setOrientation\(LinearLayout\.HORIZONTAL\)/);
   assert.match(overlay, /compactRow\.addView\(value, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT/);
-  assert.match(overlay, /applyCompactScaledMetrics\(scale\)/);
+  assert.match(overlay, /applyCompactLayoutImmediate\(settings,cx,cy\)/);
   assert.match(overlay, /applyCompactControlCustomization\(settings\)/);
   assert.match(overlay, /applyCompactDigitScale\(requestedSizePct\)/);
   assert.match(overlay, /compactEffectiveScale\(settings\)/);
@@ -147,23 +147,23 @@ test("compact window measures content tightly and excludes the hidden expanded p
   assert.match(compactHeader, /compactRow\.addView\(value/);
   assert.match(compactHeader, /panelScroll\.setVisibility\(View\.GONE\)/);
   assert.match(overlay, /cardParams\.width = ViewGroup\.LayoutParams\.WRAP_CONTENT/);
-  assert.match(overlay, /cardContainer\.measure\(View\.MeasureSpec\.makeMeasureSpec\(0, View\.MeasureSpec\.UNSPECIFIED\)/);
-  assert.match(overlay, /params\.width = nextWidth; params\.height = nextHeight/);
+  assert.match(overlay, /computeCompactMetrics\(settings\)/);
+  assert.match(overlay, /params\.width = metrics\.widthPx/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
 });
 
 test("master size uses one screen-safe scale for compact text and controls", () => {
-  assert.match(overlay, /float rawScale = Math\.max\(0\.55f, Math\.min\(2\.0f/);
-  assert.match(overlay, /maxSafeWidthPx = Math\.max\(dp\(1\), safe\.width\(\) - dp\(16\)\)/);
-  assert.match(overlay, /maxSafeHeightPx = Math\.max\(dp\(1\), screen\[1\] \* 0\.35f\)/);
-  assert.match(overlay, /return Math\.min\(rawScale, Math\.min\(widthScale, heightScale\)\)/);
+  assert.match(overlay, /Math\.max\(0\.50f, Math\.min\(2\.20f/);
+  assert.match(overlay, /maxSafeWidth = Math\.max\(dp\(48\), Math\.min\(safeArea\(\)\.width\(\), screenWidth - dp\(12\)\)\)/);
+  assert.match(overlay, /screenHeight \* 0\.45f/);
+  assert.match(overlay, /return Math\.max\(0\.50f,Math\.min\(2\.20f,requestedSizePct\/100f\)\)/);
   assert.match(overlay, /base\.textSize \* overallScale \* digitScale/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
+  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.match(overlay, /applyCompactElementMetrics\(modeIcon/);
   assert.match(overlay, /applyCompactElementMetrics\(timerAction/);
   assert.match(store, /compactDigitSizePct/);
-  assert.match(controller, /sizePct: boundedInteger\(settings\.sizePct, 100, 80, 200\)/);
-  assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 80, 180\)/);
+  assert.match(controller, /sizePct: boundedInteger\(settings\.sizePct, 100, 50, 220\)/);
+  assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 40, 350\)/);
   assert.match(engine, /"compactDigitSizePct"/);
 });
 
@@ -177,7 +177,7 @@ test("compact content is a centered horizontal row with scalable text and no ove
   assert.match(compactHeader, /value\.setMinEms\(0\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
+  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
 });
@@ -238,13 +238,13 @@ test("compact dimensions use tight defaults and a configurable minimum width", (
     assert.match(store, new RegExp(key));
     assert.match(engine, new RegExp('"'+key+'"'));
   }
-  assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 144, 120, 320\)/);
-  assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 40, 34, 88\)/);
-  assert.match(panel, /rangeControl\('Compact width', settings\.compactWidthDp, 120, 320/);
+  assert.match(controller, /boundedInteger\(settings\.compactWidthDp, 144, 80, 420\)/);
+  assert.match(controller, /boundedInteger\(settings\.compactHeightDp, 40, 24, 160\)/);
+  assert.match(panel, /rangeControl\('Compact width', settings\.compactWidthDp, 80, 420, 1/);
   assert.match(store, /compact_layout_version/);
-  assert.match(overlay, /int deviceMinimum = Math\.min\(120, deviceMaximum\)/);
-  assert.match(overlay, /header\.setMinimumWidth\(Math\.round\(dp\(compactWidthDp\) \* scale\)\)/);
-  assert.match(overlay, /header\.setMinimumHeight\(Math\.round\(dp\(compactHeightDp\) \* scale\)\)/);
+  assert.match(overlay, /Math\.max\(80,Math\.min\(Math\.min\(420,Math\.max\(80,available\)\),requestedWidthDp\)\)/);
+  assert.match(overlay, /hp\.width = metrics\.widthPx/);
+  assert.match(overlay, /hp\.height = metrics\.heightPx/);
 });
 
 test("timer digits move independently on X/Y while compact and expanded surfaces remain fixed", () => {
@@ -257,15 +257,15 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
     if (key.startsWith("compact")) assert.match(panel, new RegExp(key));
     else assert.doesNotMatch(panel, new RegExp(key), "expanded digit offsets remain internal and are not exposed on the Floating Clock page");
   }
-  assert.match(store, /clamp\(stored\.optInt\("compactDigitOffsetXDp", 0\), -24, 24\)/);
-  assert.match(store, /clamp\(stored\.optInt\("expandedDigitOffsetYDp", 0\), -24, 24\)/);
-  assert.match(controller, /normalizeDigitOffsetDp\(settings\.compactDigitOffsetXDp\)/);
+  assert.match(store, /clamp\(stored\.optInt\("compactDigitOffsetXDp", 0\), -120, 120\)/);
+  assert.match(store, /clamp\(stored\.optInt\("expandedDigitOffsetYDp", 0\), -60, 60\)/);
+  assert.match(controller, /normalizeDigitOffsetDp\(settings\.compactDigitOffsetXDp, -120, 120\)/);
   assert.match(position, /value\.setTranslationX/);
   assert.match(position, /value\.setTranslationY/);
   assert.match(position, /expandedTime\.setTranslationX\(0f\)/);
   assert.match(position, /expandedTime\.setTranslationY\(0f\)/);
   assert.doesNotMatch(position, /expandedDigitOffsetX|expandedDigitOffsetY/, "the status footer is not a timer-digit positioning surface");
-  assert.match(position, /compactEffectiveScale\(settings\)/);
+  assert.match(position, /computeCompactMetrics\(settings\)/);
   assert.match(position, /compactDigitOffsetXDp/);
   assert.match(position, /compactDigitOffsetYDp/);
   assert.doesNotMatch(position, /params\.x|params\.y|updateLayout\(|setX\(|setY\(/,
@@ -457,9 +457,9 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.doesNotMatch(pinch, /applyCompactScaledMetrics\(nextSizePct \/ 100f\)/);
   assert.match(overlay, /applyScaledMetrics\(panel, expandedScale\)/);
   assert.match(overlay, /settings\.put\("sizePct", pinchSizePct\)/);
-  assert.match(overlay, /header\.setMinimumWidth\(Math\.round\(dp\(compactWidthDp\) \* scale\)\)/);
-  assert.match(overlay, /header\.setMinimumHeight\(Math\.round\(dp\(compactHeightDp\) \* scale\)\)/);
-  assert.match(overlay, /dateBase\.width = dp\(compactWidthDp\)/);
+  assert.match(overlay, /hp\.width = metrics\.widthPx/);
+  assert.match(overlay, /hp\.height = metrics\.heightPx/);
+  assert.match(overlay, /dateParams\.width = metrics\.widthPx/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
   assert.match(overlay, /engine\.updateSettings\(settings\)/);
@@ -498,11 +498,11 @@ test("Learning Mode opens Floating Clock through its full-page topic route", () 
 test("overlay resize uses effective scale and measured compact bounds while preserving stable expanded metrics", () => {
   assert.match(overlay, /int width;\s+int height;/);
   assert.match(overlay, /private float compactEffectiveScale\(JSONObject settings\)/);
-  assert.match(overlay, /applyCompactScaledMetrics\(scale\)/);
-  assert.match(overlay, /cardContainer\.measure\(View\.MeasureSpec\.makeMeasureSpec\(0, View\.MeasureSpec\.UNSPECIFIED\)/);
-  assert.match(overlay, /params\.width = nextWidth; params\.height = nextHeight/);
-  assert.match(overlay, /centerX|previousWidth - nextWidth/);
-  assert.match(overlay, /dateBase\.width = dp\(compactWidthDp\)/);
+  assert.match(overlay, /applyCompactLayoutImmediate\(settings,cx,cy\)/);
+  assert.match(overlay, /computeCompactMetrics\(settings\)/);
+  assert.match(overlay, /params\.width = metrics\.widthPx/);
+  assert.match(overlay, /centerX|anchorCenterX/);
+  assert.match(overlay, /dateParams\.width = metrics\.widthPx/);
   assert.doesNotMatch(overlay, /headerBase\.width|headerBase\.height/);
   assert.doesNotMatch(overlay, /hasButtonChildren\(view\)/);
   assert.match(overlay, /panel\.setBackground\(panelBackground\(\)\)/);
@@ -662,7 +662,7 @@ test("expanded overlay width is constrained by the active safe display area", ()
   assert.match(overlay, /headerLayout\.width = targetWidth/);
   assert.match(overlay, /dateLayout\.width = targetWidth/);
   assert.match(overlay, /panelParams\.width = targetWidth/);
-  assert.match(overlay, /cardParams\.width = nextWidth/);
+  assert.match(overlay, /cardParams\.width = metrics\.widthPx/);
   assert.match(overlay, /clampPosition\(\);[\s\S]*?updateLayout\(\);/);
 });
 
@@ -1085,7 +1085,7 @@ test("logo and operation button customization scales from the shared compact sca
 
 test("compact digit offsets follow effective scale and wrap-content measurement prevents clipping", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
-  assert.match(position, /compactEffectiveScale\(settings\)/);
+  assert.match(position, /computeCompactMetrics\(settings\)/);
   assert.match(position, /compactDigitOffsetXDp/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
   assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
@@ -1137,4 +1137,40 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(panel, /className="h-9 min-w-\[5\.25rem\].*aria-label=\{strings\.reset\}><RotateCcw size=\{15\} \/>{strings\.reset}/);
   assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
   assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
+});
+
+
+test("compact overlay uses deterministic configured metrics for both morph endpoints", () => {
+  assert.match(overlay, /private CompactMetrics computeCompactMetrics\(JSONObject config\)/);
+  assert.match(overlay, /applyCompactLayoutImmediate\(settings, centerX, centerY\)/);
+  assert.match(overlay, /params\.width = metrics\.widthPx/);
+  assert.match(overlay, /params\.height = cardHeight/);
+  assert.match(overlay, /panelScroll\.setVisibility\(View\.GONE\)/);
+  assert.match(overlay, /root\.setMinimumWidth\(0\)/);
+  assert.match(overlay, /onAnimationCancel[\s\S]*?finishMorph\(false/);
+});
+
+test("compact width, height and corner radius ranges are synchronized in React and native persistence", () => {
+  assert.match(panel, /settings\.compactWidthDp, 80, 420, 1/);
+  assert.match(panel, /settings\.compactHeightDp, 24, 160, 1/);
+  assert.match(panel, /settings\.cornerRadiusDp, 0, 80, 1/);
+  assert.match(controller, /compactWidthDp: boundedInteger\(settings\.compactWidthDp, 144, 80, 420\)/);
+  assert.match(controller, /compactHeightDp: boundedInteger\(settings\.compactHeightDp, 40, 24, 160\)/);
+  assert.match(store, /compactWidthDp", 144\), 80, 420/);
+  assert.match(store, /compactHeightDp", 40\), 24, 160/);
+  assert.match(store, /cornerRadiusDp", 32\), 0, 80/);
+});
+
+test("timer digit size and X/Y offsets accept expanded limits across React, JS and Android", () => {
+  assert.match(panel, /compactDigitSizePct, 40, 350, 1/);
+  assert.match(panel, /compactDigitOffsetXDp, -120, 120, 1/);
+  assert.match(panel, /compactDigitOffsetYDp, -60, 60, 1/);
+  assert.match(controller, /compactDigitSizePct: boundedInteger\(settings\.compactDigitSizePct, 100, 40, 350\)/);
+  assert.match(controller, /compactDigitOffsetXDp: normalizeDigitOffsetDp\(settings\.compactDigitOffsetXDp, -120, 120\)/);
+  assert.match(controller, /compactDigitOffsetYDp: normalizeDigitOffsetDp\(settings\.compactDigitOffsetYDp, -60, 60\)/);
+  assert.match(store, /compactDigitSizePct", 100\), 40, 350/);
+  assert.match(store, /compactDigitOffsetXDp", 0\), -120, 120/);
+  assert.match(store, /compactDigitOffsetYDp", 0\), -60, 60/);
+  assert.match(overlay, /compactDigitOffsetXDp", 0\)\)\) \* scale/);
+  assert.match(overlay, /compactDigitOffsetYDp", 0\)\)\) \* scale/);
 });
