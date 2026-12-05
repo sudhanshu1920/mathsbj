@@ -1128,7 +1128,7 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(css, /\.floating-clock-subcard\s*\{/);
   assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{13\} \/>/);
   assert.match(widget, /state\.mode === 'clock' \? Clock3 : state\.mode === 'countdown' \? Hourglass : Timer/);
-  assert.match(panel, /className="floating-clock-slider w-full touch-pan-x accent-primary"/);
+  assert.match(panel, /className="floating-clock-slider w-full touch-pan-y accent-primary"/);
   assert.match(css, /\.floating-clock-slider::-webkit-slider-runnable-track/);
   assert.match(css, /\.floating-clock-slider::-moz-range-thumb/);
   assert.match(css, /\.floating-clock-select:focus-visible/);
