@@ -1634,6 +1634,19 @@ final class FloatingClockOverlay {
             if (view instanceof WaveformView) {
                 ((WaveformView) view).setScaleFactor(scale);
             }
+            if (view instanceof OverlayIconButton) {
+                OverlayIconButton button = (OverlayIconButton) view;
+                button.setMinimumWidth(scaledDimension(dp(40), scale));
+                button.setMinimumHeight(scaledDimension(dp(42), scale));
+                android.graphics.drawable.Drawable background = button.getBackground();
+                if (background instanceof android.graphics.drawable.RippleDrawable) {
+                    android.graphics.drawable.Drawable surface =
+                        ((android.graphics.drawable.RippleDrawable) background).getDrawable(0);
+                    if (surface instanceof GradientDrawable) {
+                        ((GradientDrawable) surface).setCornerRadius(dp(12) * scale);
+                    }
+                }
+            }
             if (view instanceof Button) {
                 Button button = (Button) view;
                 button.setMinWidth(scaledDimension(dp(40), scale));
@@ -1741,7 +1754,7 @@ final class FloatingClockOverlay {
 
     private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,
                                boolean active, boolean enabled) {
-        FrameLayout button = new FrameLayout(context);
+        OverlayIconButton button = new OverlayIconButton(context);
         button.setContentDescription(description);
         button.setFocusable(true);
         button.setClickable(true);
@@ -1805,6 +1818,13 @@ final class FloatingClockOverlay {
             || description.equals(context.getString(R.string.floating_clock_pause_description))) return Color.rgb(3, 35, 25);
         if ("Unlock position".equals(description)) return Color.rgb(255, 208, 112);
         return active ? Color.rgb(62, 244, 169) : Color.rgb(221, 255, 242);
+    }
+
+    /** Clickable expanded-control surface that owns a separately measured icon child. */
+    private final class OverlayIconButton extends FrameLayout {
+        OverlayIconButton(Context source) {
+            super(source);
+        }
     }
 
     /**
