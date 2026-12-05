@@ -1123,13 +1123,13 @@ final class FloatingClockOverlay {
             && Math.abs(savedX - dp(16)) <= dp(2)
             && Math.abs(savedY - (safeTop() + dp(70))) <= dp(4);
         boolean useSafeDefault = !hasSavedPosition || legacyTopLeftDefault;
+        JSONObject settings = engine.getSettings();
+        int fallbackWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184)));
+        int fallbackHeight = dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38))));
         if (useSafeDefault) {
             android.graphics.Rect bounds = safeArea();
-            JSONObject settings = engine.getSettings();
-            int width = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184)));
-            int height = dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38))));
-            params.x = Math.max(bounds.left, bounds.right - width - dp(16));
-            params.y = Math.max(bounds.top, bounds.bottom - height - dp(88));
+            params.x = Math.max(bounds.left, bounds.right - fallbackWidth - dp(16));
+            params.y = Math.max(bounds.top, bounds.bottom - fallbackHeight - dp(88));
         } else {
             params.x = savedX;
             params.y = savedY;
@@ -1138,8 +1138,8 @@ final class FloatingClockOverlay {
             if (!attached) return;
             if (useSafeDefault) {
                 android.graphics.Rect bounds = safeArea();
-                int width = cardWidthPx() > 0 ? cardWidthPx() : dp(184);
-                int height = cardHeightPx() > 0 ? cardHeightPx() : dp(38);
+                int width = cardWidthPx() > 0 ? cardWidthPx() : fallbackWidth;
+                int height = cardHeightPx() > 0 ? cardHeightPx() : fallbackHeight;
                 params.x = Math.max(bounds.left, bounds.right - width - dp(16));
                 params.y = Math.max(bounds.top, bounds.bottom - height - dp(88));
             }
