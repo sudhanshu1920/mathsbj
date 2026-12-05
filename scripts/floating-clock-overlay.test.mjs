@@ -132,7 +132,7 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
   assert.match(overlay, /operationRunning \? "Stop timer or countdown" : "Start timer or countdown"/);
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
-  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "restart"\)[\s\S]*?command\(mode, "compactCycle"\)/);
+  assert.match(compactAction, /if \(expanded\)[\s\S]*?command\(mode, "reset"\)[\s\S]*?command\(mode, "compactCycle"\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
 });
 
