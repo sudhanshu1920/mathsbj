@@ -101,6 +101,8 @@ final class FloatingClockOverlay {
     private int compactDigitSizePct = 100;
     private int appliedCompactDigitSizePct = -1;
     private int appliedCompactBaseSizePct = -1;
+    private int appliedCompactLogoSizePct = -1;
+    private int appliedCompactButtonSizePct = -1;
     private int appliedCompactWidthDp = -1;
     private int appliedCompactHeightDp = -1;
     private int appliedCornerRadiusDp = -1;
@@ -367,6 +369,8 @@ final class FloatingClockOverlay {
         appliedSizePct = -1;
         appliedCompactDigitSizePct = -1;
         appliedCompactBaseSizePct = -1;
+        appliedCompactLogoSizePct = -1;
+        appliedCompactButtonSizePct = -1;
         appliedCompactWidthDp = -1;
         appliedCompactHeightDp = -1;
         appliedCornerRadiusDp = -1;
@@ -640,8 +644,8 @@ final class FloatingClockOverlay {
         timerAction.setScaleY(1f);
         int currentWidth = Math.max(1, cardContainer.getWidth());
         int currentHeight = Math.max(1, cardContainer.getHeight());
-        if (currentWidth <= 1) currentWidth = Math.max(dp(176), params.width > 0 ? params.width : dp(184));
-        if (currentHeight <= 1) currentHeight = params.height > 0 ? params.height : dp(38);
+        if (currentWidth <= 1) currentWidth = Math.max(dp(120), params.width > 0 ? params.width : dp(144));
+        if (currentHeight <= 1) currentHeight = params.height > 0 ? params.height : dp(40);
         int currentWindowWidth = params.width > 0 ? params.width : currentWidth;
         int currentWindowHeight = params.height > 0 ? params.height : currentHeight;
         int centerX = params.x + currentWindowWidth / 2, centerY = params.y + currentWindowHeight / 2;
@@ -655,8 +659,8 @@ final class FloatingClockOverlay {
         expanded = targetExpanded;
         int requestedSizePct = Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
         appliedSizePct = targetExpanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
-        appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
-        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
+        appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
+        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
         morphInProgress = true;
         if (targetExpanded) {
             panelMode = "";
@@ -721,8 +725,8 @@ final class FloatingClockOverlay {
         cardContainer.setLayerType(View.LAYER_TYPE_HARDWARE, null); updateLayout();
         // Keep the applied value in the same normalized scale domain used by applyScaleAndPalette().
         appliedSizePct = targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct;
-        appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184));
-        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
+        appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
+        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
         applyCompactDigitScale(targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct);
         int animationHeaderWidth = headerLayout.width;
         int animationHeaderHeight = headerLayout.height;
@@ -792,11 +796,13 @@ final class FloatingClockOverlay {
 
     private void finishMorph(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize) {
         morphInProgress = false; morphAnimator = null; handler.removeCallbacks(collapse);
-        int sizePct = Math.max(80, Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
+        JSONObject settings = engine.getSettings();
+        int sizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
         float scale = expandedScaleForSize(sizePct);
+        float compactScale = compactEffectiveScale(settings);
         ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = targetWidth;
         hp.height = targetExpanded ? Math.round(dp(44) * scale)
-            : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * sizePct / 100f);
+            : Math.max(header.getMeasuredHeight(), Math.round(dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)))) * compactScale));
         header.setLayoutParams(hp);
         ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = targetWidth; date.setLayoutParams(dateParams);
         ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = targetWidth; panel.setLayoutParams(panelParams);
@@ -813,7 +819,7 @@ final class FloatingClockOverlay {
         panel.setVisibility(targetExpanded ? View.VISIBLE : View.GONE); panel.setAlpha(1f); panel.setTranslationY(0f);
         if (cardContainer.getBackground() instanceof GradientDrawable) {
             ((GradientDrawable) cardContainer.getBackground()).setCornerRadius(targetExpanded ? dp(22)
-                : Math.min(dp(engine.getSettings().optInt("cornerRadiusDp", 32)), targetHeight / 2f));
+                : Math.min(dp(settings.optInt("cornerRadiusDp", 32)) * compactScale, targetHeight / 2f));
         }
         updateLayout(); savePosition();
         if (targetExpanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
@@ -1222,7 +1228,7 @@ final class FloatingClockOverlay {
             && Math.abs(savedY - (safeTop() + dp(70))) <= dp(4);
         boolean useSafeDefault = !hasSavedPosition || legacyTopLeftDefault;
         JSONObject settings = engine.getSettings();
-        int fallbackWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 184)));
+        int fallbackWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144)));
         int fallbackHeight = dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38))));
         if (useSafeDefault) {
             android.graphics.Rect bounds = safeArea();
@@ -1291,7 +1297,11 @@ final class FloatingClockOverlay {
         appliedCompactHeightDp = compactHeightDp;
 
         boolean scaleChanged = sizePct != appliedSizePct;
-        if (scaleChanged || (!expanded && dimensionsChanged)) {
+        boolean compactMetricsChanged = !expanded && (
+            appliedCompactDigitSizePct != Math.max(80, Math.min(180, settings.optInt("compactDigitSizePct", 100)))
+            || appliedCompactLogoSizePct != Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100)))
+            || appliedCompactButtonSizePct != Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100))));
+        if (scaleChanged || (!expanded && dimensionsChanged) || compactMetricsChanged) {
             float scale = expanded ? sizePct / 100f : compactEffectiveScale(settings);
             applyCompactScaledMetrics(scale);
             if (!expanded) {
@@ -1441,14 +1451,16 @@ final class FloatingClockOverlay {
     private void applyCompactDigitScale(int widgetSizePct) {
         if (value == null) return;
         int safeWidgetSize = expanded ? Math.max(92, Math.min(122, widgetSizePct))
-            : Math.max(80, Math.min(maxAllowedSizePct(), widgetSizePct));
+            : Math.max(80, Math.min(200, widgetSizePct));
         int effectiveDigitPct = expanded ? 100 : compactDigitSizePct;
         ViewMetrics base = baseMetrics.get(value);
         if (base == null || base.textSize < 0f) return;
         float overallScale = expanded ? safeWidgetSize / 100f : compactEffectiveScale(engine.getSettings());
         float digitScale = effectiveDigitPct / 100f;
         float finalDigitPx = base.textSize * overallScale * digitScale;
-        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(dp(10), Math.min(dp(56), finalDigitPx)));
+        float minimumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, context.getResources().getDisplayMetrics());
+        float maximumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 56f, context.getResources().getDisplayMetrics());
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(minimumDigitPx, Math.min(maximumDigitPx, finalDigitPx)));
         if (expanded) {
             value.setPadding(dp(48), 0, dp(48), 0);
             fitCompactDigitsToContainer();
@@ -1476,10 +1488,10 @@ final class FloatingClockOverlay {
         int buttonX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactButtonOffsetXDp", 0))) : 0;
         int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
         float widgetScale = compact ? compactEffectiveScale(settings) : 1f;
-        ViewMetrics logoBase = baseMetrics.get(modeIcon);
-        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 10, 10, widgetScale, 0, 0f);
-        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 18,
-            widgetScale, 0, 0f);
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 10, 10, widgetScale);
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 18, widgetScale);
+        appliedCompactLogoSizePct = logoSize;
+        appliedCompactButtonSizePct = buttonSize;
         android.graphics.drawable.Drawable actionBackground = timerAction.getBackground();
         if (actionBackground instanceof android.graphics.drawable.RippleDrawable) {
             android.graphics.drawable.Drawable surface = ((android.graphics.drawable.RippleDrawable) actionBackground).getDrawable(0);
@@ -1492,15 +1504,11 @@ final class FloatingClockOverlay {
     }
 
     private void applyCompactElementMetrics(View element, int sizePct, int offsetXDp, int offsetYDp,
-                                            int minimumWidthDp, int minimumHeightDp, float widgetScale,
-                                            int logicalLeft, float layoutShiftCompensation) {
+                                            int minimumWidthDp, int minimumHeightDp, float widgetScale) {
         ViewMetrics base = baseMetrics.get(element);
         if (base == null) return;
 
-        // Do not cap an element against the capsule height: that made the logo
-        // and action button appear stuck at almost their original size.
         float scale = widgetScale * (sizePct / 100f);
-        int baseScaledWidth = scaledDimension(base.width, widgetScale);
         if (element instanceof OverlayIconView) {
             ((OverlayIconView) element).setScaleFactor(scale);
         }
@@ -1513,36 +1521,14 @@ final class FloatingClockOverlay {
             element.setLayoutParams(layout);
         }
 
-        if (base.textSize > 0f && element instanceof TextView) {
-            TextView textElement = (TextView) element;
-            float targetTextSize = base.textSize * scale;
-            if (Math.abs(textElement.getTextSize() - targetTextSize) > 0.5f) {
-                textElement.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetTextSize);
-            }
-        }
-
-        // Scale the user's fine offsets with the widget, then clamp each
-        // control to the card's usable inner bounds to prevent edge collisions.
-        ViewGroup.LayoutParams headerParams = header.getLayoutParams();
-        int headerWidth = headerParams != null && headerParams.width > 0 ? headerParams.width
-            : header.getWidth() > 0 ? header.getWidth()
-                : Math.round(dp(effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184))) * widgetScale);
-        int headerHeight = headerParams != null && headerParams.height > 0 ? headerParams.height
-            : header.getHeight() > 0 ? header.getHeight()
-                : Math.round(dp(Math.max(34, Math.min(88, engine.getSettings().optInt("compactHeightDp", 38)))) * widgetScale);
-        float safeMargin = dp(3) * widgetScale;
-        float minimumX = safeMargin - logicalLeft;
-        float maximumX = Math.max(minimumX,
-            headerWidth - logicalLeft - targetWidth - safeMargin);
-        float centerAnchorOffset = (baseScaledWidth - targetWidth) / 2f;
+        int headerWidth = header.getWidth() > 0 ? header.getWidth() : header.getMeasuredWidth();
+        int headerHeight = header.getHeight() > 0 ? header.getHeight() : header.getMeasuredHeight();
+        float horizontalRoom = Math.max(0f, (headerWidth - targetWidth) / 2f - dp(2) * widgetScale);
+        float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - dp(2) * widgetScale);
         float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
-        requestedX += layoutShiftCompensation + centerAnchorOffset;
-        float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - safeMargin);
-        float minimumY = -verticalRoom;
-        float maximumY = verticalRoom;
         float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
-        float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
-        float translationY = Math.max(minimumY, Math.min(maximumY, requestedY));
+        float translationX = Math.max(-horizontalRoom, Math.min(horizontalRoom, requestedX));
+        float translationY = Math.max(-verticalRoom, Math.min(verticalRoom, requestedY));
         if (Math.abs(element.getTranslationX() - translationX) > 0.5f) element.setTranslationX(translationX);
         if (Math.abs(element.getTranslationY() - translationY) > 0.5f) element.setTranslationY(translationY);
     }
@@ -1735,7 +1721,7 @@ final class FloatingClockOverlay {
             ? digitBase.textSize
             : android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
                 19f, context.getResources().getDisplayMetrics());
-        android.graphics.Paint basePaint = new android.graphics.Paint(value == null ? null : value.getPaint());
+        android.graphics.Paint basePaint = value == null ? new android.graphics.Paint() : new android.graphics.Paint(value.getPaint());
         basePaint.setTextSize(baseTextPx);
         String sample = value == null || value.getText().length() == 0 ? "00:00" : value.getText().toString();
         float digitWidthPx = basePaint.measureText(sample) * digitPct / 100f;
@@ -1767,7 +1753,7 @@ final class FloatingClockOverlay {
         float density = context.getResources().getDisplayMetrics().density;
         float availableWidthDp = safeArea().width() / Math.max(0.1f, density) - 24f;
         float baseWidthDp = expanded ? 264f
-            : effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 184));
+            : effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 144));
         return Math.max(80, Math.min(200, (int) Math.floor(availableWidthDp / baseWidthDp * 100f)));
     }
 
