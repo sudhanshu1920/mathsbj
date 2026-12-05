@@ -2196,8 +2196,4 @@ final class FloatingClockOverlay {
         if (settings.optBoolean("use24h", false)) return seconds ? "HH:mm:ss" : "HH:mm";
         return seconds ? "h:mm:ss a" : "h:mm a";
     }
-
-    private int dp(float value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
-    }
 }
