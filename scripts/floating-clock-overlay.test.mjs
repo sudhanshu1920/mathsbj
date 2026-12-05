@@ -150,7 +150,9 @@ test("compact window measures content tightly and excludes the hidden expanded p
   assert.match(overlay, /cardContainer\.measure\(View\.MeasureSpec\.makeMeasureSpec\(0, View\.MeasureSpec\.UNSPECIFIED\)/);
   assert.match(overlay, /params\.width = nextWidth; params\.height = nextHeight/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-});test("master size uses one screen-safe scale for compact text and controls", () => {
+});
+
+test("master size uses one screen-safe scale for compact text and controls", () => {
   assert.match(overlay, /float rawScale = Math\.max\(0\.55f, Math\.min\(2\.0f/);
   assert.match(overlay, /maxSafeWidthPx = Math\.max\(dp\(1\), safe\.width\(\) - dp\(16\)\)/);
   assert.match(overlay, /maxSafeHeightPx = Math\.max\(dp\(1\), screen\[1\] \* 0\.35f\)/);
@@ -174,7 +176,7 @@ test("compact window measures content tightly and excludes the hidden expanded p
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
   assert.match(overlay, /COMPLEX_UNIT_SP, 56f/);
-  assert.doesNotMatch(compactHeader, /compactRow|Gravity\.START/);
+  assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
 });test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
@@ -635,8 +637,8 @@ test("expanded overlay uses a balanced glass header, compact 2x4 controls and ta
 
 test("expanded time header stays mathematically centered with symmetric side insets", () => {
   const sizing = between(overlay, "private void applyCompactDigitScale(", "private void applyCompactControlCustomization(");
-  assert.match(sizing, /if \(expanded\) \{\s+value\.setPadding\(dp\(48\), 0, dp\(48\), 0\)/);
-  assert.match(overlay, /new FrameLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT, Gravity\.CENTER\)/);
+  assert.match(sizing, /if \(expanded\) \{\s+value\.setPadding\(0, 0, 0, 0\)/);
+  assert.match(overlay, /expandedBalanceSpacer = new View\(context\)/);
   assert.doesNotMatch(overlay, /runningDot|statusPulseAnimator/);
   assert.doesNotMatch(overlay, /headerEndControls|collapseGlyph/);
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
