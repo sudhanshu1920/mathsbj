@@ -56,6 +56,7 @@ public final class FloatingClockService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Object pendingPatchLock = new Object();
     private JSONObject pendingPatch = new JSONObject();
+    private boolean pendingPatchNotifySettings;
     private final AtomicBoolean patchScheduled = new AtomicBoolean(false);
     private final Runnable persistSettingsRunnable = () -> {
         if (engine != null) engine.persistSettings();
@@ -100,10 +101,12 @@ public final class FloatingClockService extends Service {
         vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
     }
 
-    void enqueueFastPatch(JSONObject patch) {
+    void enqueueFastPatch(JSONObject patch) { enqueueFastPatch(patch, false); }
+
+    void enqueueFastPatch(JSONObject patch, boolean notifySettingsChange) {
         if (patch == null || patch.length() == 0) return;
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post(() -> enqueueFastPatch(patch));
+            handler.post(() -> enqueueFastPatch(patch, notifySettingsChange));
             return;
         }
         synchronized (pendingPatchLock) {
@@ -113,6 +116,7 @@ public final class FloatingClockService extends Service {
                 try { pendingPatch.put(key, patch.get(key)); }
                 catch (org.json.JSONException ignored) {}
             }
+            pendingPatchNotifySettings |= notifySettingsChange;
             if (patchScheduled.compareAndSet(false, true)) {
                 Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
             }
@@ -121,15 +125,19 @@ public final class FloatingClockService extends Service {
 
     private void applyPendingPatch() {
         JSONObject patch;
+        boolean notifySettingsChange;
         synchronized (pendingPatchLock) {
             patch = pendingPatch;
             pendingPatch = new JSONObject();
+            notifySettingsChange = pendingPatchNotifySettings;
+            pendingPatchNotifySettings = false;
             patchScheduled.set(false);
         }
         if (engine == null || patch.length() == 0) return;
         try {
             engine.updateSettings(patch, false);
             if (overlay != null && overlay.isVisible()) overlay.refresh(false);
+            if (notifySettingsChange) FloatingClockPlugin.emitState(engine.getState());
             handler.removeCallbacks(persistSettingsRunnable);
             handler.postDelayed(persistSettingsRunnable, 350L);
         } catch (RuntimeException error) {
@@ -585,6 +593,7 @@ public final class FloatingClockService extends Service {
         synchronized (pendingPatchLock) {
             finalPatch = pendingPatch;
             pendingPatch = new JSONObject();
+            pendingPatchNotifySettings = false;
             patchScheduled.set(false);
         }
         if (engine != null && finalPatch.length() > 0) engine.updateSettings(finalPatch, false);
