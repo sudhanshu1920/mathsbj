@@ -514,6 +514,7 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(panel, /sizePreviewPct \?\? settings\.sizePct/);
   assert.match(panel, /setSizePreviewPct\(v\); changeSetting\('sizePct', v\)/);
   assert.match(panel, /setSizePreviewPct\(preset\.value\); commitSetting\('sizePct', preset\.value\)/);
+  assert.match(panel, /label: 'MAX', value: 195/);
   assert.match(panel, /setSizePreviewPct\(preset\.value\); commitSetting\('sizePct', preset\.value\)/);
   assert.match(panel, /requestAnimationFrame\(\(\) => \{/);
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
