@@ -21,6 +21,7 @@ const FloatingClockPanel = () => {
   const [minutes, setMinutes] = useState('00');
   const [seconds, setSeconds] = useState('00');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [sizePreviewPct, setSizePreviewPct] = useState<number | null>(null);
   const pendingOverlayEnable = useRef(false);
   const pendingSettingsRef = useRef<ClockSettings | null>(null);
   const pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>(new Set());
@@ -43,6 +44,10 @@ const FloatingClockPanel = () => {
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
   }, [state]);
+
+  useEffect(() => {
+    if (sizePreviewPct !== null && settings.sizePct === sizePreviewPct) setSizePreviewPct(null);
+  }, [settings.sizePct, sizePreviewPct]);
 
   useEffect(() => {
     const pending = pendingSettingsRef.current;
@@ -362,17 +367,17 @@ const FloatingClockPanel = () => {
       <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">{strings.display}</h3>
-          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] })}>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={() => { setSizePreviewPct(null); void persistSettings({ ...DEFAULT_CLOCK_SETTINGS, presetsMs: [...DEFAULT_CLOCK_SETTINGS.presetsMs] }); }}>
             <RotateCcw size={13} />Reset All
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            {rangeControl(strings.size, settings.sizePct, 80, 200, 5, (v) => changeSetting('sizePct', v), '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
+            {rangeControl(strings.size, sizePreviewPct ?? settings.sizePct, 80, 200, 5, (v) => { setSizePreviewPct(v); changeSetting('sizePct', v); }, '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
               <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
               {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
-                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={settings.sizePct === preset.value ? 'default' : 'outline'} onClick={() => commitSetting('sizePct', preset.value)}>{preset.label}</Button>
+                <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={(sizePreviewPct ?? settings.sizePct) === preset.value ? 'default' : 'outline'} onClick={() => { setSizePreviewPct(preset.value); commitSetting('sizePct', preset.value); }}>{preset.label}</Button>
               ))}
             </div>
           </div>
