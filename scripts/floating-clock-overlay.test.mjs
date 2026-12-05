@@ -125,7 +125,8 @@ test("compact timer changes only digit typography while keeping original window 
   assert.match(overlay, /dateLayout\.width = targetWidth/);
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
   assert.match(overlay, /panel\.setMinimumWidth\(0\)/);
-  assert.match(overlay, /cardContainer\.addView\(panel, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
+  assert.match(overlay, /panelScroll\.addView\(panel, new ScrollView\.LayoutParams/);
+  assert.match(overlay, /cardContainer\.addView\(panelScroll, new LinearLayout\.LayoutParams\(dp\(264\), -2\)\)/);
   assert.match(overlay, /waveformParams = new LinearLayout\.LayoutParams\(ViewGroup\.LayoutParams\.MATCH_PARENT, dp\(36\)\)/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
