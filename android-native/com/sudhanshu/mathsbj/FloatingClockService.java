@@ -138,6 +138,34 @@ public final class FloatingClockService extends Service {
         }
     }
 
+    boolean showOverlayNow() {
+        if (!Settings.canDrawOverlays(this)) return false;
+        engine.setVisible(true);
+        showOverlay();
+        if (overlay != null && overlay.isVisible()) {
+            startForegroundSafely();
+            handler.removeCallbacks(tick);
+            handler.post(tick);
+            updateAlarm();
+            updateOngoingNotification();
+            FloatingClockPlugin.emitVisibility(true);
+            return true;
+        }
+        return false;
+    }
+
+    void hideOverlayNow() { hideOverlay(); }
+
+    void stopAllNow() {
+        cancelAlarm();
+        stopAlert();
+        if (overlay != null) overlay.dismiss();
+        engine.stopAll();
+        FloatingClockPlugin.emitVisibility(false);
+        cancelNotifications();
+        stopSelf();
+    }
+
     JSONObject applyCommand(JSONObject command) {
         JSONObject before = engine.getState();
         JSONObject state = engine.command(command);
