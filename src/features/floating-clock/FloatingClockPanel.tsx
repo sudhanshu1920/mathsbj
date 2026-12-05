@@ -376,7 +376,7 @@ const FloatingClockPanel = () => {
             {rangeControl(strings.size, sizePreviewPct ?? settings.sizePct, 80, 200, 5, (v) => { setSizePreviewPct(v); changeSetting('sizePct', v); }, '%', undefined, () => commitSetting('sizePct', latestSettingsRef.current.sizePct))}
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,minmax(0,1fr))] items-center gap-1.5">
               <span className="min-w-0 text-xs text-muted-foreground">{strings.sizePresets}</span>
-              {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 200 }] as const).map((preset) => (
+              {([{ label: 'S', value: 80 }, { label: 'M', value: 100 }, { label: 'L', value: 130 }, { label: 'XL', value: 160 }, { label: 'MAX', value: 195 }] as const).map((preset) => (
                 <Button key={preset.value} className="h-8 w-full min-w-0 px-1" size="sm" variant={(sizePreviewPct ?? settings.sizePct) === preset.value ? 'default' : 'outline'} onClick={() => { setSizePreviewPct(preset.value); commitSetting('sizePct', preset.value); }}>{preset.label}</Button>
               ))}
             </div>
