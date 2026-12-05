@@ -719,6 +719,7 @@ final class FloatingClockOverlay {
         final int animationStartWidth = currentWidth;
         final int animationStartHeight = currentHeight;
         final int animationTargetWidth = targetWidth;
+        final int animationTargetHeaderHeight = targetHeaderHeight;
         final int animationTargetHeight = targetHeight;
         final int animationTargetX = targetX;
         final int animationTargetY = targetY;
@@ -737,7 +738,7 @@ final class FloatingClockOverlay {
             FrameLayout.LayoutParams frame = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
             frame.width = width; frame.height = height; frame.gravity = Gravity.CENTER; cardContainer.setLayoutParams(frame);
             ViewGroup.LayoutParams hp = header.getLayoutParams(); hp.width = width;
-            hp.height = Math.max(1, Math.round(startHeaderHeight + (targetHeaderHeight - startHeaderHeight) * t)); header.setLayoutParams(hp);
+            hp.height = Math.max(1, Math.round(startHeaderHeight + (animationTargetHeaderHeight - startHeaderHeight) * t)); header.setLayoutParams(hp);
             ViewGroup.LayoutParams dateParams = date.getLayoutParams(); dateParams.width = width; date.setLayoutParams(dateParams);
             ViewGroup.LayoutParams panelParams = panel.getLayoutParams(); panelParams.width = width; panel.setLayoutParams(panelParams);
             ViewGroup.LayoutParams panelViewportParams = panelScroll.getLayoutParams();
