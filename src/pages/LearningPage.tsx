@@ -671,8 +671,8 @@ const LearningPage = ({
     return (
       <SwipeBack onBack={() => setActiveTopic(null)}>
         <div className="floating-clock-shell">
+          {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
           <div ref={floatingClockScrollRef} className="floating-clock-page-scroll" data-testid="floating-clock-scroll">
-            {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
             <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
               <FloatingClockPanel />
             </Suspense>
