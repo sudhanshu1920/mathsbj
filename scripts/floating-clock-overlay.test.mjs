@@ -133,7 +133,7 @@ test("compact timer scales the logo, operation button, and digits as one measure
   assert.match(overlay, /compactRow\.addView\(value, new LinearLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT/);
   assert.match(overlay, /applyCompactLayoutImmediate\(settings,cx,cy\)/);
   assert.match(overlay, /applyCompactControlCustomization\(settings\)/);
-  assert.match(overlay, /applyCompactDigitScale\(requestedSizePct\)/);
+  assert.match(overlay, /applyCompactDigitScale\(expanded[\s\S]*?:\s*sizePct\)/);
   assert.match(overlay, /compactEffectiveScale\(settings\)/);
   assert.match(overlay, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
 });
@@ -146,7 +146,7 @@ test("compact window measures content tightly and excludes the hidden expanded p
   assert.match(compactHeader, /compactRow\.addView\(timerAction/);
   assert.match(compactHeader, /compactRow\.addView\(value/);
   assert.match(compactHeader, /panelScroll\.setVisibility\(View\.GONE\)/);
-  assert.match(overlay, /cardParams\.width = ViewGroup\.LayoutParams\.WRAP_CONTENT/);
+  assert.match(overlay, /cp\.width = metrics\.widthPx/);
   assert.match(overlay, /computeCompactMetrics\(settings\)/);
   assert.match(overlay, /params\.width = metrics\.widthPx/);
   assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
@@ -201,7 +201,7 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
 });
 
 test("window movement and morph animation avoid redundant forced child layout passes", () => {
-  const update = between(overlay, "private void updateLayout()", "private void applyScaleAndPalette(");
+  const update = between(overlay, "private void updateLayout()", "private void applyAppearanceImmediate(");
   const morph = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(update, /windowManager\.updateViewLayout\(root, params\)/);
   assert.doesNotMatch(update, /root\.requestLayout\(\)/);
@@ -539,9 +539,9 @@ test("compact appearance settings do not scale or dim the expanded floating pane
   assert.match(refresh, /applyAppearanceImmediate\(settings\)/);
 
   const scaling = between(overlay, "private void applyScaleAndPalette(", "private GradientDrawable background(");
-  assert.match(scaling, /int sizePct = expanded \? Math\.round\(expandedScaleForSize\(requestedSizePct\) \* 100f\)/);
-  assert.match(scaling, /float scale = expanded \? sizePct \/ 100f : compactEffectiveScale\(settings\)/);
-  assert.match(scaling, /applyCompactScaledMetrics\(scale\)/);
+  assert.match(scaling, /int sizePct = Math\.max\(50, Math\.min\(220, requestedSizePct\)\)/);
+  assert.match(scaling, /float scale = expandedScaleForSize\(Math\.min\(maxAllowedSizePct\(\), sizePct\)\)/);
+  assert.match(scaling, /applyCompactLayoutImmediate\(settings,cx,cy\)/);
   assert.match(scaling, /if \(!expanded &&/);
   assert.doesNotMatch(scaling, /applyScaledMetrics\(root/);
 
@@ -661,8 +661,8 @@ test("expanded overlay width is constrained by the active safe display area", ()
   assert.match(overlay, /int available = safeArea\(\)\.width\(\) - dp\(24\)/);
   assert.match(overlay, /headerLayout\.width = targetWidth/);
   assert.match(overlay, /dateLayout\.width = targetWidth/);
-  assert.match(overlay, /panelParams\.width = targetWidth/);
-  assert.match(overlay, /cardParams\.width = metrics\.widthPx/);
+  assert.match(overlay, /pp\.width = width/);
+  assert.match(overlay, /cp\.width = metrics\.widthPx/);
   assert.match(overlay, /clampPosition\(\);[\s\S]*?updateLayout\(\);/);
 });
 
