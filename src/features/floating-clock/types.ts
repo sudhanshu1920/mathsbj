@@ -25,6 +25,7 @@ export interface ClockSettings {
   sizePct: number;
   compactDigitSizePct: number;
   compactLogoSizePct: number;
+  compactLogoVisible: boolean;
   compactLogoOffsetXDp: number;
   compactLogoOffsetYDp: number;
   compactButtonSizePct: number;
@@ -79,6 +80,7 @@ export const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   sizePct: 100,
   compactDigitSizePct: 100,
   compactLogoSizePct: 100,
+  compactLogoVisible: true,
   compactLogoOffsetXDp: 0,
   compactLogoOffsetYDp: 0,
   compactButtonSizePct: 100,
