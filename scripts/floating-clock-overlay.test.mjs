@@ -26,13 +26,15 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock keeps the shared Learning topic header fixed above its scroll surface", () => {
+test("Floating Clock reuses the Table topic header geometry without narrowing its content", () => {
   assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
   assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
+  assert.match(learning, /renderHeader\('Tables'/);
   assert.match(learning, /<div className="floating-clock-shell">\s*\{renderHeader\('Floating Clock'[\s\S]*?<div ref=\{floatingClockScrollRef\} className="floating-clock-page-scroll"/);
   assert.doesNotMatch(learning, /floating-clock-page-scroll[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
   assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?flex:\s*0 0 auto/);
+  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?flex:\s*0 0 auto[\s\S]*?width:\s*min\(calc\(100% - 2rem\), 30rem\)[\s\S]*?margin-bottom:\s*6px/);
+  assert.match(css, /html\.desktop-mode \.floating-clock-shell > \.app-topbar-page\s*\{\s*width:\s*min\(calc\(100% - 2rem\), 62rem\)/);
   assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto/);
   assert.match(css, /@media \(max-width:\s*767px\)[\s\S]*?\.floating-clock-shell\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
 });
