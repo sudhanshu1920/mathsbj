@@ -1591,15 +1591,19 @@ final class FloatingClockOverlay {
     private void applyCompactControlCustomization(JSONObject settings) {
         if (modeIcon == null || timerAction == null) return;
         boolean compact = !expanded;
+        boolean logoVisible = !compact || settings.optBoolean("compactLogoVisible", true);
+        modeIcon.setVisibility(logoVisible ? View.VISIBLE : View.GONE);
+
         int logoSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100))) : 100;
         int logoX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactLogoOffsetXDp", 0))) : 0;
         int logoY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactLogoOffsetYDp", 0))) : 0;
         int buttonSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100))) : 100;
-        int buttonX = compact ? Math.max(-48, Math.min(48, settings.optInt("compactButtonOffsetXDp", 0))) : 0;
-        int buttonY = compact ? Math.max(-24, Math.min(24, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
+        int buttonX = compact ? Math.max(-120, Math.min(120, settings.optInt("compactButtonOffsetXDp", 0))) : 0;
+        int buttonY = compact ? Math.max(-60, Math.min(60, settings.optInt("compactButtonOffsetYDp", 0))) : 0;
         float widgetScale = compact ? compactEffectiveScale(settings) : 1f;
-        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 10, 10, widgetScale);
-        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 18, widgetScale);
+
+        applyCompactElementMetrics(modeIcon, logoSize, logoX, logoY, 10, 10, widgetScale, false);
+        applyCompactElementMetrics(timerAction, buttonSize, buttonX, buttonY, 18, 18, widgetScale, true);
         appliedCompactLogoSizePct = logoSize;
         appliedCompactButtonSizePct = buttonSize;
         android.graphics.drawable.Drawable actionBackground = timerAction.getBackground();
@@ -1614,7 +1618,8 @@ final class FloatingClockOverlay {
     }
 
     private void applyCompactElementMetrics(View element, int sizePct, int offsetXDp, int offsetYDp,
-                                            int minimumWidthDp, int minimumHeightDp, float widgetScale) {
+                                            int minimumWidthDp, int minimumHeightDp, float widgetScale,
+                                            boolean expandedButtonRange) {
         ViewMetrics base = baseMetrics.get(element);
         if (base == null) return;
 
@@ -1641,15 +1646,25 @@ final class FloatingClockOverlay {
 
         int headerWidth = header.getWidth() > 0 ? header.getWidth() : header.getMeasuredWidth();
         int headerHeight = header.getHeight() > 0 ? header.getHeight() : header.getMeasuredHeight();
-        float horizontalRoom = Math.max(0f, (headerWidth - targetWidth) / 2f - dp(2) * widgetScale);
-        float verticalRoom = Math.max(0f, (headerHeight - targetHeight) / 2f - dp(2) * widgetScale);
-        float requestedX = dp(Math.max(-48, Math.min(48, offsetXDp))) * widgetScale;
-        float requestedY = dp(Math.max(-24, Math.min(24, offsetYDp))) * widgetScale;
-        float minimumX = element == modeIcon ? -horizontalRoom : -dp(3.5f) * widgetScale;
-        float maximumX = element == modeIcon ? Math.min(horizontalRoom, dp(3.5f) * widgetScale)
-            : dp(4.5f) * widgetScale;
-        float minimumY = -verticalRoom;
-        float maximumY = verticalRoom;
+        int[] elementLocation = new int[2];
+        int[] headerLocation = new int[2];
+        element.getLocationInWindow(elementLocation);
+        header.getLocationInWindow(headerLocation);
+        float baseLeft = elementLocation[0] - headerLocation[0] - element.getTranslationX();
+        float baseTop = elementLocation[1] - headerLocation[1] - element.getTranslationY();
+        float insetX = header.getPaddingLeft() + dp(2) * widgetScale;
+        float insetY = header.getPaddingTop() + dp(2) * widgetScale;
+        float minimumX = insetX - baseLeft;
+        float maximumX = headerWidth - header.getPaddingRight() - dp(2) * widgetScale - baseLeft - targetWidth;
+        float minimumY = insetY - baseTop;
+        float maximumY = headerHeight - header.getPaddingBottom() - dp(2) * widgetScale - baseTop - targetHeight;
+
+        int inputMinX = expandedButtonRange ? -120 : -48;
+        int inputMaxX = expandedButtonRange ? 120 : 48;
+        int inputMinY = expandedButtonRange ? -60 : -24;
+        int inputMaxY = expandedButtonRange ? 60 : 24;
+        float requestedX = dp(Math.max(inputMinX, Math.min(inputMaxX, offsetXDp))) * widgetScale;
+        float requestedY = dp(Math.max(inputMinY, Math.min(inputMaxY, offsetYDp))) * widgetScale;
         float translationX = Math.max(minimumX, Math.min(maximumX, requestedX));
         float translationY = Math.max(minimumY, Math.min(maximumY, requestedY));
         if (Math.abs(element.getTranslationX() - translationX) > 0.5f) element.setTranslationX(translationX);
