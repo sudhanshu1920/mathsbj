@@ -670,9 +670,9 @@ const LearningPage = ({
   if (activeTopic === 'floating-clock') {
     return (
       <SwipeBack onBack={() => setActiveTopic(null)}>
-        <div className="floating-clock-shell">
+        <div ref={floatingClockScrollRef} className="floating-clock-shell" data-testid="floating-clock-scroll">
           {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
-          <div ref={floatingClockScrollRef} className="floating-clock-page-scroll" data-testid="floating-clock-scroll">
+          <div className="floating-clock-page-scroll">
             <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
               <FloatingClockPanel />
             </Suspense>
