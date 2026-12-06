@@ -338,15 +338,16 @@ test("compact timer Stop preserves the displayed value and every next Start rese
   assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
 });
 
-test("compact stopwatch preserves and resumes elapsed time across repeated Stop Start cycles", () => {
+test("compact stopwatch preserves Stop display and starts every new run from zero", () => {
   const state = { running: false, elapsed: 0, startedAt: null, laps: [1] };
   let now = 10_000;
   for (let cycle = 0; cycle < 50; cycle += 1) {
-    // START resumes from the previously frozen elapsed value.
-    const beforeStart = state.elapsed;
+    // Each compact START is a fresh run, even after a previous STOP.
+    state.elapsed = 0;
+    state.laps = [];
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, beforeStart, "Start must not clear preserved elapsed time");
+    assert.equal(state.elapsed, 0, "every new compact Start must begin at 00:00");
     now += 375 + cycle;
     // STOP freezes the exact displayed elapsed value.
     state.elapsed += now - state.startedAt;
@@ -354,13 +355,15 @@ test("compact stopwatch preserves and resumes elapsed time across repeated Stop 
     state.running = false;
     const stoppedDisplay = state.elapsed;
     now += 900;
-    assert.equal(state.elapsed, stoppedDisplay, "Stop must preserve the displayed elapsed time");
+    assert.equal(state.elapsed, stoppedDisplay, "Stop must preserve the displayed value");
     assert.equal(state.running, false);
     now += 12;
-    const beforeResume = state.elapsed;
+    // A subsequent START clears the previous run before starting.
+    state.elapsed = 0;
+    state.laps = [];
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, beforeResume, "the next Start must resume, not reset");
+    assert.equal(state.elapsed, 0, "the next Start must reset instead of resume");
     now += 12;
     state.elapsed += now - state.startedAt;
     state.startedAt = null;
