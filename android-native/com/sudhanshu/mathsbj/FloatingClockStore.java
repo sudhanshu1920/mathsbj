@@ -59,11 +59,12 @@ final class FloatingClockStore {
             defaults.put("sizePct", clamp(stored.optInt("sizePct", 100), 50, 220));
             defaults.put("compactDigitSizePct", clamp(stored.optInt("compactDigitSizePct", 100), 40, 350));
             defaults.put("compactLogoSizePct", clamp(stored.optInt("compactLogoSizePct", 100), 60, 180));
+            defaults.put("compactLogoVisible", stored.optBoolean("compactLogoVisible", true));
             defaults.put("compactLogoOffsetXDp", clamp(stored.optInt("compactLogoOffsetXDp", 0), -48, 48));
             defaults.put("compactLogoOffsetYDp", clamp(stored.optInt("compactLogoOffsetYDp", 0), -24, 24));
             defaults.put("compactButtonSizePct", clamp(stored.optInt("compactButtonSizePct", 100), 60, 180));
-            defaults.put("compactButtonOffsetXDp", clamp(stored.optInt("compactButtonOffsetXDp", 0), -48, 48));
-            defaults.put("compactButtonOffsetYDp", clamp(stored.optInt("compactButtonOffsetYDp", 0), -24, 24));
+            defaults.put("compactButtonOffsetXDp", clamp(stored.optInt("compactButtonOffsetXDp", 0), -120, 120));
+            defaults.put("compactButtonOffsetYDp", clamp(stored.optInt("compactButtonOffsetYDp", 0), -60, 60));
             defaults.put("compactDigitOffsetXDp", clamp(stored.optInt("compactDigitOffsetXDp", 0), -120, 120));
             defaults.put("compactDigitOffsetYDp", clamp(stored.optInt("compactDigitOffsetYDp", 0), -60, 60));
             defaults.put("expandedDigitOffsetXDp", clamp(stored.optInt("expandedDigitOffsetXDp", 0), -120, 120));
@@ -139,6 +140,7 @@ final class FloatingClockStore {
             settings.put("sizePct", 100);
             settings.put("compactDigitSizePct", 100);
             settings.put("compactLogoSizePct", 100);
+            settings.put("compactLogoVisible", true);
             settings.put("compactLogoOffsetXDp", 0);
             settings.put("compactLogoOffsetYDp", 0);
             settings.put("compactButtonSizePct", 100);
