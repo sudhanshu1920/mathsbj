@@ -558,7 +558,7 @@ test("Learning Mode page readout stays independent from native compact overlay s
   for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct", "opacityPct", "theme", "sizePct"]) {
     assert.doesNotMatch(readout, new RegExp("settings\\." + key));
   }
-  assert.match(readout, /inline-flex w-auto min-w-\\[168px\\] max-w-full/);
+  assert.ok(readout.includes("inline-flex w-auto min-w-[168px] max-w-full"));
   assert.match(readout, /overflow-hidden whitespace-nowrap rounded-full/);
   assert.match(panel, /formatClockTime\\(new Date\\(\\), settings\\.use24h, settings\\.showSeconds\\)/);
   assert.match(panel, /state\\.mode === 'clock' && settings\\.showDate/);
