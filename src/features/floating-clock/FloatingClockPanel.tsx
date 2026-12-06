@@ -406,6 +406,7 @@ const FloatingClockPanel = () => {
             </div>
             <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
               <h4 className="text-xs font-semibold">Timer Logo</h4>
+              <div className="flex items-center justify-between gap-3 text-xs"><span className="font-medium">Logo visibility</span><Switch checked={settings.compactLogoVisible} onCheckedChange={(value) => changeSetting('compactLogoVisible', value)} aria-label="Show compact timer logo" /></div>
               {rangeControl('Logo size', settings.compactLogoSizePct, 60, 180, 5, (v) => changeSetting('compactLogoSizePct', v), '%')}
               {rangeControl('Horizontal (X)', settings.compactLogoOffsetXDp, -48, 48, 1, (v) => changeSetting('compactLogoOffsetXDp', v))}
               {rangeControl('Vertical (Y)', settings.compactLogoOffsetYDp, -24, 24, 1, (v) => changeSetting('compactLogoOffsetYDp', v))}
@@ -414,8 +415,8 @@ const FloatingClockPanel = () => {
             <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-background/35 p-3">
               <h4 className="text-xs font-semibold">Operation Button</h4>
               {rangeControl('Button size', settings.compactButtonSizePct, 60, 180, 5, (v) => changeSetting('compactButtonSizePct', v), '%')}
-              {rangeControl('Horizontal (X)', settings.compactButtonOffsetXDp, -48, 48, 1, (v) => changeSetting('compactButtonOffsetXDp', v))}
-              {rangeControl('Vertical (Y)', settings.compactButtonOffsetYDp, -24, 24, 1, (v) => changeSetting('compactButtonOffsetYDp', v))}
+              {rangeControl('Horizontal (X)', settings.compactButtonOffsetXDp, -120, 120, 1, (v) => changeSetting('compactButtonOffsetXDp', v), 'dp', 'Operation button horizontal position')}
+              {rangeControl('Vertical (Y)', settings.compactButtonOffsetYDp, -60, 60, 1, (v) => changeSetting('compactButtonOffsetYDp', v), 'dp', 'Operation button vertical position')}
               <Button className="mt-auto w-full rounded-xl py-2 text-xs font-medium" size="sm" variant="outline" onClick={resetButton}>Reset Button</Button>
             </div>
           </div>
