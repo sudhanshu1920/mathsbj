@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
-import { Clock3, Hourglass, LockKeyhole, Pause, Play, RotateCcw, Square, Timer, Vibrate, Volume2 } from 'lucide-react';
+import { Clock3, Hourglass, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +23,7 @@ const FloatingClockPanel = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [sizePreviewPct, setSizePreviewPct] = useState<number | null>(null);
   const pendingOverlayEnable = useRef(false);
+  const countdownInputsInitialized = useRef(false);
   const pendingSettingsRef = useRef<ClockSettings | null>(null);
   const pendingSettingsDirtyKeysRef = useRef<Set<keyof ClockSettings>>(new Set());
   const latestSettingsRef = useRef(settings);
@@ -73,11 +74,14 @@ const FloatingClockPanel = () => {
   }, []);
 
   useEffect(() => {
-    setDuration(settings.lastCountdownMs);
-    setHours(String(Math.floor(settings.lastCountdownMs / 3_600_000)).padStart(2, '0'));
-    setMinutes(String(Math.floor((settings.lastCountdownMs % 3_600_000) / 60_000)).padStart(2, '0'));
-    setSeconds(String(Math.floor((settings.lastCountdownMs % 60_000) / 1000)).padStart(2, '0'));
-  }, [settings.lastCountdownMs]);
+    if (countdownInputsInitialized.current) return;
+    const initialDuration = settings.lastCountdownMs > 0 ? settings.lastCountdownMs : state.countdown.remainingMs;
+    setDuration(initialDuration);
+    setHours(String(Math.floor(initialDuration / 3_600_000)).padStart(2, '0'));
+    setMinutes(String(Math.floor((initialDuration % 3_600_000) / 60_000)).padStart(2, '0'));
+    setSeconds(String(Math.floor((initialDuration % 60_000) / 1000)).padStart(2, '0'));
+    if (initialDuration > 0) countdownInputsInitialized.current = true;
+  }, [settings.lastCountdownMs, state.countdown.remainingMs]);
 
   useEffect(() => {
     if (!native) return;
@@ -130,6 +134,7 @@ const FloatingClockPanel = () => {
   };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
   const syncDurationInputs = (ms: number) => {
+    countdownInputsInitialized.current = true;
     const safeMs = Math.max(0, Math.floor(ms));
     setDuration(safeMs);
     setHours(String(Math.floor(safeMs / 3_600_000)).padStart(2, '0'));
@@ -143,7 +148,7 @@ const FloatingClockPanel = () => {
     await command({ type: 'countdown', action: 'start', durationMs: ms });
   };
   const addCountdownTime = (addMs: number) => {
-    const nextDuration = Math.max(0, duration) + addMs;
+    const nextDuration = Math.max(0, duration || state.countdown.remainingMs) + addMs;
     syncDurationInputs(nextDuration);
     void persistSettings({ ...latestSettingsRef.current, lastCountdownMs: nextDuration });
     void command({ type: 'countdown', action: 'add', addMs });
@@ -291,7 +296,7 @@ const FloatingClockPanel = () => {
           </span>
           <p className="floating-clock-mode-readout-time shrink-0 text-2xl text-center font-bold tracking-wider tabular-nums leading-none text-white sm:text-[26px]" aria-live="polite">{preview}</p>
         </div>
-        {state.mode === 'clock' && DEFAULT_CLOCK_SETTINGS.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
+        {state.mode === 'clock' && settings.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>
