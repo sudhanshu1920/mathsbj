@@ -83,8 +83,8 @@ const LearningPage = ({
 
   useLayoutEffect(() => {
     if (activeTopic !== 'floating-clock') return;
-    const scrollContainer = floatingClockScrollRef.current;
-    if (scrollContainer) scrollContainer.scrollTop = 0;
+    const pageScrollContainer = floatingClockScrollRef.current?.closest<HTMLElement>('.app-frame-scroll');
+    pageScrollContainer?.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTopic]);
   const selectedNumber = learningState?.selectedNumber ?? null;
   const selectedRange = learningState?.selectedRange ?? null;
