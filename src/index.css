@@ -4381,8 +4381,8 @@ html.desktop-mode .study-mode-page {
   overflow: hidden;
 }
 
-/* Floating Clock is the only Learning topic that intentionally uses the
-   complete app-frame width; other topics keep their existing max-w-lg shell. */
+/* Keep the Floating Clock content full-width while matching the shared
+   Learning topic header's max-w-lg content width and horizontal gutters. */
 .app-frame-scroll--floating-clock > div,
 .app-frame-scroll--floating-clock > div > div {
   box-sizing: border-box;
@@ -4403,9 +4403,13 @@ html.desktop-mode .study-mode-page {
 
 .floating-clock-shell > .app-topbar-page {
   flex: 0 0 auto;
-  width: min(100%, 64rem);
+  width: min(calc(100% - 2rem), 30rem);
   margin-inline: auto;
-  margin-bottom: 0.75rem;
+  margin-bottom: 6px;
+}
+
+html.desktop-mode .floating-clock-shell > .app-topbar-page {
+  width: min(calc(100% - 2rem), 62rem);
 }
 
 /* Keep the shared Learning topic header fixed above the page's single scroll surface. */
