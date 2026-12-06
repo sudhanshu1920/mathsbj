@@ -315,43 +315,39 @@ test("timer digits move independently on X/Y while compact and expanded surfaces
   assert.doesNotMatch(panel, /aria-label="Expanded timer digits (horizontal|vertical) position"/);
 });
 
-test("compact control uses resumable Stop Start while monotonic engine actions remain stable", () => {
+test("compact timer Stop preserves the displayed value and every next Start resets to zero", () => {
   const timer = between(engine, "private void timerCommand(", "private void countdownCommand(");
   const countdown = between(engine, "private void countdownCommand(", "private void tick(");
   const timerCompact = timer.slice(timer.indexOf('if ("compactCycle".equals(action))'), timer.indexOf('} else if (toggle && running)'));
   assert.match(timerCompact, /timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)/);
-  assert.match(timerCompact, /timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
-  assert.match(timerCompact, /else \{\s*\/\/ Resume from the exact elapsed value preserved by Compact Stop\.[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)/);
-  assert.doesNotMatch(timerCompact, /timer\.put\("accumulatedMs", 0L\)|new JSONArray\(\)/);
+  assert.match(timerCompact, /timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", true\)/);
+  assert.match(timerCompact, /else \{[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("laps", new JSONArray\(\)\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)/);
   assert.match(countdown, /"compactCycle"\.equals\(action\)/);
   assert.match(countdown, /countdown\.put\("remainingMs", countdownRemaining\(countdown, now\)\)/);
   assert.match(countdown, /countdown\.put\("stopped", true\)/);
   const countdownCompact = countdown.slice(countdown.indexOf('if ("compactCycle".equals(action))'), countdown.indexOf('} else if ((toggle && running)'));
   assert.match(countdownCompact, /long remaining = Math\.max\(0L, countdown\.optLong\("remainingMs", 0L\)\)/);
-  assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "compact Stop must not clear the preserved remaining duration");
+  assert.doesNotMatch(countdownCompact, /put\("remainingMs", 0L\)/, "countdown compact Stop must preserve its remaining duration");
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
   assert.match(overlay, /Stop timer or countdown[\s\S]*Start timer or countdown/);
   const refresh = between(overlay, "void refresh()", "void reposition()");
   assert.doesNotMatch(refresh, /operationStopped|floating_clock_reset_description/);
   const expandedPanel = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");
-  assert.match(expandedPanel, /floating_clock_reset_description/, "Reset remains available in Expanded Mode");
-  assert.match(overlay, /timerAction\.animate\(\)\.scaleX\(1f\)\.scaleY\(1f\)\.alpha\(1f\)\.setDuration\(150L\)/);
-  assert.match(overlay, /timerAction\.setVisibility\(View\.VISIBLE\)/);
-  const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
-  assert.equal((compactHeader.match(/compactRow\.addView\(timerAction,/g) ?? []).length, 1);
-  assert.match(compactHeader, /timerAction\.setOnClickListener\(view -> performTimerAction\(\)\)/);
+  assert.match(expandedPanel, /floating_clock_reset_description/, "Expanded Mode keeps its Reset control");
+  assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
 });
 
-test("compact stopwatch preserves and resumes elapsed time across repeated Stop Start cycles", () => {
+test("compact stopwatch preserves Stop display and starts every new run from zero", () => {
   const state = { running: false, elapsed: 0, startedAt: null, laps: [1] };
   let now = 10_000;
   for (let cycle = 0; cycle < 50; cycle += 1) {
-    // START resumes from the previously frozen elapsed value.
-    const beforeStart = state.elapsed;
+    // Each compact START is a fresh run, even after a previous STOP.
+    state.elapsed = 0;
+    state.laps = [];
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, beforeStart, "Start must not clear preserved elapsed time");
+    assert.equal(state.elapsed, 0, "every new compact Start must begin at 00:00");
     now += 375 + cycle;
     // STOP freezes the exact displayed elapsed value.
     state.elapsed += now - state.startedAt;
@@ -359,13 +355,15 @@ test("compact stopwatch preserves and resumes elapsed time across repeated Stop 
     state.running = false;
     const stoppedDisplay = state.elapsed;
     now += 900;
-    assert.equal(state.elapsed, stoppedDisplay, "Stop must preserve the displayed elapsed time");
+    assert.equal(state.elapsed, stoppedDisplay, "Stop must preserve the displayed value");
     assert.equal(state.running, false);
     now += 12;
-    const beforeResume = state.elapsed;
+    // A subsequent START clears the previous run before starting.
+    state.elapsed = 0;
+    state.laps = [];
     state.startedAt = now;
     state.running = true;
-    assert.equal(state.elapsed, beforeResume, "the next Start must resume, not reset");
+    assert.equal(state.elapsed, 0, "the next Start must reset instead of resume");
     now += 12;
     state.elapsed += now - state.startedAt;
     state.startedAt = null;
@@ -788,14 +786,14 @@ test("expanded overlay exposes the exact eight controls and no duplicate bottom 
 });
 
 
-test("compact Start and Stop preserve elapsed or remaining time without adding controls", () => {
+test("compact operation remains a single synchronized Start/Stop control", () => {
   const compactAction = between(overlay, "private void performTimerAction()", "private void snapToNearestEdge()");
   assert.match(compactAction, /command\(mode, "compactCycle"\)/);
   assert.match(overlay, /OverlayIcon actionIcon = expanded \? OverlayIcon\.RESET\s*: operationRunning \? OverlayIcon\.STOP : OverlayIcon\.PLAY/);
-  assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("accumulatedMs", timerElapsed\(timer, now\)\)[\s\S]*?timer\.put\("running", false\)[\s\S]*?timer\.put\("stopped", false\)/);
-  assert.match(engine, /else if \(\(toggle \|\| "start"\.equals\(action\)\) && !running\)[\s\S]*?if \(timer\.optBoolean\("stopped", false\)\)[\s\S]*?timer\.put\("running", true\)/);
+  assert.match(engine, /synchronized JSONObject command\(JSONObject command\)/);
+  assert.match(engine, /timer\.put\("stopped", true\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("running", true\)/);
+  assert.match(engine, /else if \("pause"\.equals\(action\) && running\)[\s\S]*?timer\.put\("stopped", false\)/);
 });
-
 
 test("expanded overlay content remains scrollable inside safe display bounds", () => {
   assert.match(overlay, /panelScroll = new ScrollView\(context\)/);
