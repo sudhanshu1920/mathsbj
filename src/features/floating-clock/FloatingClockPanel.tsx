@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toast } from 'sonner';
-import { Clock3, Hourglass, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
+import { Clock, Hourglass, LockKeyhole, Pause, Play, RotateCcw, Timer, Vibrate, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,8 +43,9 @@ const FloatingClockPanel = () => {
   const preview = useMemo(() => {
     if (state.mode === 'clock') return formatClockTime(new Date(), settings.use24h, settings.showSeconds);
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
-    return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
-  }, [state, settings.use24h, settings.showSeconds]);
+    const remainingMs = remainingCountdownMs(state.countdown, state.nowMs);
+    return formatDuration(remainingMs > 0 ? remainingMs : duration || settings.lastCountdownMs);
+  }, [state, settings.use24h, settings.showSeconds, duration, settings.lastCountdownMs]);
 
   useEffect(() => {
     if (sizePreviewPct !== null && settings.sizePct === sizePreviewPct) setSizePreviewPct(null);
@@ -292,7 +293,7 @@ const FloatingClockPanel = () => {
         </div>
         <div className="floating-clock-mode-readout mx-auto mt-2 inline-flex w-auto min-w-[168px] max-w-full items-center justify-center gap-3 overflow-hidden whitespace-nowrap rounded-full border border-emerald-300/35 bg-[linear-gradient(145deg,rgba(12,56,49,0.94),rgba(7,30,34,0.96))] px-5 py-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(167,243,208,0.2)]">
           <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
-            {state.mode === 'clock' ? <Clock3 size={16} /> : state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
+            {state.mode === 'clock' ? <Clock size={16} /> : state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
           </span>
           <p className="floating-clock-mode-readout-time shrink-0 text-2xl text-center font-bold tracking-wider tabular-nums leading-none text-white sm:text-[26px]" aria-live="polite">{preview}</p>
         </div>
