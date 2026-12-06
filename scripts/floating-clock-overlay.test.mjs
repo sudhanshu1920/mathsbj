@@ -553,17 +553,16 @@ test("overlay resize uses effective scale and measured compact bounds while pres
   assert.match(panel, /cancelAnimationFrame\(settingsFrameRef\.current\)/);
 });
 
-test("Learning Mode Floating Clock page preview remains fixed when compact timer settings change", () => {
-  const preview = between(panel, 'className="mx-auto mt-2 flex max-w-full', '{state.mode === \'clock\' && DEFAULT_CLOCK_SETTINGS.showDate');
+test("Learning Mode page readout stays independent from native compact overlay settings", () => {
+  const readout = between(panel, 'className="floating-clock-mode-readout', '</div>');
   for (const key of ["compactWidthDp", "compactHeightDp", "cornerRadiusDp", "compactDigitSizePct", "opacityPct", "theme", "sizePct"]) {
-    assert.doesNotMatch(preview, new RegExp("settings\\." + key));
+    assert.doesNotMatch(readout, new RegExp("settings\\." + key));
   }
-  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
-  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
-  assert.match(preview, /DEFAULT_CLOCK_SETTINGS\.cornerRadiusDp/);
-  assert.match(preview, /fontSize: '23px'/);
-  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.use24h, DEFAULT_CLOCK_SETTINGS\.showSeconds/);
-  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.showDate/);
+  assert.match(readout, /inline-flex w-auto min-w-\\[168px\\] max-w-full/);
+  assert.match(readout, /overflow-hidden whitespace-nowrap rounded-full/);
+  assert.match(panel, /formatClockTime\\(new Date\\(\\), settings\\.use24h, settings\\.showSeconds\\)/);
+  assert.match(panel, /state\\.mode === 'clock' && settings\\.showDate/);
+  assert.match(css, /\\.floating-clock-page \\.floating-clock-mode-readout/);
 });
 
 test("compact appearance settings do not scale or dim the expanded floating panel", () => {
@@ -814,12 +813,13 @@ test("new and legacy-default overlays are positioned bottom-right while custom s
   assert.match(restore, /else \{\s*params\.x = savedX;\s*params\.y = savedY;/);
 });
 
-test("React preview keeps stopwatch/hourglass, one state icon and readable centered digits", () => {
-  assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{16\} \/> : <Timer size=\{16\} \/>/);
-  assert.match(panel, /<Square size=\{14\} fill="currentColor" \/>/);
-  assert.match(panel, /<Play size=\{14\} fill="currentColor" \/>/);
-  assert.match(panel, /min-w-0 flex-1 whitespace-nowrap text-center font-mono/);
+test("React mode readout uses the correct mode icon and readable centered digits", () => {
+  assert.match(panel, /state\.mode === 'clock' \? <Clock size=\{16\} \/> : state\.mode === 'countdown' \? <Hourglass size=\{16\} \/> : <Timer size=\{16\} \/>/);
+  assert.match(panel, /className="floating-clock-mode-readout-time shrink-0 text-2xl text-center font-bold tracking-wider tabular-nums leading-none text-white sm:text-\[26px\]"/);
+  assert.match(panel, /aria-live="polite">\{preview\}<\/p>/);
   assert.match(panel, /grid grid-cols-\[minmax\(0,1fr\)_repeat\(5,minmax\(0,1fr\)\)\]/);
+  const readout = between(panel, 'className="floating-clock-mode-readout', '</div>');
+  assert.doesNotMatch(readout, /<Play|<Pause|<Square/);
 });
 
 test("restart and reset remain distinct monotonic timer/countdown operations", () => {
@@ -1161,7 +1161,7 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(css, /\.floating-clock-page-scroll > \.app-topbar-page\s*\{\s*width:\s*min\(100%,\s*64rem\);\s*margin-inline:\s*auto;\s*margin-bottom:\s*0\.75rem;/);
   assert.match(css, /\.floating-clock-section\s*\{[^}]*linear-gradient/s);
   assert.match(css, /\.floating-clock-subcard\s*\{/);
-  assert.match(panel, /state\.mode === 'countdown' \? <Hourglass size=\{13\} \/>/);
+  assert.match(panel, /state\.mode === 'clock' \? <Clock size=\{13\} \/> : state\.mode === 'countdown' \? <Hourglass size=\{13\} \/> : <Timer size=\{13\} \/>/);
   assert.match(widget, /state\.mode === 'clock' \? Clock3 : state\.mode === 'countdown' \? Hourglass : Timer/);
   assert.match(panel, /className="floating-clock-slider w-full touch-pan-y accent-primary"/);
   assert.match(css, /\.floating-clock-slider::-webkit-slider-runnable-track/);
@@ -1173,8 +1173,8 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(panel, /className="h-9 rounded-xl px-3 text-xs font-semibold"/);
   assert.match(panel, /className="h-9 min-w-\[4\.75rem\]/);
   assert.match(panel, /className="h-9 min-w-\[5\.25rem\].*aria-label=\{strings\.reset\}><RotateCcw size=\{15\} \/>{strings\.reset}/);
-  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactWidthDp/);
-  assert.match(panel, /DEFAULT_CLOCK_SETTINGS\.compactHeightDp/);
+  assert.match(css, /\.floating-clock-page \.floating-clock-mode-readout/);
+  assert.match(css, /\.floating-clock-page \.floating-clock-mode-readout-time/);
 });
 
 
