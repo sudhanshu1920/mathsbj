@@ -288,7 +288,7 @@ const FloatingClockPanel = () => {
       </TabsList>
       <div className="floating-clock-preview rounded-2xl border border-emerald-400/20 bg-[linear-gradient(145deg,#123b3615,#0b202415)] p-4 text-center">
         <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-200">
-          {state.mode === 'clock' ? <Clock3 size={13} /> : state.mode === 'countdown' ? <Hourglass size={13} /> : <Timer size={13} />}
+          {state.mode === 'clock' ? <Clock size={13} /> : state.mode === 'countdown' ? <Hourglass size={13} /> : <Timer size={13} />}
           <span>{strings[state.mode]}</span>
         </div>
         <div className="floating-clock-mode-readout mx-auto mt-2 inline-flex w-auto min-w-[168px] max-w-full items-center justify-center gap-3 overflow-hidden whitespace-nowrap rounded-full border border-emerald-300/35 bg-[linear-gradient(145deg,rgba(12,56,49,0.94),rgba(7,30,34,0.96))] px-5 py-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(167,243,208,0.2)]">
