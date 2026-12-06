@@ -40,10 +40,10 @@ const FloatingClockPanel = () => {
     return saveSettingsRef.current(nextSettings);
   };
   const preview = useMemo(() => {
-    if (state.mode === 'clock') return formatClockTime(new Date(), DEFAULT_CLOCK_SETTINGS.use24h, DEFAULT_CLOCK_SETTINGS.showSeconds);
+    if (state.mode === 'clock') return formatClockTime(new Date(), settings.use24h, settings.showSeconds);
     if (state.mode === 'timer') return formatDuration(elapsedTimerMs(state.timer, state.nowMs));
     return formatDuration(remainingCountdownMs(state.countdown, state.nowMs));
-  }, [state]);
+  }, [state, settings.use24h, settings.showSeconds]);
 
   useEffect(() => {
     if (sizePreviewPct !== null && settings.sizePct === sizePreviewPct) setSizePreviewPct(null);
@@ -129,11 +129,24 @@ const FloatingClockPanel = () => {
     if (pending) void persistSettings(pending);
   };
   const selectMode = (mode: ClockMode) => { void command({ type: 'setMode', mode }); };
+  const syncDurationInputs = (ms: number) => {
+    const safeMs = Math.max(0, Math.floor(ms));
+    setDuration(safeMs);
+    setHours(String(Math.floor(safeMs / 3_600_000)).padStart(2, '0'));
+    setMinutes(String(Math.floor((safeMs % 3_600_000) / 60_000)).padStart(2, '0'));
+    setSeconds(String(Math.floor((safeMs % 60_000) / 1000)).padStart(2, '0'));
+  };
   const startCountdown = async (ms: number) => {
     if (ms <= 0) return;
-    setDuration(ms);
+    syncDurationInputs(ms);
     await persistSettings({ ...latestSettingsRef.current, lastCountdownMs: ms });
     await command({ type: 'countdown', action: 'start', durationMs: ms });
+  };
+  const addCountdownTime = (addMs: number) => {
+    const nextDuration = Math.max(0, duration) + addMs;
+    syncDurationInputs(nextDuration);
+    void persistSettings({ ...latestSettingsRef.current, lastCountdownMs: nextDuration });
+    void command({ type: 'countdown', action: 'add', addMs });
   };
   const savePreset = () => {
     const ms = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
@@ -141,7 +154,7 @@ const FloatingClockPanel = () => {
     const currentSettings = latestSettingsRef.current;
     const presetsMs = [...currentSettings.presetsMs.filter((value) => value !== ms), ms].slice(-6);
     void persistSettings({ ...currentSettings, lastCountdownMs: ms, presetsMs });
-    setDuration(ms);
+    syncDurationInputs(ms);
   };
   const toggleOverlay = async (enabled: boolean) => {
     try {
@@ -196,10 +209,6 @@ const FloatingClockPanel = () => {
     }
   };
   const chooseCountdown = (ms: number) => {
-    setDuration(ms);
-    setHours(String(Math.floor(ms / 3_600_000)).padStart(2, '0'));
-    setMinutes(String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, '0'));
-    setSeconds(String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0'));
     void startCountdown(ms);
   };
   const updateDurationPart = (label: string, value: string) => {
@@ -276,28 +285,11 @@ const FloatingClockPanel = () => {
           {state.mode === 'clock' ? <Clock3 size={13} /> : state.mode === 'countdown' ? <Hourglass size={13} /> : <Timer size={13} />}
           <span>{strings[state.mode]}</span>
         </div>
-        <div
-          className="mx-auto mt-2 flex max-w-full items-center justify-center gap-2 overflow-visible border border-emerald-300/35 bg-[linear-gradient(145deg,rgba(12,56,49,0.94),rgba(7,30,34,0.96))] px-3 text-white shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(167,243,208,0.2)]"
-          style={{
-            width: `${DEFAULT_CLOCK_SETTINGS.compactWidthDp}px`,
-            maxWidth: '100%',
-            minHeight: `${DEFAULT_CLOCK_SETTINGS.compactHeightDp}px`,
-            borderRadius: `${DEFAULT_CLOCK_SETTINGS.cornerRadiusDp}px`,
-          }}
-        >
-          <span           className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
-            {state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
+        <div className="floating-clock-mode-readout mx-auto mt-2 inline-flex w-auto min-w-[168px] max-w-full items-center justify-center gap-3 overflow-hidden whitespace-nowrap rounded-full border border-emerald-300/35 bg-[linear-gradient(145deg,rgba(12,56,49,0.94),rgba(7,30,34,0.96))] px-5 py-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(167,243,208,0.2)]">
+          <span className="flex shrink-0 items-center justify-center text-emerald-200" aria-hidden="true">
+            {state.mode === 'clock' ? <Clock3 size={16} /> : state.mode === 'countdown' ? <Hourglass size={16} /> : <Timer size={16} />}
           </span>
-          <p
-            className="min-w-0 flex-1 whitespace-nowrap text-center font-mono font-bold tabular-nums tracking-tight"
-            style={{ fontSize: '23px' }}
-            aria-live="polite"
-          >{preview}</p>
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-300/30 bg-emerald-400/15 text-emerald-200" aria-hidden="true">
-            {(state.mode === 'countdown' ? state.countdown.running : state.timer.running)
-              ? <Square size={14} fill="currentColor" />
-              : <Play size={14} fill="currentColor" />}
-          </span>
+          <p className="floating-clock-mode-readout-time shrink-0 text-2xl text-center font-bold tracking-wider tabular-nums leading-none text-white sm:text-[26px]" aria-live="polite">{preview}</p>
         </div>
         {state.mode === 'clock' && DEFAULT_CLOCK_SETTINGS.showDate && <p className="mt-1 text-xs text-muted-foreground">{formatClockDate(new Date())}</p>}
         {state.mode === 'timer' && (
@@ -344,15 +336,14 @@ const FloatingClockPanel = () => {
             </label>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {[5, 10, 15, 25, 45, 60].map((minute) => <Button key={minute} size="sm" variant="outline" onClick={() => chooseCountdown(minute * 60_000)}>{minute}{strings.minutesShort}</Button>)}
+        <div className="flex flex-wrap items-center gap-2">
+          {[5, 10, 15, 25, 45, 60].map((minute) => <Button key={minute} size="sm" variant="outline" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" onClick={() => chooseCountdown(minute * 60_000)}>{minute}{strings.minutesShort}</Button>)}
           {settings.presetsMs.map((ms, index) => <Button key={`${ms}-${index}`} size="sm" variant="secondary" onClick={() => chooseCountdown(ms)}>{formatDuration(ms)}</Button>)}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-semibold" onClick={() => chooseCountdown((Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000)}>{strings.start}</Button>
-          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="outline" onClick={savePreset} disabled={settings.presetsMs.length >= 6}>{strings.savePreset}</Button>
-          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 60_000 })}>{strings.addMinute}</Button>
-          <Button size="sm" className="h-9 rounded-xl px-3 text-xs font-medium" variant="ghost" onClick={() => void command({ type: 'countdown', action: 'add', addMs: 300_000 })}>{strings.addFiveMinutes}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" variant="outline" onClick={savePreset} disabled={settings.presetsMs.length >= 6}>{strings.savePreset}</Button>
+          <Button size="sm" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" variant="outline" onClick={() => addCountdownTime(60_000)}>{strings.addMinute}</Button>
+          <Button size="sm" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" variant="outline" onClick={() => addCountdownTime(300_000)}>{strings.addFiveMinutes}</Button>
         </div>
         {duration <= 0 && <p className="text-[11px] text-muted-foreground">{strings.noDuration}</p>}
       </TabsContent>
