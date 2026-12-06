@@ -26,14 +26,49 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock reuses the shared Learning topic header and scrolls it with page content", () => {
+test("Floating Clock keeps the shared Learning topic header fixed above its scroll surface", () => {
   assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
   assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
-  assert.match(learning, /className="floating-clock-page-scroll"[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
-  assert.doesNotMatch(learning, /floating-clock-topbar|sticky = false/);
-  assert.doesNotMatch(css, /\.floating-clock-topbar/);
-  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?padding:\s*0 1rem/);
-  assert.match(css, /@media \(max-width:\s*767px\)\s*\{\s*\.floating-clock-page-scroll\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(learning, /<div className="floating-clock-shell">\s*\{renderHeader\('Floating Clock'[\s\S]*?<div ref=\{floatingClockScrollRef\} className="floating-clock-page-scroll"/);
+  assert.doesNotMatch(learning, /floating-clock-page-scroll[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?flex:\s*0 0 auto/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto/);
+  assert.match(css, /@media \(max-width:\s*767px\)[\s\S]*?\.floating-clock-shell\s*\{[^}]*padding-top:\s*max\(28px, env\(safe-area-inset-top, 0px\)\)/);
+});
+
+test("compact digits use natural-width measurement and are never shrunk to the pill's inner width", () => {
+  assert.match(overlay, /private static final class UnconstrainedCompactHost extends FrameLayout/);
+  assert.match(overlay, /measureChildWithMargins\([\s\S]*?MeasureSpec\.UNSPECIFIED[\s\S]*?child\.measure\(unspecified, unspecified\)/);
+  assert.match(overlay, /compactHost\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?WRAP_CONTENT[\s\S]*?Gravity\.CENTER/);
+  assert.match(overlay, /value\.setHorizontallyScrolling\(true\)/);
+  assert.match(overlay, /value\.setMaxWidth\(Integer\.MAX_VALUE\)/);
+  assert.match(overlay, /value\.setPadding\(dp\(2\), 0, dp\(4\), 0\)/);
+  assert.match(overlay, /private void requestCompactTextLayout\(\)[\s\S]*?value\.requestLayout\(\)[\s\S]*?compactRow\.requestLayout\(\)[\s\S]*?compactHost\.requestLayout\(\)/);
+  assert.match(overlay, /if \(!expanded \|\| value == null \|\| header == null/);
+  assert.doesNotMatch(overlay, /Math\.min\(maximumDigitPx, finalDigitPx\)/);
+  assert.doesNotMatch(overlay, /Math\.min\(96, Math\.round\(19f \* digitPct/);
+});
+
+test("successful native clock commands remain resolved when overlay or notification refresh fails", () => {
+  const applyCommand = between(service, "JSONObject applyCommand(JSONObject command)", "private boolean timerOrCountdownRunningChanged");
+  assert.match(applyCommand, /JSONObject state = engine\.command\(command\)/);
+  assert.match(applyCommand, /overlay\.refresh\(false\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /updateAlarm\(\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /updateOngoingNotification\(\)[\s\S]*?catch \(RuntimeException error\)/);
+  assert.match(applyCommand, /return state;/);
+});
+
+test("native command event delivery cannot reject a command after its state acknowledgement", () => {
+  const commandMethod = between(plugin, "public void command(PluginCall call)", "public void updateSettings(PluginCall call)");
+  assert.match(commandMethod, /call\.resolve\(response\);[\s\S]*?try \{\s*emitState\(state\);\s*\} catch \(RuntimeException error\)/);
+});
+
+test("Reset All and per-control resets persist the selected defaults through the settings controller", () => {
+  assert.match(panel, /onClick=\{\(\) => \{ setSizePreviewPct\(DEFAULT_CLOCK_SETTINGS\.sizePct\); void persistSettings\(\{ \.\.\.DEFAULT_CLOCK_SETTINGS/);
+  assert.match(panel, /const resetDigits = \(\) => void persistSettings\(/);
+  assert.match(controller, /async saveSettings\(settings: ClockSettings\): Promise<void>/);
+  assert.match(controller, /await NativeFloatingClock\.updateSettings\(patch\)/);
 });
 
 test("native overlay icons render through dedicated measured views instead of compound drawables", () => {
@@ -141,7 +176,8 @@ test("compact timer scales the logo, operation button, and digits as one measure
 test("compact window measures content tightly and excludes the hidden expanded panel", () => {
   const compactHeader = between(overlay, "private void buildViews()", "private void rebuildPanelContent(");
   assert.match(compactHeader, /header\.setPadding\(dp\(12\), dp\(6\), dp\(12\), dp\(6\)\)/);
-  assert.match(compactHeader, /header\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
+  assert.match(compactHeader, /compactHost\.addView\(compactRow, new FrameLayout\.LayoutParams\([\s\S]*?Gravity\.CENTER\)/);
+  assert.match(compactHeader, /header\.addView\(compactHost, new FrameLayout\.LayoutParams\([\s\S]*?MATCH_PARENT/);
   assert.match(compactHeader, /compactRow\.addView\(modeIcon/);
   assert.match(compactHeader, /compactRow\.addView\(timerAction/);
   assert.match(compactHeader, /compactRow\.addView\(value/);
@@ -158,7 +194,7 @@ test("master size uses one screen-safe scale for compact text and controls", () 
   assert.match(overlay, /screenHeight \* 0\.45f/);
   assert.match(overlay, /return Math\.max\(0\.50f,Math\.min\(2\.20f,requestedSizePct\/100f\)\)/);
   assert.match(overlay, /base\.textSize \* overallScale \* digitScale/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
+  assert.doesNotMatch(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.match(overlay, /applyCompactElementMetrics\(modeIcon/);
   assert.match(overlay, /applyCompactElementMetrics\(timerAction/);
   assert.match(store, /compactDigitSizePct/);
@@ -177,7 +213,7 @@ test("compact content is a centered horizontal row with scalable text and no ove
   assert.match(compactHeader, /value\.setMinEms\(0\)/);
   assert.match(compactHeader, /value\.setIncludeFontPadding\(false\)/);
   assert.match(compactHeader, /value\.setSingleLine\(true\)/);
-  assert.match(overlay, /COMPLEX_UNIT_SP, 96f/);
+  assert.doesNotMatch(overlay, /COMPLEX_UNIT_SP, 96f/);
   assert.doesNotMatch(compactHeader, /headerControls|Gravity\.START/);
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
 });
@@ -1086,11 +1122,12 @@ test("logo and operation button customization scales from the shared compact sca
   assert.match(hitTest, /parentTop \+ timerAction\.getTop\(\)/);
 });
 
-test("compact digit offsets follow effective scale and wrap-content measurement prevents clipping", () => {
+test("compact digit offsets follow effective scale and natural-width host prevents clipping", () => {
   const position = between(overlay, "private void applyDigitPosition(", "private int dp(int value)");
   assert.match(position, /computeCompactMetrics\(settings\)/);
   assert.match(position, /metrics\.digitOffsetX/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
+  assert.match(fit, /if \(!expanded \|\| value == null \|\| header == null/);
   assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
   assert.match(fit, /measuredHeight > availableHeight/);
 });test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {

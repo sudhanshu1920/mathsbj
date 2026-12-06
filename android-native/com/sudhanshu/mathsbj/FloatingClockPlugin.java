@@ -210,8 +210,15 @@ public final class FloatingClockPlugin extends Plugin {
                     startService(FloatingClockService.ACTION_UPDATE);
                 }
             }
-            call.resolve(toJs(state));
-            emitState(state);
+            JSObject response = toJs(state);
+            call.resolve(response);
+            // Listener delivery is advisory. A UI/event-dispatch failure after the
+            // state transition must never reject an already successful command.
+            try {
+                emitState(state);
+            } catch (RuntimeException error) {
+                android.util.Log.w("FloatingClockPlugin", "Clock state event could not be delivered.", error);
+            }
         } catch (IllegalArgumentException error) {
             call.reject(error.getMessage(), error);
         } catch (RuntimeException error) {

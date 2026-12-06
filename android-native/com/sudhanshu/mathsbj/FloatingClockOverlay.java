@@ -63,6 +63,7 @@ final class FloatingClockOverlay {
     private ScrollView panelScroll;
     private FrameLayout header;
     private LinearLayout compactRow;
+    private UnconstrainedCompactHost compactHost;
     private View expandedBalanceSpacer;
     private TextView value;
     private TextView date;
@@ -278,11 +279,11 @@ final class FloatingClockOverlay {
         this.modeIcon.setContentDescription(context.getString(R.string.floating_clock_mode_description, mode));
         if ("clock".equals(mode)) {
             java.text.DateFormat format = new SimpleDateFormat(timePattern(settings), Locale.getDefault());
-            value.setText(format.format(new Date()));
+            setCompactValueText(format.format(new Date()));
             date.setText(settings.optBoolean("showDate", false)
                 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date()) : "");
         } else {
-            value.setText(formatDuration(displayMs));
+            setCompactValueText(formatDuration(displayMs));
             date.setText("");
         }
         date.setVisibility(settings.optBoolean("showDate", false) && "clock".equals(mode) ? View.VISIBLE : View.GONE);
@@ -482,7 +483,9 @@ final class FloatingClockOverlay {
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(0);
         value.setMinEms(0);
-        value.setPadding(0, 0, 0, 0);
+        value.setHorizontallyScrolling(true);
+        value.setMaxWidth(Integer.MAX_VALUE);
+        value.setPadding(dp(2), 0, dp(4), 0);
         value.setFontFeatureSettings("tnum");
 
         compactRow = new LinearLayout(context);
@@ -501,8 +504,15 @@ final class FloatingClockOverlay {
         expandedBalanceSpacer = new View(context);
         expandedBalanceSpacer.setVisibility(View.GONE);
         compactRow.addView(expandedBalanceSpacer, new LinearLayout.LayoutParams(dp(62), dp(1)));
-        header.addView(compactRow, new FrameLayout.LayoutParams(
+        compactHost = new UnconstrainedCompactHost(context);
+        compactHost.setClipChildren(false);
+        compactHost.setClipToPadding(false);
+        compactHost.addView(compactRow, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        header.setClipChildren(false);
+        header.setClipToPadding(false);
+        header.addView(compactHost, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cardContainer.setMinimumWidth(0);
         cardContainer.setMinimumHeight(0);
         cardContainer.addView(header, new LinearLayout.LayoutParams(
@@ -1311,6 +1321,35 @@ final class FloatingClockOverlay {
         fitCompactDigitsToContainer();
     }
 
+    /** Measures the compact row at its natural width; the outer pill owns visual clipping. */
+    private static final class UnconstrainedCompactHost extends FrameLayout {
+        UnconstrainedCompactHost(Context context) {
+            super(context);
+            setClipChildren(false);
+            setClipToPadding(false);
+        }
+
+        @Override
+        protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed,
+                                               int parentHeightMeasureSpec, int heightUsed) {
+            int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            child.measure(unspecified, unspecified);
+        }
+    }
+
+    private void setCompactValueText(String text) {
+        if (value == null) return;
+        int previousLength = value.getText().length();
+        value.setText(text);
+        if (previousLength != text.length()) requestCompactTextLayout();
+    }
+
+    private void requestCompactTextLayout() {
+        if (value != null) value.requestLayout();
+        if (compactRow != null) compactRow.requestLayout();
+        if (compactHost != null) compactHost.requestLayout();
+    }
+
     private static final class CompactMetrics {
         final int widthPx, heightPx, cornerRadiusPx, digitTextPx, logoPx, buttonBoxPx, buttonIconPx;
         final int padH, padV, gap1, gap2;
@@ -1335,7 +1374,7 @@ final class FloatingClockOverlay {
         int width = Math.max(dp(48), Math.min(maxSafeWidth, Math.round(config.optInt("compactWidthDp", 144) * density * scale)));
         int height = Math.max(dp(20), Math.min(maxSafeHeight, Math.round(config.optInt("compactHeightDp", 40) * density * scale)));
         int digitPct = Math.max(40, Math.min(350, config.optInt("compactDigitSizePct", 100)));
-        int digitSp = Math.max(8, Math.min(96, Math.round(19f * digitPct / 100f)));
+        int digitSp = Math.max(8, Math.round(19f * digitPct / 100f));
         int digitPx = Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
             digitSp * scale, context.getResources().getDisplayMetrics()));
         int logoPct = Math.max(60, Math.min(180, config.optInt("compactLogoSizePct", 100)));
@@ -1372,8 +1411,11 @@ final class FloatingClockOverlay {
         timerAction.setScaleFactor(compactEffectiveScale(settings) * Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct",100))) / 100f);
         applyCompactControlCustomization(settings);
         value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, metrics.digitTextPx);
-        value.setMinWidth(0); value.setMinEms(0); value.setSingleLine(true); value.setMaxLines(1);
+        value.setMinWidth(0); value.setMinEms(0); value.setMaxWidth(Integer.MAX_VALUE);
+        value.setHorizontallyScrolling(true); value.setSingleLine(true); value.setMaxLines(1);
         value.setEllipsize(null); value.setIncludeFontPadding(false); value.setFontFeatureSettings("tnum");
+        value.setPadding(dp(2), 0, dp(4), 0);
+        requestCompactTextLayout();
         value.setTranslationX(metrics.digitOffsetX); value.setTranslationY(metrics.digitOffsetY);
         ViewGroup.LayoutParams dateParams = date.getLayoutParams();
         dateParams.width = metrics.widthPx;
@@ -1525,20 +1567,22 @@ final class FloatingClockOverlay {
         float digitScale = effectiveDigitPct / 100f;
         float finalDigitPx = base.textSize * overallScale * digitScale;
         float minimumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 8f * overallScale, context.getResources().getDisplayMetrics());
-        float maximumDigitPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 96f * overallScale, context.getResources().getDisplayMetrics());
-        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(minimumDigitPx, Math.min(maximumDigitPx, finalDigitPx)));
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(minimumDigitPx, finalDigitPx));
+        requestCompactTextLayout();
         if (expanded) {
             value.setPadding(0, 0, 0, 0);
             fitCompactDigitsToContainer();
         } else {
             value.setMinWidth(0);
             value.setMinEms(0);
-            value.setPadding(0, 0, 0, 0);
+            value.setPadding(dp(2), 0, dp(4), 0);
+            value.setMaxWidth(Integer.MAX_VALUE);
+            value.setHorizontallyScrolling(true);
             value.setSingleLine(true);
             value.setMaxLines(1);
             value.setEllipsize(null);
             value.setIncludeFontPadding(false);
-            value.requestLayout();
+            requestCompactTextLayout();
         }
         appliedCompactDigitSizePct = effectiveDigitPct;
         appliedCompactBaseSizePct = expanded ? safeWidgetSize : 100;
@@ -1632,7 +1676,9 @@ final class FloatingClockOverlay {
     }
 
     private void fitCompactDigitsToContainer() {
-        if (value == null || header == null || value.getText().length() == 0) return;
+        // Compact digits are measured naturally by UnconstrainedCompactHost. Only the
+        // expanded header may apply a fit-to-panel adjustment.
+        if (!expanded || value == null || header == null || value.getText().length() == 0) return;
         ViewGroup.LayoutParams layout = header.getLayoutParams();
         int headerWidth = layout != null && layout.width > 0 ? layout.width : header.getWidth();
         int headerHeight = layout != null && layout.height > 0 ? layout.height : header.getHeight();

@@ -180,12 +180,31 @@ public final class FloatingClockService extends Service {
 
     JSONObject applyCommand(JSONObject command) {
         JSONObject before = engine.getState();
+        // The command is the authoritative state transition. Once it succeeds, UI,
+        // alarm and notification refreshes are best-effort side effects and must not
+        // turn a successful Reset/Start/Pause into a rejected Capacitor promise.
         JSONObject state = engine.command(command);
-        if (overlay != null && overlay.isVisible()) overlay.refresh(false);
-        if ("countdown".equals(command.optString("type"))) updateAlarm();
+        if (overlay != null && overlay.isVisible()) {
+            try {
+                overlay.refresh(false);
+            } catch (RuntimeException error) {
+                android.util.Log.w("FloatingClockService", "Overlay refresh after command failed.", error);
+            }
+        }
+        if ("countdown".equals(command.optString("type"))) {
+            try {
+                updateAlarm();
+            } catch (RuntimeException error) {
+                android.util.Log.w("FloatingClockService", "Countdown alarm refresh after command failed.", error);
+            }
+        }
         if (!before.optString("mode").equals(state.optString("mode"))
             || timerOrCountdownRunningChanged(before, state)) {
-            updateOngoingNotification();
+            try {
+                updateOngoingNotification();
+            } catch (RuntimeException error) {
+                android.util.Log.w("FloatingClockService", "Notification refresh after command failed.", error);
+            }
         }
         return state;
     }
