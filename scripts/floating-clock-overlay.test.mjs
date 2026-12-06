@@ -1160,7 +1160,7 @@ test("native icon and waveform drawing reuse paths and bounds with refined glyph
 });
 
 test("Learning Floating Clock page aligns and polishes controls with countdown icons", () => {
-  assert.match(css, /\.floating-clock-page-scroll > \.app-topbar-page\s*\{\s*width:\s*min\(100%,\s*64rem\);\s*margin-inline:\s*auto;\s*margin-bottom:\s*0\.75rem;/);
+  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?position:\s*sticky[\s\S]*?top:\s*env\(safe-area-inset-top, 0px\)/);
   assert.match(css, /\.floating-clock-section\s*\{[^}]*linear-gradient/s);
   assert.match(css, /\.floating-clock-subcard\s*\{/);
   assert.match(panel, /state\.mode === 'clock' \? <Clock size=\{13\} \/> : state\.mode === 'countdown' \? <Hourglass size=\{13\} \/> : <Timer size=\{13\} \/>/);
