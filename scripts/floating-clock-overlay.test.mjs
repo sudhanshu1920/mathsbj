@@ -727,18 +727,19 @@ test("compact and expanded headers share the centered compact row without traili
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
   assert.doesNotMatch(overlay, /TransitionManager|ChangeBounds/);
-});test("Floating Clock keeps a bounded viewport and one isolated scroll surface", () => {
-  assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?scrollContainer\.scrollTop = 0/);
+});test("Floating Clock uses the normal app page scroll with a flowing header", () => {
+  assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?pageScrollContainer\?\.scrollTo\(\{ top: 0, behavior: 'auto' \}\)/);
   assert.match(learning, /className="floating-clock-shell"/);
   assert.match(learning, /className="floating-clock-page-scroll"/);
-  assert.match(css, /\.app-frame-scroll:has\(\.floating-clock-shell\)[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
   assert.match(index, /app-frame-scroll\$\{tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
-  assert.match(css, /\.app-frame-scroll--floating-clock[\s\S]*?padding-top:\s*0 !important[\s\S]*?overflow:\s*hidden/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column[\s\S]*?height:\s*100dvh[\s\S]*?overflow-y:\s*auto/);
+  assert.match(css, /\.app-frame-scroll--floating-clock > div[\s\S]*?max-width:\s*none/);
+  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?min-height:\s*100%[\s\S]*?overflow:\s*visible/);
+  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?position:\s*static/);
+  assert.doesNotMatch(css.slice(css.indexOf(".floating-clock-shell {"), css.indexOf(".floating-clock-page-scroll > .floating-clock-page")), /height:\s*100dvh|overflow-y:\s*auto|position:\s*(?:sticky|fixed)/);
   assert.match(index, /tab === 'learn' && learningState\.activeTopic === 'floating-clock'[\s\S]*?w-full max-w-none mx-auto px-0/);
   assert.match(css, /container-name:\s*floating-clock-page/);
   assert.match(css, /@container floating-clock-page \(min-width:\s*48rem\)/);
-  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?flex:\s*0 0 auto[\s\S]*?min-height:\s*auto[\s\S]*?overflow:\s*visible/);
+  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?overflow:\s*visible/);
 });
 
 test("native overlay renders each custom icon in its own centered nonzero viewport", () => {
