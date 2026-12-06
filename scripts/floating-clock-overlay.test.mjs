@@ -559,10 +559,10 @@ test("Learning Mode page readout stays independent from native compact overlay s
     assert.doesNotMatch(readout, new RegExp("settings\\." + key));
   }
   assert.ok(readout.includes("inline-flex w-auto min-w-[168px] max-w-full"));
-  assert.match(readout, /overflow-hidden whitespace-nowrap rounded-full/);
-  assert.match(panel, /formatClockTime\\(new Date\\(\\), settings\\.use24h, settings\\.showSeconds\\)/);
-  assert.match(panel, /state\\.mode === 'clock' && settings\\.showDate/);
-  assert.match(css, /\\.floating-clock-page \\.floating-clock-mode-readout/);
+  assert.ok(readout.includes("overflow-hidden whitespace-nowrap rounded-full"));
+  assert.ok(panel.includes("formatClockTime(new Date(), settings.use24h, settings.showSeconds)"));
+  assert.ok(panel.includes("state.mode === 'clock' && settings.showDate"));
+  assert.ok(css.includes(".floating-clock-page .floating-clock-mode-readout"));
 });
 
 test("compact appearance settings do not scale or dim the expanded floating panel", () => {
@@ -1170,7 +1170,7 @@ test("Learning Floating Clock page aligns and polishes controls with countdown i
   assert.match(panel, /min-w-\[2\.6rem\] items-center justify-center rounded-full/);
   assert.match(panel, /className="h-8 shrink-0 rounded-lg px-2\.5 text-xs font-medium"/);
   assert.match(panel, /className="h-9 min-w-\[5\.75rem\]/);
-  assert.match(panel, /className="h-9 rounded-xl px-3 text-xs font-semibold"/);
+  assert.match(panel, /className="h-9 rounded-xl border border-slate-200\/80 bg-white px-3\.5 py-2 text-xs font-medium/);
   assert.match(panel, /className="h-9 min-w-\[4\.75rem\]/);
   assert.match(panel, /className="h-9 min-w-\[5\.25rem\].*aria-label=\{strings\.reset\}><RotateCcw size=\{15\} \/>{strings\.reset}/);
   assert.match(css, /\.floating-clock-page \.floating-clock-mode-readout/);
