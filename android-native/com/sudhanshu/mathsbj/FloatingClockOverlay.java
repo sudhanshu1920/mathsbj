@@ -1663,10 +1663,11 @@ final class FloatingClockOverlay {
         header.getLocationInWindow(headerLocation);
         float baseLeft = elementLocation[0] - headerLocation[0] - element.getTranslationX();
         float baseTop = elementLocation[1] - headerLocation[1] - element.getTranslationY();
-        float insetX = (expandedButtonRange ? 0f : header.getPaddingLeft()) + dp(2) * widgetScale;
-        float insetY = (expandedButtonRange ? 0f : header.getPaddingTop()) + dp(2) * widgetScale;
-        float trailingInsetX = (expandedButtonRange ? 0f : header.getPaddingRight()) + dp(2) * widgetScale;
-        float trailingInsetY = (expandedButtonRange ? 0f : header.getPaddingBottom()) + dp(2) * widgetScale;
+        float edgeInset = dp(expandedButtonRange ? 1 : 2) * widgetScale;
+        float insetX = (expandedButtonRange ? 0f : header.getPaddingLeft()) + edgeInset;
+        float insetY = (expandedButtonRange ? 0f : header.getPaddingTop()) + edgeInset;
+        float trailingInsetX = (expandedButtonRange ? 0f : header.getPaddingRight()) + edgeInset;
+        float trailingInsetY = (expandedButtonRange ? 0f : header.getPaddingBottom()) + edgeInset;
         float minimumX = insetX - baseLeft;
         float maximumX = headerWidth - trailingInsetX - baseLeft - targetWidth;
         float minimumY = insetY - baseTop;
