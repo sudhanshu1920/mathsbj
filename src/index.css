@@ -4513,3 +4513,24 @@ html.desktop-mode .study-mode-page {
   }
 }
 
+
+
+/* Keep the Learning Mode readout independent from native overlay dimensions and offsets. */
+.floating-clock-page .floating-clock-mode-readout {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 10.5rem;
+  max-width: 100%;
+  gap: 0.75rem !important;
+}
+.floating-clock-page .floating-clock-mode-readout-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.floating-clock-modes [role="tablist"],
+.floating-clock-modes [role="tab"] {
+  min-width: 0;
+}
+.floating-clock-modes [role="tab"] {
+  white-space: nowrap;
+}
