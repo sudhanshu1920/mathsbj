@@ -157,13 +157,17 @@ final class FloatingClockEngine {
             timer.put("laps", new JSONArray());
         } else if ("compactCycle".equals(action)) {
             if (running) {
-                // Compact Stop freezes elapsed time; the next Start resumes it.
+                // Keep the stopped value visible, but mark this run complete so
+                // the next compact Start begins a fresh run from 00:00.
                 timer.put("accumulatedMs", timerElapsed(timer, now));
                 timer.put("startedAtMs", JSONObject.NULL);
                 timer.put("running", false);
-                timer.put("stopped", false);
+                timer.put("stopped", true);
             } else {
-                // Resume from the exact elapsed value preserved by Compact Stop.
+                // Compact Start is always a fresh run. Expanded Pause remains
+                // resumable because it uses the separate "pause" action.
+                timer.put("accumulatedMs", 0L);
+                timer.put("laps", new JSONArray());
                 timer.put("startedAtMs", now);
                 timer.put("running", true);
                 timer.put("stopped", false);
