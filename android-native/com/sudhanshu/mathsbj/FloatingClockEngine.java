@@ -58,7 +58,7 @@ final class FloatingClockEngine {
         JSONObject defaults = copy(settings);
         for (String key : new String[] {
             "sizePct", "compactDigitSizePct", "compactDigitOffsetXDp", "compactDigitOffsetYDp",
-            "compactLogoSizePct", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
+            "compactLogoSizePct", "compactLogoVisible", "compactLogoOffsetXDp", "compactLogoOffsetYDp",
             "compactButtonSizePct", "compactButtonOffsetXDp", "compactButtonOffsetYDp",
             "expandedDigitOffsetXDp", "expandedDigitOffsetYDp", "compactWidthDp", "compactHeightDp", "cornerRadiusDp",
             "opacityPct", "theme", "showSeconds", "use24h", "showDate",

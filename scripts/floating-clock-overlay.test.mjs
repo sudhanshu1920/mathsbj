@@ -601,7 +601,7 @@ test("compact digit typography has no asymmetric reserved blank space", () => {
   assert.match(sizing, /value\.setPadding\(0, 0, 0, 0\)/);
   assert.doesNotMatch(sizing, /leftInset|rightInset/);
 });test("compact logo and operation button expose independent persistent size and X/Y controls", () => {
-  for (const key of ["compactLogoSizePct","compactLogoOffsetXDp","compactLogoOffsetYDp","compactButtonSizePct","compactButtonOffsetXDp","compactButtonOffsetYDp"]) {
+  for (const key of ["compactLogoSizePct","compactLogoVisible","compactLogoOffsetXDp","compactLogoOffsetYDp","compactButtonSizePct","compactButtonOffsetXDp","compactButtonOffsetYDp"]) {
     assert.match(types, new RegExp(key)); assert.match(store, new RegExp(key));
     assert.match(controller, new RegExp(key)); assert.match(panel, new RegExp(key));
   }
@@ -609,8 +609,39 @@ test("compact digit typography has no asymmetric reserved blank space", () => {
   assert.match(controls, /applyCompactElementMetrics\(modeIcon/);
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
+  assert.match(controls, /settings\.optBoolean\("compactLogoVisible", true\)/);
+  assert.ok(controls.includes("targetLogoVisibility = logoVisible ? View.VISIBLE : View.GONE"));
+  assert.ok(controls.includes("modeIcon.setVisibility(targetLogoVisibility)"));
+  assert.match(controls, /targetHeader\.post\(\(\) -> \{[\s\S]*?applyCompactControlCustomization\(engine\.getSettings\(\)\)/);
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
+  assert.match(panel, /Logo visibility/);
+  assert.match(panel, /checked=\{settings\.compactLogoVisible\}/);
   assert.match(panel, /Reset Logo/); assert.match(panel, /Reset Button/);
+});
+test("compact operation-button position limits stay synchronized and native movement stays inside the capsule", () => {
+  assert.match(panel, /compactButtonOffsetXDp, -120, 120, 1/);
+  assert.match(panel, /compactButtonOffsetYDp, -60, 60, 1/);
+  assert.match(controller, /compactButtonOffsetXDp: boundedInteger\(settings\.compactButtonOffsetXDp, 0, -120, 120\)/);
+  assert.match(controller, /compactButtonOffsetYDp: boundedInteger\(settings\.compactButtonOffsetYDp, 0, -60, 60\)/);
+  assert.match(store, /compactButtonOffsetXDp", 0\), -120, 120/);
+  assert.match(store, /compactButtonOffsetYDp", 0\), -60, 60/);
+  assert.match(overlay, /Math\.max\(-120, Math\.min\(120, settings\.optInt\("compactButtonOffsetXDp"/);
+  assert.match(overlay, /Math\.max\(-60, Math\.min\(60, settings\.optInt\("compactButtonOffsetYDp"/);
+  assert.match(overlay, /getLocationInWindow\(elementLocation\)/);
+  assert.ok(overlay.includes("trailingInsetX = (expandedButtonRange ? 0f : header.getPaddingRight()) + edgeInset"));
+  assert.ok(overlay.includes("headerWidth - trailingInsetX - baseLeft - targetWidth"));
+  assert.ok(overlay.includes("trailingInsetY = (expandedButtonRange ? 0f : header.getPaddingBottom()) + edgeInset"));
+  assert.ok(overlay.includes("headerHeight - trailingInsetY - baseTop - targetHeight"));
+  assert.match(overlay, /dp\(expandedButtonRange \? 1 : 2\)/);
+});
+test("compact logo visibility defaults on and persists through the native settings allowlist", () => {
+  assert.match(types, /compactLogoVisible: true/);
+  assert.match(controller, /compactLogoVisible: typeof settings\.compactLogoVisible === 'boolean' \? settings\.compactLogoVisible : true/);
+  assert.match(store, /settings\.put\("compactLogoVisible", true\)/);
+  assert.match(store, /stored\.optBoolean\("compactLogoVisible", true\)/);
+  assert.match(engine, /"compactLogoSizePct", "compactLogoVisible", "compactLogoOffsetXDp"/);
+  assert.match(service, /engine\.updateSettings\(patch, false\)/);
+  assert.match(store, /prefs\(context\)\.edit\(\)\.putString\(KEY_SETTINGS, safeSettings\.toString\(\)\)\.apply\(\)/);
 });
 test("compact child customization uses scaled offsets without mutating window position", () => {
   const controls = between(overlay, "private void applyCompactControlCustomization(", "private void applyDigitPosition(");
