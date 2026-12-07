@@ -610,7 +610,8 @@ test("compact digit typography has no asymmetric reserved blank space", () => {
   assert.match(controls, /applyCompactElementMetrics\(timerAction/);
   assert.match(controls, /setTranslationX/); assert.match(controls, /setTranslationY/);
   assert.match(controls, /settings\.optBoolean\("compactLogoVisible", true\)/);
-  assert.match(controls, /targetLogoVisibility = logoVisible ? View\\.VISIBLE : View\\.GONE/);\n  assert.match(controls, /modeIcon\\.setVisibility\\(targetLogoVisibility\\)/);
+  assert.match(controls, /targetLogoVisibility = logoVisible ? View\\.VISIBLE : View\\.GONE/);
+  assert.match(controls, /modeIcon\\.setVisibility\\(targetLogoVisibility\\)/);
   assert.match(controls, /header\.post\(\(\) -> \{[\s\S]*?applyCompactControlCustomization\(engine\.getSettings\(\)\)/);
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(panel, /Logo visibility/);
@@ -627,8 +628,10 @@ test("compact operation-button position limits stay synchronized and native move
   assert.match(overlay, /Math\.max\(-120, Math\.min\(120, settings\.optInt\("compactButtonOffsetXDp"/);
   assert.match(overlay, /Math\.max\(-60, Math\.min\(60, settings\.optInt\("compactButtonOffsetYDp"/);
   assert.match(overlay, /getLocationInWindow\(elementLocation\)/);
-  assert.match(overlay, /headerWidth - header\.getPaddingRight\(\)[\s\S]*?targetWidth/);
-  assert.match(overlay, /headerHeight - header\.getPaddingBottom\(\)[\s\S]*?targetHeight/);
+  assert.match(overlay, /trailingInsetX = \\(expandedButtonRange \\? 0f : header\\.getPaddingRight\\(\\)\\) \\+ edgeInset/);
+  assert.match(overlay, /headerWidth - trailingInsetX - baseLeft - targetWidth/);
+  assert.match(overlay, /trailingInsetY = \\(expandedButtonRange \\? 0f : header\\.getPaddingBottom\\(\\)\\) \\+ edgeInset/);
+  assert.match(overlay, /headerHeight - trailingInsetY - baseTop - targetHeight/);
   assert.match(overlay, /dp\(expandedButtonRange \? 1 : 2\)/);
 });
 test("compact logo visibility defaults on and persists through the native settings allowlist", () => {
