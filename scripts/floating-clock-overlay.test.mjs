@@ -612,7 +612,7 @@ test("compact digit typography has no asymmetric reserved blank space", () => {
   assert.match(controls, /settings\.optBoolean\("compactLogoVisible", true\)/);
   assert.ok(controls.includes("targetLogoVisibility = logoVisible ? View.VISIBLE : View.GONE"));
   assert.ok(controls.includes("modeIcon.setVisibility(targetLogoVisibility)"));
-  assert.match(controls, /header\.post\(\(\) -> \{[\s\S]*?applyCompactControlCustomization\(engine\.getSettings\(\)\)/);
+  assert.match(controls, /targetHeader\.post\(\(\) -> \{[\s\S]*?applyCompactControlCustomization\(engine\.getSettings\(\)\)/);
   assert.match(overlay, /command\(mode, "compactCycle"\)/);
   assert.match(panel, /Logo visibility/);
   assert.match(panel, /checked=\{settings\.compactLogoVisible\}/);
