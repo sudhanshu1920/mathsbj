@@ -76,9 +76,17 @@ public final class FloatingClockService extends Service {
             if (engine == null) return;
             PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
             boolean interactive = power == null || power.isInteractive();
-            if (overlay != null && overlay.isVisible() && interactive) overlay.refresh();
+            if (overlay != null && overlay.isVisible() && interactive) {
+                try {
+                    overlay.refresh();
+                } catch (RuntimeException error) {
+                    handleOverlayRefreshFailure(error);
+                }
+            }
+            // The WebView maintains its own display clock. Emitting a native state
+            // event on every tick caused a bridge round-trip and settings readback
+            // every second even when no clock state had changed.
             JSONObject state = engine.getState();
-            if (interactive) FloatingClockPlugin.emitState(state);
             JSONObject countdown = state.optJSONObject("countdown");
             if (countdown != null && countdown.optBoolean("running", false)
                 && countdown.optLong("endsAtMs", Long.MAX_VALUE) <= SystemClock.elapsedRealtime()) {
@@ -91,6 +99,28 @@ public final class FloatingClockService extends Service {
             handler.postDelayed(this, overlay != null && overlay.isVisible() && interactive ? TICK_MS : 30_000L);
         }
     };
+
+    private void handleOverlayRefreshFailure(RuntimeException error) {
+        android.util.Log.e("FloatingClockService",
+            "Floating Clock overlay refresh failed; detaching the invalid overlay while preserving timer state.", error);
+        FloatingClockOverlay failedOverlay = overlay;
+        overlay = null;
+        if (failedOverlay != null) {
+            try {
+                failedOverlay.dismiss();
+            } catch (RuntimeException cleanupError) {
+                error.addSuppressed(cleanupError);
+                android.util.Log.e("FloatingClockService", "Floating Clock overlay cleanup also failed.", cleanupError);
+            }
+        }
+        if (engine != null) engine.setVisible(false);
+        FloatingClockPlugin.emitVisibility(false);
+        try {
+            updateOngoingNotification();
+        } catch (RuntimeException notificationError) {
+            android.util.Log.w("FloatingClockService", "Notification refresh after overlay failure failed.", notificationError);
+        }
+    }
 
     @Override public void onCreate() {
         super.onCreate();
