@@ -20,6 +20,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
+
 @CapacitorPlugin(
     name = "FloatingClock",
     permissions = {
@@ -28,12 +30,12 @@ import org.json.JSONObject;
 )
 public final class FloatingClockPlugin extends Plugin {
     private static final Object OPEN_EVENT_LOCK = new Object();
-    private static volatile FloatingClockPlugin activePlugin;
+    private static volatile WeakReference<FloatingClockPlugin> activePlugin = new WeakReference<>(null);
     private static boolean pendingOpenFloatingClock;
 
     @Override public void load() {
         synchronized (OPEN_EVENT_LOCK) {
-            activePlugin = this;
+            activePlugin = new WeakReference<>(this);
             if (pendingOpenFloatingClock) {
                 pendingOpenFloatingClock = false;
                 notifyListeners("openFloatingClock", new JSObject(), true);
@@ -43,13 +45,13 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         call.resolve(permissionStatus());
     }
 
     @PluginMethod
     public void requestOverlayPermission(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         if (StudyModeManager.hasOverlayPermission(getContext())) {
             call.resolve();
             return;
@@ -67,7 +69,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -108,7 +110,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void requestExactAlarmPermission(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         if (StudyModeManager.hasExactAlarmPermission(getContext())) {
             call.resolve();
             return;
@@ -130,7 +132,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void show(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         if (!StudyModeManager.hasOverlayPermission(getContext())) {
             call.reject("Allow Display over other apps before showing the Floating Clock.");
             return;
@@ -151,7 +153,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void hide(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         try {
             FloatingClockService active = FloatingClockService.activeInstance;
             if (active != null) {
@@ -169,7 +171,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void stopAll(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         try {
             FloatingClockService active = FloatingClockService.activeInstance;
             if (active != null) {
@@ -186,19 +188,19 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void getState(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
     }
 
     @PluginMethod
     public void getSettings(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         call.resolve(toJs(FloatingClockEngine.get(getContext()).getSettings()));
     }
 
     @PluginMethod
     public void command(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         try {
             FloatingClockService active = FloatingClockService.activeInstance;
             JSONObject state;
@@ -228,7 +230,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     @PluginMethod
     public void updateSettings(PluginCall call) {
-        activePlugin = this;
+        activePlugin = new WeakReference<>(this);
         try {
             FloatingClockService active = FloatingClockService.activeInstance;
             if (active != null) {
@@ -265,14 +267,14 @@ public final class FloatingClockPlugin extends Plugin {
     }
 
     static void emitState(JSONObject state) {
-        FloatingClockPlugin plugin = activePlugin;
+        FloatingClockPlugin plugin = activePlugin.get();
         if (plugin == null) return;
         try { plugin.notifyListeners("stateChanged", new JSObject(state.toString())); }
         catch (JSONException error) { android.util.Log.e("FloatingClockPlugin", "State event could not be serialized.", error); }
     }
 
     static void emitCountdownFinished(JSONObject state) {
-        FloatingClockPlugin plugin = activePlugin;
+        FloatingClockPlugin plugin = activePlugin.get();
         if (plugin == null) return;
         try { plugin.notifyListeners("countdownFinished", new JSObject(state.toString())); }
         catch (JSONException error) { android.util.Log.e("FloatingClockPlugin", "Countdown event could not be serialized.", error); }
@@ -280,7 +282,7 @@ public final class FloatingClockPlugin extends Plugin {
 
     static void emitOpenFloatingClock() {
         synchronized (OPEN_EVENT_LOCK) {
-            FloatingClockPlugin plugin = activePlugin;
+            FloatingClockPlugin plugin = activePlugin.get();
             if (plugin == null) {
                 pendingOpenFloatingClock = true;
                 return;
@@ -290,13 +292,13 @@ public final class FloatingClockPlugin extends Plugin {
     }
 
     static void emitNavigateToHome() {
-        FloatingClockPlugin plugin = activePlugin;
+        FloatingClockPlugin plugin = activePlugin.get();
         if (plugin == null) return;
         plugin.notifyListeners("navigateToHome", new JSObject(), true);
     }
 
     static void emitVisibility(boolean visible) {
-        FloatingClockPlugin plugin = activePlugin;
+        FloatingClockPlugin plugin = activePlugin.get();
         if (plugin == null) return;
         try {
             JSONObject state = FloatingClockEngine.get(plugin.getContext()).setVisible(visible);
