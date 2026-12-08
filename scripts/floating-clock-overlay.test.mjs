@@ -1320,3 +1320,18 @@ test("React-originated patches do not echo while expanded-overlay setting change
   assert.match(overlay, /new JSONObject\(\)\.put\("lockPosition",[\s\S]*?\), true\)/);
   assert.match(overlay, /new JSONObject\(\)\.put\("snapToEdge", enabled\), true\)/);
 });
+
+
+test("native service ticks do not broadcast unchanged state through the Capacitor bridge", () => {
+  const tick = between(service, "private final Runnable tick = new Runnable()", "@Override public void onCreate()");
+  assert.match(tick, /overlay\.refresh\(\)/);
+  assert.doesNotMatch(tick, /FloatingClockPlugin\.emitState\(state\)/);
+  assert.match(tick, /handleOverlayRefreshFailure\(error\)/);
+  assert.match(service, /private void handleOverlayRefreshFailure\(RuntimeException error\)/);
+});
+
+test("static Floating Clock plugin callbacks do not strongly retain the Capacitor plugin or Activity", () => {
+  assert.match(plugin, /WeakReference<FloatingClockPlugin> activePlugin/);
+  assert.doesNotMatch(plugin, /private static volatile FloatingClockPlugin activePlugin/);
+  assert.match(plugin, /FloatingClockPlugin plugin = activePlugin\.get\(\)/);
+});
