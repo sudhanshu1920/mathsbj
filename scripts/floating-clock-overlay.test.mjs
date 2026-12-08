@@ -1320,3 +1320,11 @@ test("React-originated patches do not echo while expanded-overlay setting change
   assert.match(overlay, /new JSONObject\(\)\.put\("lockPosition",[\s\S]*?\), true\)/);
   assert.match(overlay, /new JSONObject\(\)\.put\("snapToEdge", enabled\), true\)/);
 });
+
+
+test("ACTION_SHOW promotes the foreground service before constructing the WindowManager overlay", () => {
+  const showAction = between(service, 'else if (ACTION_SHOW.equals(action)) {', 'else if (ACTION_OPEN_APP.equals(action))');
+  assert.ok(showAction.indexOf('startForegroundSafely();') >= 0, "ACTION_SHOW must promote its foreground service");
+  assert.ok(showAction.indexOf('startForegroundSafely();') < showAction.indexOf('showOverlay();'),
+    "foreground promotion must happen before overlay view construction and attachment");
+});
