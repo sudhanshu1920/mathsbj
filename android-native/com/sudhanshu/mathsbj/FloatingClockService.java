@@ -237,6 +237,10 @@ public final class FloatingClockService extends Service {
                 FloatingClockPlugin.emitVisibility(false);
             } else {
                 engine.setVisible(true);
+                // ACTION_SHOW is launched with startForegroundService() on Android O+.
+                // Promote before constructing/attaching the WindowManager overlay so
+                // expensive view creation cannot consume the foreground-start deadline.
+                startForegroundSafely();
                 showOverlay();
                 FloatingClockPlugin.emitVisibility(overlay != null && overlay.isVisible());
             }
