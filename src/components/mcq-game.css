@@ -1,4 +1,4 @@
-/* Math Racer — Touch-to-Answer Arcade Car Game */
+/* Math Racer — Real 4-Lane Left/Right Arcade Racing Game */
 .mcq-game-shell.car-game-shell {
   position: fixed;
   z-index: 10000;
@@ -18,178 +18,31 @@
 
 .car-game-stage {
   position: relative;
-  container: car-stage / inline-size;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(180deg, #0b1930 0%, #112645 34%, #0f172a 62%, #09111d 100%);
+  background: linear-gradient(180deg, #0b1930 0%, #102442 40%, #09111d 100%);
   outline: none;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Sky & Horizon */
-.car-game-sky {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 36%;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-
-.car-game-horizon-glow {
-  position: absolute;
-  left: 50%;
-  bottom: -24px;
-  width: 120%;
-  height: 110px;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgb(56 189 248 / 0.36) 0%, rgb(14 165 233 / 0.14) 44%, transparent 72%);
-}
-
-.car-game-skyline {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 46px;
-  opacity: 0.32;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      #1e3a5f 0 18px,
-      transparent 18px 26px,
-      #162c4a 26px 52px,
-      transparent 52px 60px,
-      #204068 60px 84px,
-      transparent 84px 96px
-    );
-  clip-path: polygon(0 100%, 0 42%, 8% 42%, 8% 18%, 16% 18%, 16% 52%, 27% 52%, 27% 8%, 35% 8%, 35% 38%, 49% 38%, 49% 22%, 58% 22%, 58% 48%, 68% 48%, 68% 12%, 78% 12%, 78% 44%, 89% 44%, 89% 24%, 100% 24%, 100% 100%);
-}
-
-/* Racing Road & Rumble Curbs */
-.car-game-track-wrap {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.car-game-curb {
-  width: clamp(10px, 2.2vw, 22px);
-  height: 100%;
-  background: repeating-linear-gradient(
-    180deg,
-    #ef4444 0 28px,
-    #f8fafc 28px 56px
-  );
-  background-size: 100% 56px;
-  box-shadow: 0 0 16px rgb(15 23 42 / 0.75);
-}
-
-.car-game-road {
-  position: relative;
-  flex: 1 1 auto;
-  max-width: 960px;
-  height: 100%;
-  background:
-    linear-gradient(90deg, rgb(255 255 255 / 0.1) 0 2px, transparent 2px calc(100% - 2px), rgb(255 255 255 / 0.1) calc(100% - 2px)),
-    linear-gradient(180deg, #1b2434 0%, #161f2e 45%, #111827 100%);
-  box-shadow: inset 0 0 42px rgb(2 6 23 / 0.55);
-  overflow: hidden;
-}
-
-.car-game-lane-dashes {
-  position: absolute;
-  inset: 0;
-  background-image:
-    repeating-linear-gradient(180deg, rgb(226 232 240 / 0.34) 0 34px, transparent 34px 72px);
-  background-size: 4px 72px;
-  background-repeat: repeat-y;
-  background-position: 50% 0;
-}
-
-@container car-stage (inline-size >= 680px) {
-  .car-game-lane-dashes {
-    background-image:
-      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.32) 0 34px, transparent 34px 72px),
-      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.36) 0 34px, transparent 34px 72px),
-      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.32) 0 34px, transparent 34px 72px);
-    background-position: 25% 0, 50% 0, 75% 0;
-  }
-}
-
-.car-game-speed-streaks {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 32px, rgb(56 189 248 / 0.36) 32px 60px, transparent 60px 110px);
-  background-size: 3px 110px;
-  transition: opacity 180ms ease;
-}
-
-.car-game-stage.is-correct-boost .car-game-speed-streaks {
-  opacity: 0.72;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .car-game-stage.is-racing .car-game-lane-dashes,
-  .car-game-stage.is-correct-boost .car-game-lane-dashes {
-    animation: car-road-scroll 0.58s linear infinite;
-  }
-  .car-game-stage.is-racing .car-game-curb,
-  .car-game-stage.is-correct-boost .car-game-curb {
-    animation: car-curb-scroll 0.45s linear infinite;
-  }
-  .car-game-stage.is-correct-boost .car-game-lane-dashes {
-    animation-duration: 0.24s;
-  }
-  .car-game-stage.is-correct-boost .car-game-curb {
-    animation-duration: 0.19s;
-  }
-  .car-game-stage.is-correct-boost .car-game-speed-streaks {
-    animation: car-streak-scroll 0.22s linear infinite;
-  }
-}
-
-@keyframes car-road-scroll {
-  from { background-position-y: 0; }
-  to { background-position-y: 72px; }
-}
-
-@keyframes car-curb-scroll {
-  from { background-position-y: 0; }
-  to { background-position-y: 56px; }
-}
-
-@keyframes car-streak-scroll {
-  from { background-position-y: 0; }
-  to { background-position-y: 110px; }
-}
-
-.car-game-curb {
-  will-change: background-position;
-}
-
 /* HUD Topbar */
 .car-game-hud {
   position: relative;
-  z-index: 12;
+  z-index: 16;
   flex: 0 0 auto;
   padding:
-    max(env(safe-area-inset-top, 0px), 8px)
+    max(env(safe-area-inset-top, 0px), 6px)
     max(env(safe-area-inset-right, 0px), 10px)
     6px
     max(env(safe-area-inset-left, 0px), 10px);
-  background: linear-gradient(180deg, rgb(7 17 31 / 0.94) 0%, rgb(11 25 48 / 0.84) 100%);
-  border-bottom: 1px solid rgb(56 189 248 / 0.26);
-  backdrop-filter: blur(10px);
+  background: rgb(7 17 31 / 0.94);
+  border-bottom: 1px solid rgb(56 189 248 / 0.28);
 }
 
 .car-game-hud-row {
@@ -197,8 +50,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 8px;
-  max-width: 1040px;
+  gap: 5px 8px;
+  max-width: 1060px;
   margin: 0 auto;
 }
 
@@ -206,62 +59,42 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px 5px;
   min-width: 0;
   flex: 1 1 auto;
-  justify-content: center;
 }
 
 .car-hud-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
-  padding: 2px 8px;
+  min-height: 26px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  background: rgb(15 23 42 / 0.86);
-  border: 1px solid rgb(148 163 184 / 0.26);
+  background: rgb(15 23 42 / 0.88);
+  border: 1px solid rgb(148 163 184 / 0.28);
   color: #f8fafc;
 }
 
-.car-hud-chip--score {
-  color: #fde047;
-  border-color: rgb(250 204 21 / 0.45);
-}
-
-.car-hud-chip--correct {
-  color: #4ade80;
-  border-color: rgb(74 222 128 / 0.42);
-}
-
-.car-hud-chip--wrong {
-  color: #fb7185;
-  border-color: rgb(251 113 133 / 0.42);
-}
-
-.car-hud-chip--level {
-  color: #38bdf8;
-  border-color: rgb(56 189 248 / 0.42);
-}
-
-.car-hud-chip--timer {
-  color: #e0f2fe;
-  border-color: rgb(56 189 248 / 0.5);
-}
-
+.car-hud-chip--score { color: #fde047; border-color: rgb(250 204 21 / 0.45); }
+.car-hud-chip--correct { color: #4ade80; border-color: rgb(74 222 128 / 0.42); }
+.car-hud-chip--wrong { color: #fb7185; border-color: rgb(251 113 133 / 0.42); }
+.car-hud-chip--level { color: #38bdf8; border-color: rgb(56 189 248 / 0.42); }
+.car-hud-chip--timer { color: #e0f2fe; border-color: rgb(56 189 248 / 0.5); }
 .car-hud-chip--timer.is-low-time {
   color: #fecaca;
-  background: rgb(127 29 29 / 0.78);
+  background: rgb(127 29 29 / 0.82);
   border-color: #f87171;
 }
 
 .car-hud-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .car-hud-icon-btn,
@@ -269,19 +102,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0 10px;
-  border-radius: 12px;
+  gap: 4px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 11px;
   border: 1px solid rgb(148 163 184 / 0.34);
-  background: rgb(15 23 42 / 0.88);
+  background: rgb(15 23 42 / 0.9);
   color: #f8fafc;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
 @media (pointer: coarse) {
@@ -292,19 +124,9 @@
   }
 }
 
-.car-hud-icon-btn:focus-visible,
-.car-hud-btn:focus-visible,
-.car-option-car:focus-visible,
-.car-primary-btn:focus-visible,
-.car-secondary-btn:focus-visible {
-  outline: 3px solid #38bdf8;
-  outline-offset: 2px;
-}
-
 .car-hud-btn--submit {
   background: linear-gradient(135deg, #0284c7, #06b6d4);
   border-color: #7dd3fc;
-  color: #ffffff;
 }
 
 .car-hud-btn:disabled,
@@ -314,9 +136,9 @@
 }
 
 .car-hud-progress-track {
-  max-width: 1040px;
+  max-width: 1060px;
   height: 5px;
-  margin: 7px auto 0;
+  margin: 6px auto 0;
   border-radius: 999px;
   overflow: hidden;
   background: rgb(30 41 59 / 0.9);
@@ -330,48 +152,38 @@
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Gameplay Arena */
-.car-game-arena {
+/* Question Signboard */
+.car-question-wrap {
   position: relative;
-  z-index: 4;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 0;
+  z-index: 14;
+  flex: 0 0 auto;
   width: 100%;
-  max-width: 980px;
-  margin: 0 auto;
-  padding:
-    10px
-    max(env(safe-area-inset-right, 0px), clamp(14px, 4vw, 34px))
-    max(env(safe-area-inset-bottom, 0px), 10px)
-    max(env(safe-area-inset-left, 0px), clamp(14px, 4vw, 34px));
-  gap: 8px;
+  padding: 6px max(env(safe-area-inset-right, 0px), 10px) 6px max(env(safe-area-inset-left, 0px), 10px);
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(180deg, rgb(7 17 31 / 0.9) 0%, rgb(11 25 48 / 0.72) 100%);
 }
 
-/* Question Signboard */
 .car-question-board {
   width: 100%;
-  max-width: 680px;
-  padding: 10px 14px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgb(15 23 42 / 0.92) 0%, rgb(15 23 42 / 0.84) 100%);
+  max-width: 720px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgb(15 23 42 / 0.92);
   border: 1.5px solid rgb(56 189 248 / 0.5);
-  box-shadow: 0 12px 30px rgb(2 6 23 / 0.5);
+  box-shadow: 0 8px 24px rgb(2 6 23 / 0.5);
   text-align: center;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .car-question-board.is-correct {
   border-color: #22c55e;
-  box-shadow: 0 0 28px rgb(34 197 94 / 0.36);
+  box-shadow: 0 0 26px rgb(34 197 94 / 0.38);
 }
 
 .car-question-board.is-wrong {
   border-color: #f43f5e;
-  box-shadow: 0 0 28px rgb(244 63 94 / 0.34);
+  box-shadow: 0 0 26px rgb(244 63 94 / 0.38);
 }
 
 .car-question-meta {
@@ -379,8 +191,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 5px;
+  margin-bottom: 3px;
 }
 
 .car-question-badge,
@@ -391,45 +203,27 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.car-question-badge {
-  background: rgb(14 165 233 / 0.2);
-  color: #7dd3fc;
-}
-
-.car-difficulty-tag {
-  background: rgb(148 163 184 / 0.16);
-  color: #cbd5e1;
-}
-
-.car-streak-tag {
-  background: rgb(249 115 22 / 0.22);
-  color: #fdba74;
-}
+.car-question-badge { background: rgb(14 165 233 / 0.2); color: #7dd3fc; }
+.car-difficulty-tag { background: rgb(148 163 184 / 0.16); color: #cbd5e1; }
+.car-streak-tag { background: rgb(249 115 22 / 0.24); color: #fdba74; }
 
 .car-question-text {
   color: #ffffff;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.18;
   overflow-wrap: break-word;
 }
 
 .car-question-text p {
   margin: 0;
   color: #ffffff;
-  font-size: clamp(1.35rem, 4.8vw, 2.25rem);
-}
-
-.car-question-hint {
-  margin: 4px 0 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #93c5fd;
+  font-size: clamp(1.25rem, 4.6vw, 2.05rem);
 }
 
 .car-feedback-pill {
@@ -438,289 +232,268 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  margin-top: 6px;
-  padding: 4px 12px;
+  margin-top: 5px;
+  padding: 3px 11px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
 }
 
 .car-feedback-pill--correct {
-  background: rgb(22 163 74 / 0.28);
+  background: rgb(22 163 74 / 0.3);
   border: 1px solid #4ade80;
   color: #bbf7d0;
 }
 
 .car-feedback-pill--wrong,
 .car-feedback-pill--timeout {
-  background: rgb(190 18 60 / 0.3);
+  background: rgb(190 18 60 / 0.32);
   border: 1px solid #fb7185;
   color: #fecdd3;
 }
 
-/* Four Touch-to-Answer Option Cars */
-.car-options-grid {
-  width: 100%;
+/* Racing Track Viewport (flexible full-screen middle band) */
+.car-track-viewport {
+  position: relative;
   flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: center;
-  gap: clamp(10px, 2.2vw, 18px);
-  max-width: 520px;
-  min-height: 0;
-}
-
-@container car-stage (inline-size >= 680px) {
-  .car-options-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-width: 900px;
-    gap: clamp(12px, 2vw, 24px);
-  }
-}
-
-.car-option-car {
-  position: relative;
+  min-height: 220px;
+  width: 100%;
+  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  width: 100%;
-  min-height: clamp(106px, 19dvh, 178px);
-  padding: 6px;
-  border: 2px solid transparent;
-  border-radius: 22px;
-  background: rgb(15 23 42 / 0.2);
-  color: #ffffff;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, border-color 150ms ease, box-shadow 180ms ease;
+  touch-action: none;
+  background: linear-gradient(180deg, #0d213d 0%, #101d30 22%, #0b1422 100%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .car-options-grid .car-option-car {
-    animation: car-wave-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-  .car-options-grid .car-option-car:nth-child(2) {
-    animation-delay: 35ms;
-  }
-  .car-options-grid .car-option-car:nth-child(3) {
-    animation-delay: 70ms;
-  }
-  .car-options-grid .car-option-car:nth-child(4) {
-    animation-delay: 105ms;
-  }
-}
-
-@keyframes car-wave-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -18px, 0) scale(0.95);
-  }
-}
-
-.car-option-car:not(:disabled):active {
-  transform: scale(0.95);
-}
-
-@media (hover: hover) {
-  .car-option-car:not(:disabled):hover {
-    transform: translate3d(0, -4px, 0) scale(1.02);
-    border-color: rgb(255 255 255 / 0.45);
-  }
-}
-
-.car-option-car.is-selected {
-  border-color: #38bdf8;
-  box-shadow: 0 0 22px rgb(56 189 248 / 0.45);
-}
-
-.car-option-car.is-correct,
-.car-option-car.is-revealed-answer {
-  border-color: #4ade80;
-  background: rgb(22 163 74 / 0.24);
-  box-shadow: 0 0 28px rgb(74 222 128 / 0.52);
-  transform: translate3d(0, -6px, 0) scale(1.03);
-}
-
-.car-option-car.is-wrong {
-  border-color: #fb7185;
-  background: rgb(225 29 72 / 0.24);
-  box-shadow: 0 0 24px rgb(251 113 133 / 0.48);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .car-option-car.is-wrong {
-    animation: car-wrong-shake 280ms ease;
-  }
-}
-
-@keyframes car-wrong-shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-7px); }
-  70% { transform: translateX(7px); }
-}
-
-.car-option-car.is-dimmed {
-  opacity: 0.48;
-}
-
-.car-option-car:disabled {
-  cursor: default;
-}
-
-.car-option-key {
+.car-horizon-strip {
   position: absolute;
-  top: 6px;
-  left: 8px;
+  inset: 0 0 auto 0;
+  height: 44px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.car-horizon-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgb(56 189 248 / 0.38) 0%, transparent 72%);
+}
+
+.car-horizon-skyline {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 30px;
+  opacity: 0.36;
+  background: #1e3a5f;
+  clip-path: polygon(0 100%, 0 40%, 8% 40%, 8% 12%, 17% 12%, 17% 50%, 28% 50%, 28% 8%, 36% 8%, 36% 42%, 50% 42%, 50% 16%, 58% 16%, 58% 46%, 70% 46%, 70% 10%, 79% 10%, 79% 44%, 90% 44%, 90% 24%, 100% 24%, 100% 100%);
+}
+
+.car-highway {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  height: 100%;
+  display: flex;
+  z-index: 1;
+}
+
+.car-highway-curb {
+  flex: 0 0 clamp(10px, 2.4vw, 20px);
+  height: 100%;
+  background-image: repeating-linear-gradient(180deg, #ef4444 0 28px, #f8fafc 28px 56px);
+  background-size: 100% 56px;
+  background-repeat: repeat-y;
+  box-shadow: 0 0 14px rgb(2 6 23 / 0.8);
+}
+
+.car-highway-asphalt {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  background-color: #161f2e;
+  background-image:
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.34) 0 34px, transparent 34px 72px),
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.42) 0 34px, transparent 34px 72px),
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.34) 0 34px, transparent 34px 72px),
+    linear-gradient(180deg, #1d293b 0%, #161f2e 45%, #111827 100%);
+  background-size: 3px 72px, 3px 72px, 3px 72px, 100% 100%;
+  background-repeat: repeat-y, repeat-y, repeat-y, no-repeat;
+  background-position: 25% 0, 50% 0, 75% 0, 0 0;
+  box-shadow: inset 0 0 36px rgb(2 6 23 / 0.6);
+  overflow: hidden;
+}
+
+.car-highway-speed-streaks {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 40px, rgb(56 189 248 / 0.36) 40px 72px, transparent 72px 120px);
+  background-size: 3px 120px;
+  transition: opacity 150ms ease;
+}
+
+.car-game-stage.is-boosting .car-highway-speed-streaks,
+.car-game-stage.is-correct-boost .car-highway-speed-streaks {
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-game-stage.is-boosting .car-highway-speed-streaks,
+  .car-game-stage.is-correct-boost .car-highway-speed-streaks {
+    animation: car-streak-scroll 0.22s linear infinite;
+  }
+}
+
+@keyframes car-streak-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 120px; }
+}
+
+.car-lane-guides {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  pointer-events: none;
+}
+
+.car-lane-guides span {
+  height: 100%;
+  transition: background-color 140ms ease;
+}
+
+.car-lane-guides span.is-active {
+  background: linear-gradient(180deg, rgb(56 189 248 / 0.03) 0%, rgb(56 189 248 / 0.14) 75%, rgb(56 189 248 / 0.22) 100%);
+}
+
+/* Actors Layer: 4 oncoming cars + 1 player car */
+.car-actors-layer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - clamp(20px, 4.8vw, 40px)), calc(960px - clamp(20px, 4.8vw, 40px)));
   z-index: 4;
-  display: inline-flex;
+  pointer-events: none;
+}
+
+/* Non-clickable oncoming option cars */
+.car-oncoming-actor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(66px, 21%, 126px);
+  aspect-ratio: 112 / 146;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  pointer-events: none;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgb(2 6 23 / 0.85);
-  border: 1px solid rgb(255 255 255 / 0.35);
-  color: #f8fafc;
-  font-size: 0.72rem;
-  font-weight: 900;
+  border-radius: 18px;
 }
 
-.car-option-body {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  max-width: 128px;
-  aspect-ratio: 120 / 146;
-  max-height: clamp(102px, 19dvh, 168px);
-}
-
-.car-option-svg {
+.car-oncoming-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 10px 14px rgb(2 6 23 / 0.6));
+  filter: drop-shadow(0 10px 16px rgb(2 6 23 / 0.65));
 }
 
-.car-option-plate {
+.car-oncoming-plate {
   position: absolute;
-  inset: 50% 6% auto 6%;
-  transform: translateY(-48%);
+  top: 26%;
+  left: 6%;
+  right: 6%;
+  min-height: 30px;
+  padding: 3px 5px;
+  border-radius: 10px;
+  background: rgb(2 6 23 / 0.94);
+  border: 2px solid rgb(255 255 255 / 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 5px 8px;
-  border-radius: 12px;
-  background: rgb(2 6 23 / 0.92);
-  border: 2px solid rgb(255 255 255 / 0.85);
-  box-shadow: 0 4px 14px rgb(2 6 23 / 0.65);
   text-align: center;
+  box-shadow: 0 4px 10px rgb(2 6 23 / 0.6);
 }
 
-.car-option-value {
+.car-oncoming-value {
   color: #ffffff;
-  font-size: clamp(0.95rem, 3.2vw, 1.32rem);
+  font-size: clamp(0.78rem, 3.1vw, 1.25rem);
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.05;
   overflow-wrap: break-word;
   max-width: 100%;
 }
 
+.car-oncoming-actor.is-correct,
+.car-oncoming-actor.is-revealed-answer {
+  filter: drop-shadow(0 0 18px rgb(74 222 128 / 0.9));
+}
+
+.car-oncoming-actor.is-correct .car-oncoming-plate,
+.car-oncoming-actor.is-revealed-answer .car-oncoming-plate {
+  background: #14532d;
+  border-color: #4ade80;
+}
+
+.car-oncoming-actor.is-wrong {
+  filter: drop-shadow(0 0 18px rgb(244 63 94 / 0.9));
+}
+
+.car-oncoming-actor.is-wrong .car-oncoming-plate {
+  background: #881337;
+  border-color: #fb7185;
+}
+
+.car-oncoming-actor.is-dimmed {
+  opacity: 0.35 !important;
+}
+
 .car-option-status {
   position: absolute;
-  bottom: 5px;
-  z-index: 4;
+  bottom: -10px;
+  z-index: 5;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
+  gap: 2px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
-.car-option-status--correct {
-  background: #16a34a;
-  color: #ffffff;
-}
+.car-option-status--correct { background: #16a34a; color: #ffffff; }
+.car-option-status--wrong { background: #e11d48; color: #ffffff; }
 
-.car-option-status--wrong {
-  background: #e11d48;
-  color: #ffffff;
-}
-
-/* Player Hero Car */
-.car-player-zone {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  width: 100%;
-  height: clamp(82px, 16dvh, 138px);
-  pointer-events: none;
-}
-
-.car-player-anchor {
-  position: relative;
+/* Player Car (positioned near bottom of highway) */
+.car-player-actor {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  width: clamp(64px, 19%, 118px);
+  aspect-ratio: 116 / 156;
+  transform-origin: center bottom;
+  will-change: transform;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  width: clamp(68px, 15vw, 96px);
-  height: 100%;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.car-player-anchor[data-player-lane="0"] {
-  transform: translate3d(-24vw, 0, 0) rotate(-6deg);
-}
-
-.car-player-anchor[data-player-lane="1"] {
-  transform: translate3d(24vw, 0, 0) rotate(6deg);
-}
-
-.car-player-anchor[data-player-lane="2"] {
-  transform: translate3d(-24vw, 0, 0) rotate(-5deg);
-}
-
-.car-player-anchor[data-player-lane="3"] {
-  transform: translate3d(24vw, 0, 0) rotate(5deg);
-}
-
-@container car-stage (inline-size >= 680px) {
-  .car-player-anchor[data-player-lane="0"] {
-    transform: translate3d(-29cqi, 0, 0) rotate(-7deg);
-  }
-  .car-player-anchor[data-player-lane="1"] {
-    transform: translate3d(-10cqi, 0, 0) rotate(-3deg);
-  }
-  .car-player-anchor[data-player-lane="2"] {
-    transform: translate3d(10cqi, 0, 0) rotate(3deg);
-  }
-  .car-player-anchor[data-player-lane="3"] {
-    transform: translate3d(29cqi, 0, 0) rotate(7deg);
-  }
-}
-
-.car-player-anchor.is-boost {
-  margin-bottom: 10px;
+  pointer-events: none;
 }
 
 .car-player-svg {
   width: 100%;
   height: 100%;
-  max-height: clamp(78px, 15dvh, 132px);
-  filter: drop-shadow(0 12px 18px rgb(2 6 23 / 0.72));
+  filter: drop-shadow(0 12px 18px rgb(2 6 23 / 0.78));
 }
 
 .car-player-flames {
   opacity: 0;
-  transform-origin: 60px 144px;
-  transition: opacity 150ms ease;
+  transform-origin: 58px 130px;
+  transition: opacity 140ms ease;
 }
 
 .car-player-svg.is-boosting .car-player-flames {
@@ -731,56 +504,137 @@
   .car-player-svg.is-boosting .car-player-flames {
     animation: car-flame-pulse 180ms ease-in-out infinite alternate;
   }
+  .car-player-actor.is-shake .car-player-svg {
+    animation: car-wrong-shake 280ms ease;
+  }
+}
+
+@keyframes car-wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  70% { transform: translateX(8px); }
 }
 
 @keyframes car-flame-pulse {
-  from { transform: scaleY(0.86); }
-  to { transform: scaleY(1.18); }
+  from { transform: scaleY(0.85); }
+  to { transform: scaleY(1.2); }
 }
 
 .car-player-badge {
   position: absolute;
-  bottom: 0;
-  padding: 1px 8px;
+  bottom: 2px;
+  padding: 1px 7px;
   border-radius: 999px;
   background: #0284c7;
   border: 1px solid #bae6fd;
   color: #ffffff;
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.06em;
 }
 
 .car-score-pop {
   position: absolute;
-  top: -12px;
-  padding: 3px 10px;
+  top: -16px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: #22c55e;
   color: #052e16;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 900;
-  box-shadow: 0 6px 16px rgb(34 197 94 / 0.45);
+  box-shadow: 0 6px 14px rgb(34 197 94 / 0.45);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .car-score-pop {
-    animation: car-score-rise 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: car-score-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }
 
 @keyframes car-score-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.75);
-  }
-  30% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(0, -34px, 0) scale(1.15);
-  }
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.75); }
+  30% { opacity: 1; }
+  to { opacity: 0; transform: translate3d(0, -30px, 0) scale(1.15); }
+}
+
+/* Dedicated Bottom Controls Bar (never covers question, oncoming cars, or answers) */
+.car-controls-bar {
+  position: relative;
+  z-index: 16;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  padding:
+    10px
+    max(env(safe-area-inset-right, 0px), 12px)
+    max(env(safe-area-inset-bottom, 0px), 12px)
+    max(env(safe-area-inset-left, 0px), 12px);
+  background: rgb(7 17 31 / 0.96);
+  border-top: 1px solid rgb(56 189 248 / 0.3);
+}
+
+.car-drive-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  border-radius: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 100ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.car-drive-btn--steer {
+  flex: 1 1 0;
+  max-width: 240px;
+  border: 2px solid rgb(56 189 248 / 0.65);
+  background: linear-gradient(180deg, #0c4a6e 0%, #082f49 100%);
+  color: #e0f2fe;
+  font-size: 1rem;
+  box-shadow: 0 8px 20px rgb(2 6 23 / 0.55);
+}
+
+.car-drive-btn--boost {
+  flex: 0 0 auto;
+  min-width: 84px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border: 2px solid rgb(250 204 21 / 0.65);
+  background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+  color: #fef08a;
+  font-size: 0.72rem;
+}
+
+.car-drive-btn--boost.is-active {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #052e16;
+  border-color: #fde047;
+  transform: scale(0.96);
+}
+
+.car-drive-btn:not(:disabled):active {
+  transform: scale(0.95);
+  border-color: #7dd3fc;
+}
+
+.car-drive-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.car-drive-btn:focus-visible,
+.car-hud-icon-btn:focus-visible,
+.car-hud-btn:focus-visible,
+.car-primary-btn:focus-visible,
+.car-secondary-btn:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
 }
 
 /* Overlays: Intro, Pause, Complete */
@@ -796,7 +650,7 @@
     max(env(safe-area-inset-right, 0px), 14px)
     max(env(safe-area-inset-bottom, 0px), 16px)
     max(env(safe-area-inset-left, 0px), 14px);
-  background: rgb(5 12 24 / 0.78);
+  background: rgb(5 12 24 / 0.8);
   backdrop-filter: blur(8px);
   overflow-y: auto;
 }
@@ -859,11 +713,8 @@
   color: #f8fafc;
 }
 
-.car-dialog-icon {
-  color: #38bdf8;
-}
+.car-dialog-icon { color: #38bdf8; }
 
-/* Intro Track Preview */
 .car-intro-preview {
   position: relative;
   width: 100%;
@@ -895,9 +746,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .car-intro-preview-dashes {
-    animation: car-preview-scroll 0.65s linear infinite;
-  }
+  .car-intro-preview-dashes { animation: car-preview-scroll 0.65s linear infinite; }
+  .car-intro-preview-player { animation: car-preview-weave 3.2s ease-in-out infinite; }
 }
 
 @keyframes car-preview-scroll {
@@ -907,7 +757,7 @@
 
 .car-intro-preview-rivals {
   position: absolute;
-  top: 10px;
+  top: 8px;
   left: 14%;
   right: 14%;
   display: grid;
@@ -916,30 +766,21 @@
   place-items: center;
 }
 
-.car-preview-mini {
-  width: 34px;
-  height: 44px;
-}
+.car-preview-mini { width: 32px; height: 42px; }
 
 .car-intro-preview-player {
   position: absolute;
   bottom: 4px;
   left: 50%;
-  width: 42px;
-  height: 54px;
+  width: 40px;
+  height: 52px;
   transform: translateX(-50%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .car-intro-preview-player {
-    animation: car-preview-weave 3.2s ease-in-out infinite;
-  }
 }
 
 @keyframes car-preview-weave {
   0%, 100% { transform: translateX(-50%); }
-  25% { transform: translateX(-115%); }
-  75% { transform: translateX(15%); }
+  25% { transform: translateX(-120%); }
+  75% { transform: translateX(20%); }
 }
 
 .car-intro-stats {
@@ -964,10 +805,7 @@
   color: #94a3b8;
 }
 
-.car-intro-stat strong {
-  font-size: 0.96rem;
-  color: #f8fafc;
-}
+.car-intro-stat strong { font-size: 0.96rem; color: #f8fafc; }
 
 .car-intro-rules {
   margin: 0;
@@ -979,11 +817,7 @@
   color: #e2e8f0;
 }
 
-.car-intro-secondary-row {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
+.car-intro-secondary-row { display: flex; gap: 8px; width: 100%; }
 
 .car-primary-btn,
 .car-secondary-btn {
@@ -999,7 +833,7 @@
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 120ms ease, filter 140ms ease;
+  transition: transform 120ms ease;
 }
 
 .car-primary-btn {
@@ -1009,10 +843,7 @@
   box-shadow: 0 10px 26px rgb(14 165 233 / 0.36);
 }
 
-.car-primary-btn--lg {
-  min-height: 52px;
-  font-size: 1.02rem;
-}
+.car-primary-btn--lg { min-height: 52px; font-size: 1.02rem; }
 
 .car-secondary-btn {
   border: 1px solid rgb(148 163 184 / 0.36);
@@ -1021,56 +852,37 @@
 }
 
 .car-primary-btn:active,
-.car-secondary-btn:active {
-  transform: scale(0.97);
-}
+.car-secondary-btn:active { transform: scale(0.97); }
 
 .car-empty-state {
+  position: relative;
+  z-index: 6;
+  align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  max-width: 380px;
+  width: min(92%, 380px);
   padding: 20px;
   border-radius: 20px;
-  background: rgb(15 23 42 / 0.92);
+  background: rgb(15 23 42 / 0.94);
   border: 1px solid rgb(248 113 113 / 0.5);
   color: #f8fafc;
   text-align: center;
 }
 
-/* Landscape phone tight-height polish */
-@media (max-height: 540px) and (orientation: landscape) {
-  .car-game-arena {
-    padding-top: 6px;
-    padding-bottom: 6px;
-    gap: 5px;
-  }
-  .car-question-board {
-    padding: 6px 12px;
-  }
-  .car-question-hint {
-    display: none;
-  }
-  .car-option-car {
-    min-height: 88px;
-  }
-  .car-player-zone {
-    height: 68px;
-  }
+/* Landscape compact phone */
+@media (max-height: 520px) and (orientation: landscape) {
+  .car-question-wrap { padding-block: 4px; }
+  .car-question-board { padding: 5px 10px; }
+  .car-controls-bar { padding-block: 6px; }
+  .car-drive-btn { min-height: 48px; }
+  .car-player-actor { width: clamp(50px, 10vw, 84px); bottom: 4px; }
+  .car-oncoming-actor { width: clamp(54px, 11vw, 90px); }
 }
 
-/* Small portrait phone spacing polish */
 @media (max-width: 380px) {
-  .car-hud-btn-text {
-    display: none;
-  }
-  .car-hud-chip {
-    padding: 2px 6px;
-    font-size: 0.72rem;
-  }
-  .car-option-plate {
-    padding: 4px 5px;
-  }
+  .car-hud-btn-text { display: none; }
+  .car-hud-chip { padding: 2px 6px; font-size: 0.72rem; }
+  .car-drive-btn--steer { font-size: 0.9rem; }
 }

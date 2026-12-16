@@ -245,22 +245,24 @@ describe("Quiz Arena MCQ with Game mode", () => {
     expect(screen.queryByTestId("mcq-game-fullscreen")).not.toBeInTheDocument();
   });
 
-  it("submits one answer immediately when an option car is touched", async () => {
+  it("does not submit on tapping an oncoming car, and submits one answer on real car collision", async () => {
+    const raf = installAnimationFrameQueue();
+    vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const view = render(<PracticePage />);
 
     try {
-      enablePerQuestionTimer(10);
+      enablePerQuestionTimer(5);
       await startSelectedGame(/Car Racing/i);
       fireEvent.click(screen.getByTestId("car-game-play"));
       expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
 
       const cars = screen.getAllByTestId(/^car-option-\d$/);
       expect(cars).toHaveLength(4);
-
       fireEvent.click(cars[1]);
       fireEvent.click(cars[0]);
-      fireEvent.click(cars[2]);
+      expect(getProcessedAnswers(view.container)).toBe(0);
 
+      raf.advanceBy(4_500, 100);
       await waitFor(() => {
         expect(screen.getByLabelText("Question 2 / 10")).toBeInTheDocument();
       }, { timeout: 3000 });
@@ -268,22 +270,28 @@ describe("Quiz Arena MCQ with Game mode", () => {
       expect(getProcessedAnswers(view.container)).toBe(1);
     } finally {
       view.unmount();
+      raf.restore();
     }
   });
 
-  it("completes a finite Car Game run by touching cars and displays all result actions", async () => {
+  it("completes a finite Car Game run via oncoming car collisions and shows all result actions", async () => {
+    const raf = installAnimationFrameQueue();
+    vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const onQuizFinish = vi.fn();
     const view = render(<PracticePage onQuizFinish={onQuizFinish} />);
 
     try {
-      disablePerQuestionTimer();
+      enablePerQuestionTimer(5);
       await startSelectedGame(/Car Racing/i);
       fireEvent.click(screen.getByTestId("car-game-play"));
 
       for (let question = 1; question <= 10; question += 1) {
-        const car = await screen.findByTestId("car-option-0");
-        await waitFor(() => expect(car).toBeEnabled(), { timeout: 3000 });
-        fireEvent.click(car);
+        await waitFor(() => {
+          expect(screen.getByTestId("mcq-game-fullscreen")).toHaveAttribute("data-phase", "RUNNING");
+        }, { timeout: 3000 });
+        const cars = await screen.findAllByTestId(/^car-option-\d$/);
+        expect(cars).toHaveLength(4);
+        raf.advanceBy(4_500, 100);
 
         if (question < 10) {
           await waitFor(() => {
@@ -302,6 +310,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
       expect(screen.getByRole("button", { name: "Back to Quiz Mode" })).toBeInTheDocument();
     } finally {
       view.unmount();
+      raf.restore();
     }
   }, 25_000);
 
@@ -320,20 +329,24 @@ describe("Quiz Arena MCQ with Game mode", () => {
     } finally { view.unmount(); }
   });
 
-  it("automatically submits once after the final car answer is recorded", async () => {
+  it("automatically submits once after the final car collision is recorded", async () => {
+    const raf = installAnimationFrameQueue();
+    vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const onQuizFinish = vi.fn();
     const view = render(<PracticePage onQuizFinish={onQuizFinish} />);
 
     try {
-      enablePerQuestionTimer(10);
+      disablePerQuestionTimer();
       await startSelectedGame(/Car Racing/i);
       fireEvent.click(screen.getByTestId("car-game-play"));
 
       for (let question = 1; question <= 10; question += 1) {
-        const target = await screen.findByTestId("car-option-1");
-        await waitFor(() => expect(target).toBeEnabled(), { timeout: 3000 });
+        await waitFor(() => {
+          expect(screen.getByTestId("mcq-game-fullscreen")).toHaveAttribute("data-phase", "RUNNING");
+        }, { timeout: 3000 });
+        await screen.findAllByTestId(/^car-option-\d$/);
         const before = getProcessedAnswers(view.container);
-        fireEvent.click(target);
+        raf.advanceBy(8_500, 100);
 
         if (question < 10) {
           await waitFor(() => {
@@ -354,6 +367,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
       expect(screen.getByRole("button", { name: "Back to Quiz Mode" })).toBeInTheDocument();
     } finally {
       view.unmount();
+      raf.restore();
     }
   }, 25_000);
 
