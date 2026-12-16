@@ -1310,10 +1310,12 @@ jobs:
               -f message="$manifest_message" -f content="$manifest_base64" -f branch=main >/dev/null
           fi
 
-          # Verify the public endpoint without relying on a potentially cached CDN response.
-          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/${UPDATES_REPO}/main/updates/update.json?cacheBust=${GITHUB_SHA}" -o "$RUNNER_TEMP/published-update.json"
+          # Verify the public endpoint while allowing brief CDN propagation after publication.
           EXPECTED_APK_SHA256="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("dist/updates/update.json").read_text(encoding="utf-8"))["sha256"].lower())')"
-          python3 - "$VERSION_CODE" "$VERSION_NAME" "$RUNNER_TEMP/published-update.json" "$EXPECTED_APK_SHA256" <<'PY'
+          verified=0
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/${UPDATES_REPO}/main/updates/update.json?cacheBust=${GITHUB_SHA}" -o "$RUNNER_TEMP/published-update.json" \
+              && python3 - "$VERSION_CODE" "$VERSION_NAME" "$RUNNER_TEMP/published-update.json" "$EXPECTED_APK_SHA256" <<'PY'
           import json, sys
           with open(sys.argv[3], encoding="utf-8") as manifest_file:
               manifest = json.load(manifest_file)
@@ -1328,6 +1330,17 @@ jobs:
           if manifest["sha256"].lower() != sys.argv[4].lower():
               raise SystemExit("Published update manifest checksum does not match the signed APK built in this workflow")
           PY
+            then
+              verified=1
+              break
+            fi
+            echo "Published manifest not visible yet (attempt ${attempt}/12); retrying..."
+            sleep 5
+          done
+          if [ "$verified" != "1" ]; then
+            echo "::error::Published update manifest did not match this APK build after retries."
+            exit 1
+          fi
 
       - name: Verify published APK asset SHA-256 before push
         shell: bash
