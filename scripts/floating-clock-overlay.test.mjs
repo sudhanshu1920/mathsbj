@@ -221,11 +221,14 @@ test("compact content is a centered horizontal row with scalable text and no ove
   assert.match(overlay, /private void fitCompactDigitsToContainer\(\)/);
 });
 
-test("compact and expanded timer morph uses coordinated spring scaling and staggered panel reveal", () => {
+test("compact and expanded timer morph uses coordinated easing and linear panel reveal timing", () => {
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /ValueAnimator\.ofFloat\(0f, 1f\)/);
   assert.match(transition, /animator\.setDuration\(260L\)/);
-  assert.match(transition, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
+  assert.match(transition, /animator\.setInterpolator\(new LinearInterpolator\(\)\)/);
+  assert.match(overlay, /private final PathInterpolator morphInterpolator = new PathInterpolator\(0\.4f, 0f, 0\.2f, 1f\)/);
+  assert.match(transition, /float raw = \(Float\) animation\.getAnimatedValue\(\)/);
+  assert.match(transition, /float t = morphInterpolator\.getInterpolation\(raw\)/);
   assert.match(transition, /params\.width = maximumWidth; params\.height = maximumHeight/);
   assert.match(transition, /frame\.width = width; frame\.height = height/);
   assert.match(transition, /float curRadius = startRadius \+ \(endRadius - startRadius\) \* t/);
@@ -233,11 +236,38 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   assert.match(transition, /float startDigitTextSize = wasMorphing \? morphCurrentDigitSize : value\.getTextSize\(\)/);
   assert.match(transition, /startDigitTextSize \+ \(animationTargetDigitTextSize - startDigitTextSize\) \* t/);
   assert.match(overlay, /finishMorph\(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize\)/);
-  assert.match(transition, /float outgoing = Math\.max\(0f, Math\.min\(1f, t \/ 0\.35f\)\)/);
-  assert.match(transition, /float incoming = Math\.max\(0f, Math\.min\(1f, \(t - 0\.30f\) \/ 0\.70f\)\)/);
+  assert.match(transition, /float incoming = Math\.max\(0f, Math\.min\(1f, \(raw - 0\.35f\) \/ 0\.55f\)\)/);
+  assert.match(transition, /float outgoing = Math\.max\(0f, Math\.min\(1f, raw \/ 0\.35f\)\)/);
+  assert.match(transition, /modeIcon\.setScaleFactor\(nextLogoScale\)/);
+  assert.match(transition, /timerAction\.setScaleFactor\(nextButtonScale\)/);
   assert.match(transition, /updateLayout\(\)/);
   assert.match(transition, /if \(reducedMotion\)/);
   assert.doesNotMatch(overlay, /TransitionManager|ChangeBounds/);
+});
+
+test("compact to expanded morph keeps panel inside the animated card and smoothly reshapes header controls", () => {
+  const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
+  assert.match(transition, /if \(panelLayout\.width != targetWidth\)[\s\S]*?panel\.measure/);
+  assert.match(transition, /if \(panelLayout\.width != currentWidth\)[\s\S]*?panel\.setLayoutParams\(panelLayout\)/);
+  assert.match(transition, /ViewGroup\.LayoutParams morphPanelParams = panel\.getLayoutParams\(\)/);
+  assert.match(transition, /morphPanelParams\.width = width/);
+  assert.match(transition, /panel\.setLayoutParams\(morphPanelParams\)/);
+  assert.match(transition, /float startLogoWidth = wasMorphing/);
+  assert.match(transition, /float startSpacerWidth = wasMorphing/);
+  assert.match(transition, /float startButtonWidth = wasMorphing/);
+  assert.match(transition, /int nextSpacerWidth = Math\.round\(startSpacerWidth \+ \(targetSpacerWidth - startSpacerWidth\) \* t\)/);
+  assert.match(transition, /int nextLogoWidth = Math\.round\(startLogoWidth \+ \(targetLogoWidth - startLogoWidth\) \* t\)/);
+  assert.match(transition, /int nextButtonWidth = Math\.round\(startButtonWidth \+ \(targetButtonWidth - startButtonWidth\) \* t\)/);
+  assert.match(transition, /expandedSiblingSize\(modeIcon, 10, true\)/);
+  assert.match(transition, /expandedSiblingSize\(timerAction, 18, true\)/);
+  assert.match(transition, /expandedBalanceSpacer\.setVisibility\(View\.VISIBLE\)/);
+  assert.match(transition, /float compactLogoScale = compactEffectiveScale\(settings\)/);
+  assert.match(transition, /float compactButtonScale = compactEffectiveScale\(settings\)/);
+  assert.match(transition, /float incoming = Math\.max\(0f, Math\.min\(1f, \(raw - 0\.35f\) \/ 0\.55f\)\)/);
+  assert.match(transition, /float outgoing = Math\.max\(0f, Math\.min\(1f, raw \/ 0\.35f\)\)/);
+  const finish = between(overlay, "private void finishMorph(boolean targetExpanded", "private void cancelMorphAnimatorForReversal()");
+  assert.match(finish, /spacerLayout\.width = dp\(62\)/);
+  assert.match(finish, /applyCompactControlCustomization\(settings\)/);
 });
 
 test("window movement and morph animation avoid redundant forced child layout passes", () => {
@@ -1331,7 +1361,8 @@ test("native morph reversal uses union window bounds without per-frame WindowMan
   assert.match(morph, /cardContainer\.setTranslationX\(startCardTx\)/);
   assert.match(morph, /cardContainer\.setTranslationY\(startCardTy\)/);
   assert.doesNotMatch(listener, /updateLayout\(\)/, "morph frames must translate inside union bounds without per-frame WindowManager IPC");
-  assert.doesNotMatch(listener, /panel\.setLayoutParams\(/, "panel width stays fixed during morph so controls never reflow");
+  assert.match(listener, /morphPanelParams\.width = width/, "panel width tracks the morphing card instead of being clipped inside it");
+  assert.match(listener, /panel\.setLayoutParams\(morphPanelParams\)/);
   assert.match(morph, /if \(!cancellingMorphForReversal && !targetExpanded && morphAnimator == animator && attached\)/);
   assert.match(overlay, /if \(!attached \|\| dismissing\) return;/);
   assert.match(overlay, /updatePanelButtonsInPlace\(/);
