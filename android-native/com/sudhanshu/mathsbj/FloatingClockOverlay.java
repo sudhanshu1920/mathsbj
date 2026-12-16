@@ -125,6 +125,12 @@ final class FloatingClockOverlay {
     private String appliedTheme;
     private int appliedNightMode = -1;
     private final Runnable collapse = () -> setExpanded(false);
+    private final Runnable clearFlash = () -> {
+        if (!attached || cardContainer == null) return;
+        JSONObject settings = engine.getSettings();
+        cardContainer.setBackground(background(false, settings));
+        applyCompactOpacity(settings);
+    };
     private final Runnable snapFrame = new Runnable() {
         @Override public void run() {
             if (!attached) return;
@@ -303,8 +309,8 @@ final class FloatingClockOverlay {
         applyDigitPosition(settings, timerMode || countdownMode);
         applyCompactControlCustomization(settings);
         boolean completed = countdown != null && countdown.optBoolean("finished", false);
-        if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(running); }
-        if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(running); }
+        if (waveformLeft != null) { waveformLeft.setCompleted(completed); waveformLeft.setRunning(expanded && running); }
+        if (waveformRight != null) { waveformRight.setCompleted(completed); waveformRight.setRunning(expanded && running); }
     }
 
     void reposition() {
@@ -340,6 +346,7 @@ final class FloatingClockOverlay {
         appliedSizePct = -1;
         appliedCompactWidthDp = -1;
         appliedCompactHeightDp = -1;
+        hasPreExpandAnchor = false;
         refresh();
         if (!attached) return;
         fitExpandedPanelToSafeArea();
@@ -350,10 +357,11 @@ final class FloatingClockOverlay {
 
     void flash() {
         if (!attached) return;
-        cardContainer.setBackground(background(true));
-        handler.postDelayed(() -> {
-            if (attached) cardContainer.setBackground(background(false));
-        }, 700L);
+        JSONObject settings = engine.getSettings();
+        cardContainer.setBackground(background(true, settings));
+        applyCompactOpacity(settings);
+        handler.removeCallbacks(clearFlash);
+        handler.postDelayed(clearFlash, 700L);
     }
 
     void dismissAnimated() {
@@ -361,6 +369,7 @@ final class FloatingClockOverlay {
         dismissing = true;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
+        handler.removeCallbacks(clearFlash);
         cancelMorphAnimator();
         if (timerAction != null) timerAction.animate().cancel();
         if (panel != null) panel.animate().cancel();
@@ -401,6 +410,7 @@ final class FloatingClockOverlay {
         attached = false;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
+        handler.removeCallbacks(clearFlash);
         cancelMorphAnimator();
         if (panel != null) panel.animate().cancel();
         if (timerAction != null) timerAction.animate().cancel();
@@ -697,11 +707,11 @@ final class FloatingClockOverlay {
         expanded = targetExpanded;
         expandedBalanceSpacer.setVisibility(targetExpanded ? View.VISIBLE : View.GONE);
         int requestedSizePct = targetExpanded
-            ? Math.max(80, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)))
-            : Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+            ? Math.max(50, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)))
+            : Math.max(50, Math.min(220, settings.optInt("sizePct", 100)));
         appliedSizePct = -1;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
-        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
+        appliedCompactHeightDp = Math.max(24, Math.min(160, settings.optInt("compactHeightDp", 40)));
         morphInProgress = true;
         if (targetExpanded) {
             panelMode = "";
@@ -768,7 +778,7 @@ final class FloatingClockOverlay {
         // Keep the applied value in the same normalized scale domain used by applyScaleAndPalette().
         appliedSizePct = targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct;
         appliedCompactWidthDp = effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144));
-        appliedCompactHeightDp = Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40)));
+        appliedCompactHeightDp = Math.max(24, Math.min(160, settings.optInt("compactHeightDp", 40)));
         applyCompactDigitScale(targetExpanded ? Math.round(expandedScale * 100f) : requestedSizePct);
         int animationHeaderWidth = headerLayout.width;
         int animationHeaderHeight = headerLayout.height;
@@ -867,6 +877,8 @@ final class FloatingClockOverlay {
             updateLayout(); savePosition(); handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
         } else {
             panel.setVisibility(View.GONE); panelScroll.setVisibility(View.GONE);
+            if (waveformLeft != null) waveformLeft.stop();
+            if (waveformRight != null) waveformRight.stop();
             expandedBalanceSpacer.setVisibility(View.GONE);
             int centerX = hasPreExpandAnchor ? preExpandCenterX : targetX + targetWidth / 2;
             int centerY = hasPreExpandAnchor ? preExpandCenterY : targetY + targetHeight / 2;
@@ -878,9 +890,12 @@ final class FloatingClockOverlay {
 
     private void cancelMorphAnimator() {
         if (morphAnimator == null) return;
-        ValueAnimator running = morphAnimator; morphAnimator = null; running.cancel();
+        ValueAnimator running = morphAnimator;
+        running.cancel();
+        if (morphAnimator == running) morphAnimator = null;
+        if (!morphInProgress) return;
         int width = Math.max(1, cardWidthPx()), height = Math.max(1, cardHeightPx());
-        int centerX = params.x + params.width / 2, centerY = params.y + params.height / 2;
+        int centerX = params.x + Math.max(1, params.width) / 2, centerY = params.y + Math.max(1, params.height) / 2;
         FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cp.width = width; cp.height = height; cp.gravity = Gravity.CENTER; cardContainer.setLayoutParams(cp);
         params.width = width; params.height = height; params.x = centerX - width / 2; params.y = centerY - height / 2;
@@ -983,7 +998,7 @@ final class FloatingClockOverlay {
                 }
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
-                if (pinching) finishPinch();
+                if (pinching && event.getPointerCount() <= 2) finishPinch();
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -1019,6 +1034,7 @@ final class FloatingClockOverlay {
     }
 
     private void beginPinch(MotionEvent event) {
+        if (pinching || expanded) return;
         handler.removeCallbacks(collapse);
         handler.removeCallbacks(snapFrame);
         pinching = true;
@@ -1026,7 +1042,7 @@ final class FloatingClockOverlay {
         float deltaX = event.getX(1) - event.getX(0);
         float deltaY = event.getY(1) - event.getY(0);
         pinchStartDistance = Math.max(dp(24), (float) Math.hypot(deltaX, deltaY));
-        pinchStartSizePct = Math.max(80,
+        pinchStartSizePct = Math.max(50,
             Math.min(maxAllowedSizePct(), engine.getSettings().optInt("sizePct", 100)));
         pinchSizePct = pinchStartSizePct;
     }
@@ -1036,7 +1052,7 @@ final class FloatingClockOverlay {
         float deltaX = event.getX(1) - event.getX(0);
         float deltaY = event.getY(1) - event.getY(0);
         float distance = (float) Math.hypot(deltaX, deltaY);
-        int nextSizePct = Math.max(80, Math.min(maxAllowedSizePct(),
+        int nextSizePct = Math.max(50, Math.min(maxAllowedSizePct(),
             Math.round(pinchStartSizePct * distance / pinchStartDistance)));
         if (nextSizePct == pinchSizePct) return;
 
@@ -1045,9 +1061,11 @@ final class FloatingClockOverlay {
         // digit metrics and position anchor all update as one measured change.
         // The old pinch-only path resized the header but left the card/window
         // at their previous fixed dimensions, which could clip the enlarged view.
+        JSONObject settings = engine.getSettings();
         applyScaleAndPalette(engine.getSettings());
         applyCompactDigitScale(nextSizePct);
-        cardContainer.setBackground(background(false));
+        cardContainer.setBackground(background(false, settings));
+        applyCompactOpacity(settings);
         clampPosition();
         updateLayout();
     }
@@ -1063,7 +1081,6 @@ final class FloatingClockOverlay {
             service.enqueueFastPatch(new JSONObject().put("sizePct", pinchSizePct), true);
             savePosition();
             if (expanded) handler.postDelayed(collapse, COLLAPSE_DELAY_MS);
-            FloatingClockPlugin.emitState(engine.getState());
         } catch (org.json.JSONException error) {
             android.util.Log.e("FloatingClockOverlay", "Could not save pinch size.", error);
             appliedSizePct = -1;
@@ -1076,6 +1093,12 @@ final class FloatingClockOverlay {
         View parent = timerAction.getParent() instanceof View ? (View) timerAction.getParent() : null;
         float parentLeft = parent != null ? parent.getLeft() + parent.getTranslationX() : 0f;
         float parentTop = parent != null ? parent.getTop() + parent.getTranslationY() : 0f;
+        View ancestor = parent != null && parent.getParent() instanceof View ? (View) parent.getParent() : null;
+        while (ancestor != null && ancestor != header) {
+            parentLeft += ancestor.getLeft() + ancestor.getTranslationX();
+            parentTop += ancestor.getTop() + ancestor.getTranslationY();
+            ancestor = ancestor.getParent() instanceof View ? (View) ancestor.getParent() : null;
+        }
         float centerX = parentLeft + timerAction.getLeft() + timerAction.getWidth() / 2f + timerAction.getTranslationX();
         float centerY = parentTop + timerAction.getTop() + timerAction.getHeight() / 2f + timerAction.getTranslationY();
         float halfWidth = Math.max(dp(20), timerAction.getWidth() * timerAction.getScaleX() / 2f);
@@ -1122,7 +1145,10 @@ final class FloatingClockOverlay {
             || cardContainer == null || params == null) return;
         android.graphics.Rect safe = safeArea();
         int width = Math.max(dp(1), Math.min(safe.width(), expandedWidthPx(engine.getSettings())));
-        int headerHeight = header.getHeight() > 0 ? header.getHeight() : dp(44);
+        ViewGroup.LayoutParams currentHeaderLayout = header.getLayoutParams();
+        int headerHeight = currentHeaderLayout != null && currentHeaderLayout.height > 0
+            ? currentHeaderLayout.height
+            : (header.getHeight() > 0 ? header.getHeight() : dp(44));
         int dateHeight = date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0;
         headerHeight = Math.min(headerHeight,
             Math.max(dp(1), safe.height() - dateHeight - dp(8) - dp(1)));
@@ -1252,8 +1278,10 @@ final class FloatingClockOverlay {
     private void restorePosition() {
         android.content.SharedPreferences prefs = context.getSharedPreferences(
             "math_master_floating_clock_v1", Context.MODE_PRIVATE);
-        int savedX = prefs.getInt("overlay_x", Integer.MIN_VALUE);
-        int savedY = prefs.getInt("overlay_y", Integer.MIN_VALUE);
+        int savedX = Integer.MIN_VALUE;
+        int savedY = Integer.MIN_VALUE;
+        try { savedX = prefs.getInt("overlay_x", Integer.MIN_VALUE); } catch (ClassCastException ignored) {}
+        try { savedY = prefs.getInt("overlay_y", Integer.MIN_VALUE); } catch (ClassCastException ignored) {}
         boolean hasSavedPosition = savedX != Integer.MIN_VALUE && savedY != Integer.MIN_VALUE;
         // Migrate only the old first-launch top-left default. A deliberately
         // moved overlay keeps its saved location.
@@ -1263,7 +1291,7 @@ final class FloatingClockOverlay {
         boolean useSafeDefault = !hasSavedPosition || legacyTopLeftDefault;
         JSONObject settings = engine.getSettings();
         int fallbackWidth = dp(effectiveCompactWidthDp(settings.optInt("compactWidthDp", 144)));
-        int fallbackHeight = dp(Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 40))));
+        int fallbackHeight = dp(Math.max(24, Math.min(160, settings.optInt("compactHeightDp", 40))));
         if (useSafeDefault) {
             android.graphics.Rect bounds = safeArea();
             params.x = Math.max(bounds.left, bounds.right - fallbackWidth - dp(16));
@@ -1462,7 +1490,8 @@ final class FloatingClockOverlay {
                 || appliedCompactLogoSizePct != settings.optInt("compactLogoSizePct",100)
                 || appliedCompactButtonSizePct != settings.optInt("compactButtonSizePct",100);
             if (changed || params.width != metrics.widthPx || params.height != expectedCardHeight) {
-                int cx = params.x + Math.max(1,params.width)/2, cy = params.y + Math.max(1,params.height)/2;
+                int cx = params.width > 0 ? params.x + params.width / 2 : params.x + metrics.widthPx / 2;
+                int cy = params.height > 0 ? params.y + params.height / 2 : params.y + expectedCardHeight / 2;
                 applyCompactLayoutImmediate(settings,cx,cy);
                 appliedSizePct=sizePct;
                 appliedCompactWidthDp=settings.optInt("compactWidthDp",144);
@@ -1509,9 +1538,9 @@ final class FloatingClockOverlay {
                         Color.green(blend(Color.BLACK, accent, 0.48f)), Color.blue(blend(Color.BLACK, accent, 0.48f)))}
                     : new int[]{Color.argb(224, 17, 49, 51), Color.argb(224, 11, 32, 36), Color.argb(224, 10, 44, 40)};
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        int requestedSizePct = Math.max(80, Math.min(200, settings.optInt("sizePct", 100)));
+        int requestedSizePct = Math.max(50, Math.min(220, pinching ? pinchSizePct : settings.optInt("sizePct", 100)));
         int sizePct = expanded ? Math.round(expandedScaleForSize(requestedSizePct) * 100f) : requestedSizePct;
-        int radiusDp = expanded ? 22 : Math.max(4, Math.min(48, settings.optInt("cornerRadiusDp", 32)));
+        int radiusDp = expanded ? 22 : Math.max(0, Math.min(80, settings.optInt("cornerRadiusDp", 32)));
         float compactScale = expanded ? 1f : compactEffectiveScale(settings);
         float radiusPx = expanded ? dp(radiusDp) : dp(radiusDp) * compactScale;
         int measuredWidth = cardWidthPx();
@@ -1521,7 +1550,7 @@ final class FloatingClockOverlay {
             measuredWidth = Math.round(dp(widthDp) * sizePct / 100f);
         }
         if (measuredHeight <= 0) {
-            int heightDp = expanded ? 38 : Math.max(34, Math.min(88, settings.optInt("compactHeightDp", 38)));
+            int heightDp = expanded ? 38 : Math.max(24, Math.min(160, settings.optInt("compactHeightDp", 38)));
             measuredHeight = Math.round(dp(heightDp) * sizePct / 100f);
         }
         float maximumRadius = Math.max(0f, Math.min(measuredWidth, measuredHeight) / 2f);
@@ -1598,11 +1627,10 @@ final class FloatingClockOverlay {
             header.requestLayout();
             View targetHeader = header;
             targetHeader.post(() -> {
-                if (header == targetHeader && modeIcon != null && timerAction != null) {
+                if (attached && header == targetHeader && modeIcon != null && timerAction != null) {
                     applyCompactControlCustomization(engine.getSettings());
                 }
             });
-            return;
         }
 
         int logoSize = compact ? Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100))) : 100;
@@ -1715,7 +1743,10 @@ final class FloatingClockOverlay {
         ViewGroup.LayoutParams layout = header.getLayoutParams();
         int headerWidth = layout != null && layout.width > 0 ? layout.width : header.getWidth();
         int headerHeight = layout != null && layout.height > 0 ? layout.height : header.getHeight();
-        int availableWidth = headerWidth - value.getPaddingLeft() - value.getPaddingRight();
+        int availableWidth = headerWidth - header.getPaddingLeft() - header.getPaddingRight()
+            - value.getPaddingLeft() - value.getPaddingRight()
+            - visibleSiblingWidth(modeIcon) - visibleSiblingWidth(timerAction)
+            - visibleSiblingWidth(expandedBalanceSpacer);
         int availableHeight = headerHeight - value.getPaddingTop() - value.getPaddingBottom();
         if (availableWidth <= 0 || availableHeight <= 0) return;
 
@@ -1863,9 +1894,20 @@ final class FloatingClockOverlay {
         return Math.max(0.50f,Math.min(2.20f,requestedSizePct/100f));
     }
 
+    private int visibleSiblingWidth(View sibling) {
+        if (sibling == null || sibling.getVisibility() != View.VISIBLE) return 0;
+        ViewGroup.LayoutParams lp = sibling.getLayoutParams();
+        int width = lp != null && lp.width > 0 ? lp.width : Math.max(0, sibling.getWidth());
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mp = (ViewGroup.MarginLayoutParams) lp;
+            width += mp.leftMargin + mp.rightMargin;
+        }
+        return width;
+    }
+
     private float expandedScaleForSize(int sizePct) {
-        float normalized = (Math.max(80, Math.min(200, sizePct)) - 80f) / 120f;
-        return 0.92f + normalized * 0.30f;
+        float normalized = (Math.max(50, Math.min(220, sizePct)) - 80f) / 120f;
+        return 0.92f + Math.max(0f, Math.min(1f, normalized)) * 0.30f;
     }
 
     private int maxAllowedSizePct() {
@@ -1873,7 +1915,7 @@ final class FloatingClockOverlay {
         float availableWidthDp = safeArea().width() / Math.max(0.1f, density) - 24f;
         float baseWidthDp = expanded ? 264f
             : effectiveCompactWidthDp(engine.getSettings().optInt("compactWidthDp", 144));
-        return Math.max(80, Math.min(200, (int) Math.floor(availableWidthDp / baseWidthDp * 100f)));
+        return Math.max(50, Math.min(220, (int) Math.floor(availableWidthDp / baseWidthDp * 100f)));
     }
 
     private int effectiveCompactWidthDp(int requestedWidthDp) {

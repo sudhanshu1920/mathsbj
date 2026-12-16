@@ -67,25 +67,30 @@ export function applyClockCommand(state: ClockState, command: ClockCommand, nowM
   const countdown = next.countdown;
   if (command.action === 'start' && !countdown.running && countdown.remainingMs > 0) {
     countdown.running = true;
+    countdown.stopped = false;
     countdown.finished = false;
     countdown.endsAtMs = nowMs + countdown.remainingMs;
   } else if (command.action === 'pause' && countdown.running) {
     countdown.remainingMs = remainingCountdownMs(countdown, nowMs);
     countdown.running = false;
+    countdown.stopped = false;
     countdown.endsAtMs = null;
   } else if (command.action === 'stop') {
+    if (countdown.running) countdown.remainingMs = remainingCountdownMs(countdown, nowMs);
     countdown.running = false;
+    countdown.stopped = true;
     countdown.endsAtMs = null;
-    countdown.remainingMs = 0;
     countdown.finished = false;
   } else if (command.action === 'reset') {
     countdown.running = false;
+    countdown.stopped = false;
     countdown.endsAtMs = null;
     countdown.finished = false;
   } else if (command.action === 'add' && Number.isFinite(command.addMs) && (command.addMs ?? 0) > 0) {
     const addMs = Math.floor(command.addMs ?? 0);
-    if (countdown.running && countdown.endsAtMs !== null) countdown.endsAtMs += addMs;
-    else countdown.remainingMs += addMs;
+    if (countdown.running && countdown.endsAtMs !== null) {
+      countdown.endsAtMs = Math.max(nowMs, countdown.endsAtMs) + addMs;
+    } else countdown.remainingMs += addMs;
     countdown.finished = false;
   }
   return next;
@@ -112,6 +117,7 @@ export function normalizeClockState(value: unknown, nowMs = Date.now()): ClockSt
     },
     countdown: {
       running: countdown?.running === true,
+      stopped: countdown?.stopped === true,
       endsAtMs: Number.isFinite(countdown?.endsAtMs) ? countdown.endsAtMs ?? null : null,
       remainingMs: Math.max(0, Number.isFinite(countdown?.remainingMs) ? countdown.remainingMs ?? 0 : 0),
       finished: countdown?.finished === true,

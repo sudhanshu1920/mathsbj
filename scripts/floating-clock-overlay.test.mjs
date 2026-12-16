@@ -497,7 +497,7 @@ test("resize and timer engine invariants remain elapsed-time based and persisten
   assert.match(overlay, /service\.enqueueFastPatch\(new JSONObject\(\)\.put\("sizePct", pinchSizePct\), true\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(header, new ViewMetrics\(header\)\)/);
   assert.doesNotMatch(overlay, /baseMetrics\.put\(date, new ViewMetrics\(date\)\)/);
-  assert.match(overlay, /Math\.max\(80, Math\.min\(maxAllowedSizePct\(\)/);
+  assert.match(overlay, /Math\.max\(50, Math\.min\(maxAllowedSizePct\(\)/);
   assert.match(engine, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(engine, /countdown\.put\("endsAtMs", now \+ remaining\)/);
   assert.match(engine, /countdown\.optLong\("endsAtMs", now\) - now/);
@@ -1160,7 +1160,8 @@ test("compact digit offsets follow effective scale and natural-width host preven
   assert.match(position, /metrics\.digitOffsetX/);
   const fit = between(overlay, "private void fitCompactDigitsToContainer()", "private void applyCompactOpacity(");
   assert.match(fit, /if \(!expanded \|\| value == null \|\| header == null/);
-  assert.match(fit, /availableWidth = headerWidth - value\.getPaddingLeft\(\) - value\.getPaddingRight\(\)/);
+  assert.match(fit, /availableWidth = headerWidth - header\.getPaddingLeft\(\) - header\.getPaddingRight\(\)/);
+  assert.match(fit, /visibleSiblingWidth\(modeIcon\)/);
   assert.match(fit, /measuredHeight > availableHeight/);
 });test("expanded panel has labeled lock status, clean layout spacing, and destructive Close styling", () => {
   const rebuild = between(overlay, "private void rebuildPanelContent(", "private void setExpanded(");

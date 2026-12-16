@@ -448,7 +448,8 @@ test('Widget Studio lists only real pinned IDs and uses the system add flow plus
   assert.match(plugin, /public void getDesigns\(PluginCall call\)/);
   assert.match(plugin, /AppWidgetProviderInfo providerInfo = manager\.getAppWidgetInfo\(id\)/);
   assert.match(plugin, /requestPinAppWidget\([\s\S]*?successCallback\)/);
-  assert.match(plugin, /PendingIntent\.getActivity\([\s\S]*?callbackIntent[\s\S]*?FLAG_IMMUTABLE\)/);
+  assert.match(plugin, /PendingIntent\.getActivity\([\s\S]*?callbackIntent[\s\S]*?pinFlags\)/);
+  assert.match(plugin, /PendingIntent\.FLAG_MUTABLE/);
   assert.match(plugin, /new Intent\(context, MathMasterWidgetConfigActivity\.class\)/);
   assert.match(plugin, /putExtra\("initialComposition", composition\)/);
   assert.match(configActivity, /getIntExtra\(AppWidgetManager\.EXTRA_APPWIDGET_ID, INVALID_WIDGET_ID\)/);
@@ -459,7 +460,7 @@ test('Widget Studio lists only real pinned IDs and uses the system add flow plus
   assert.match(pinReceiver, /EXTRA_COMPOSITION/);
   assert.match(pinReceiver, /"instance_" \+ widgetId \+ "_composition"/);
   assert.match(pinReceiver, /\.commit\(\)/);
-  assert.match(plugin, /FLAG_IMMUTABLE/);
+  assert.match(plugin, /FLAG_MUTABLE/);
   assert.match(plugin, /WIDGET_DISCOVERY_FAILED/);
   assert.match(pinReceiver, /ACTION_PIN_CONFIRMED/);
   assert.match(pinReceiver, /WIDGET_PIN_CONFIRMED/);

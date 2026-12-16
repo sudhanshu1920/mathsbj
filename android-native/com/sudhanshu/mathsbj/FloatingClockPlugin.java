@@ -41,6 +41,13 @@ public final class FloatingClockPlugin extends Plugin {
         }
     }
 
+    @Override protected void handleOnDestroy() {
+        synchronized (OPEN_EVENT_LOCK) {
+            if (activePlugin == this) activePlugin = null;
+        }
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
         activePlugin = this;
@@ -177,7 +184,7 @@ public final class FloatingClockPlugin extends Plugin {
                 call.resolve(toJs(FloatingClockEngine.get(getContext()).getState()));
                 return;
             }
-            startService(FloatingClockService.ACTION_STOP_ALL);
+            FloatingClockService.stopWhenInactive(getContext());
             call.resolve(toJs(FloatingClockEngine.get(getContext()).stopAll()));
         } catch (RuntimeException error) {
             call.reject("Floating Clock timers could not be stopped.", error);

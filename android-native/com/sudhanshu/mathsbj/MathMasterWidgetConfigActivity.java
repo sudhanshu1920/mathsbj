@@ -70,6 +70,7 @@ public class MathMasterWidgetConfigActivity extends Activity {
     private int widgetId = INVALID_WIDGET_ID;
     private boolean usageAccessProxy;
     private boolean usageAccessSettingsLaunched;
+    private boolean refreshScreenTimeOnResume;
     private static final int USAGE_ACCESS_REQUEST_CODE = 7813;
     private int surfaceColor;
     private int cardColor;
@@ -112,11 +113,18 @@ public class MathMasterWidgetConfigActivity extends Activity {
             }
             return;
         }
-        if (screenTimeControlRoot != null) {
+        if (screenTimeControlRoot != null && refreshScreenTimeOnResume) {
+            refreshScreenTimeOnResume = false;
             WidgetScreenTimeRepository.invalidateCaches();
             updatePreview();
             requestScreenTimePreviewRefresh();
         }
+    }
+
+    @Override
+    protected void onStop() {
+        refreshScreenTimeOnResume = true;
+        super.onStop();
     }
 
     @Override
@@ -165,6 +173,7 @@ public class MathMasterWidgetConfigActivity extends Activity {
             startActivityForResult(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), USAGE_ACCESS_REQUEST_CODE);
         } catch (RuntimeException error) {
             Toast.makeText(this, "Android Usage Access settings could not be opened.", Toast.LENGTH_LONG).show();
+            if (usageAccessProxy) showUsageAccessProxyState();
         }
     }
 
@@ -218,8 +227,13 @@ public class MathMasterWidgetConfigActivity extends Activity {
         );
         List<String> selected = parseContent(existingJson);
         boolean savedForThisWidget = preferences.contains("instance_" + widgetId + "_contentJson");
-        int savedSchema = preferences.getInt("instance_" + widgetId + "_contentSchemaVersion", 0);
-        if ((!savedForThisWidget || savedSchema < 4) && !selected.contains("quiz")) selected.add("quiz");
+        int savedSchema = 0;
+        try {
+            savedSchema = preferences.getInt("instance_" + widgetId + "_contentSchemaVersion", 0);
+        } catch (ClassCastException ignored) {
+            savedSchema = 0;
+        }
+        if ((!savedForThisWidget || savedSchema < 3) && !selected.contains("quiz")) selected.add("quiz");
         addContentGrid(content, selected);
         addScreenTimeControls(content, preferences);
 

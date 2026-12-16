@@ -21,13 +21,13 @@ const WIDGET_GLOBAL_STRING_KEYS = new Set([
 ]);
 const WIDGET_GLOBAL_BOOLEAN_KEYS = new Set(['enabled']);
 const WIDGET_INSTANCE_STRING_KEYS = new Set([
-  'contentJson', 'style', 'composition', 'themeMode', 'theme',
+  'contentJson', 'style', 'composition', 'appearance', 'themeMode', 'theme',
   'screenTimePeriod', 'screenTimeSort', 'screenTimeHiddenStudyPackages', 'screenTimeHiddenDevicePackages',
 ]);
 const WIDGET_INSTANCE_BOOLEAN_KEYS = new Set([
   'screenTimeShowTotal', 'screenTimeShowUsage', 'screenTimeShowPercent', 'screenTimeDetailed',
 ]);
-const WIDGET_INSTANCE_NUMBER_KEYS = new Set(['contentSchemaVersion', 'screenTimeMaxEntries']);
+const WIDGET_INSTANCE_NUMBER_KEYS = new Set(['contentSchemaVersion', 'screenTimeMaxEntries', 'textScale']);
 const WIDGET_CONTENT_OPTIONS = new Set([
   'appIdentity', 'target', 'progress', 'remaining', 'studyTime', 'streak', 'weekly', 'quiz', 'updateStatus',
   'studyAppsScreenTime', 'deviceAppsScreenTime',
@@ -157,7 +157,7 @@ function validateWidgetString(field: string, value: unknown): value is string {
   if (field === 'composition') return WIDGET_COMPOSITIONS.has(value);
   if (field === 'theme') return WIDGET_THEMES.has(value);
   if (field === 'themeMode') return WIDGET_THEME_MODES.has(value);
-  if (field === 'mode') return value === 'dark' || value === 'light';
+  if (field === 'mode' || field === 'appearance') return value === 'dark' || value === 'light';
   if (field === 'appAccentColor' || field === 'accentColor') return /^#[0-9a-f]{6}$/i.test(value);
   return false;
 }
@@ -193,7 +193,7 @@ function validateWidgetPreferences(value: unknown): WidgetPreferenceSnapshot | n
       throw new Error('The backup contains an invalid widget instance.');
     }
     const widgetId = entry.widgetId as number;
-    if (seenIds.has(widgetId) || Object.keys(entry.preferences).length > 16) {
+    if (seenIds.has(widgetId) || Object.keys(entry.preferences).length > 24) {
       throw new Error('The backup contains duplicate or excessive widget instances.');
     }
     seenIds.add(widgetId);
@@ -204,9 +204,16 @@ function validateWidgetPreferences(value: unknown): WidgetPreferenceSnapshot | n
       } else if (WIDGET_INSTANCE_BOOLEAN_KEYS.has(field)) {
         if (typeof item !== 'boolean') throw new Error('Invalid widget instance preference: ' + field);
       } else if (WIDGET_INSTANCE_NUMBER_KEYS.has(field)) {
-        const max = field === 'screenTimeMaxEntries' ? 12 : 4;
-        if (typeof item !== 'number' || !Number.isInteger(item) || item < 1 || item > max) {
-          throw new Error('Invalid widget instance preference: ' + field);
+        if (field === 'textScale') {
+          const rounded = typeof item === 'number' ? Math.round(item * 10) / 10 : NaN;
+          if (typeof item !== 'number' || !Number.isFinite(item) || Math.abs(rounded - item) > 0.001 || rounded < 0.8 || rounded > 1.3) {
+            throw new Error('Invalid widget instance preference: ' + field);
+          }
+        } else {
+          const max = field === 'screenTimeMaxEntries' ? 12 : 4;
+          if (typeof item !== 'number' || !Number.isInteger(item) || item < 1 || item > max) {
+            throw new Error('Invalid widget instance preference: ' + field);
+          }
         }
       } else {
         throw new Error('Unsupported widget instance preference: ' + field);

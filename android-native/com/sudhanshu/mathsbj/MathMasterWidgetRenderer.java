@@ -204,6 +204,7 @@ final class MathMasterWidgetRenderer {
                 break;
         }
         if (themeMatched) applyAccent(p, themeAccent, lightMode);
+        else if (lightMode) applyAccent(p, p.borderA, true);
         return p;
     }
 
@@ -353,7 +354,7 @@ final class MathMasterWidgetRenderer {
         }
 
         int ensureTextContrast(int color) {
-            if (!o.themeMatched || !o.lightMode) return color;
+            if (!o.lightMode) return color;
             float luminance = (Color.red(color) * 0.299f + Color.green(color) * 0.587f + Color.blue(color) * 0.114f) / 255f;
             return luminance >= 0.82f
                 ? Color.argb(Color.alpha(color), 20, 27, 44)
@@ -406,13 +407,13 @@ final class MathMasterWidgetRenderer {
         void drawCard() {
             if (clear) return;   // "Full Transparent": the wallpaper is the only background
             if (translucent) {   // "Transparent Blur": frosted slate card with a hairline edge
-                fill.setColor(o.themeMatched && o.lightMode
+                fill.setColor(o.lightMode
                     ? Color.argb(174, 246, 249, 255)
                     : Color.argb(102, 57, 67, 77));
                 c.drawRoundRect(card, cardRadius, cardRadius, fill);
                 RectF hairline = new RectF(card);
                 hairline.inset(0.5f * density, 0.5f * density);
-                line.setColor(o.themeMatched && o.lightMode
+                line.setColor(o.lightMode
                     ? Color.argb(95, 29, 42, 64)
                     : Color.argb(40, 255, 255, 255));
                 line.setStrokeWidth(Math.max(1f, density));
@@ -587,12 +588,12 @@ final class MathMasterWidgetRenderer {
                 if (both) {
                     RectF[] panels = rowRects(panelLeft, rw - pad, panelTop, panelBottom, gap,
                         new float[] { 1f, 1f }, new boolean[] { true, true });
-                    studyAppsPanel(panels[0], 1, true);
-                    deviceAppsPanel(panels[1], 1, true);
+                    studyAppsPanel(panels[0], 0, true);
+                    deviceAppsPanel(panels[1], 0, true);
                 } else {
                     RectF panel = RB(panelLeft, panelTop, rw - pad, panelBottom);
-                    if (study != null) studyAppsPanel(panel, 1, true);
-                    else if (device != null) deviceAppsPanel(panel, 1, true);
+                    if (study != null) studyAppsPanel(panel, 0, true);
+                    else if (device != null) deviceAppsPanel(panel, 0, true);
                 }
                 return;
             }
@@ -608,12 +609,12 @@ final class MathMasterWidgetRenderer {
                 if (both) {
                     RectF[] panels = rowRects(panelLeft, rw - pad, panelTop, panelBottom, gap,
                         new float[] { 1f, 1f }, new boolean[] { true, true });
-                    studyAppsPanel(panels[0], Math.min(5, o.screenTimeMaxEntries), false);
-                    deviceAppsPanel(panels[1], Math.min(5, o.screenTimeMaxEntries), false);
+                    studyAppsPanel(panels[0], Math.min(12, o.screenTimeMaxEntries), false);
+                    deviceAppsPanel(panels[1], Math.min(12, o.screenTimeMaxEntries), false);
                 } else {
                     RectF panel = RB(panelLeft, panelTop, rw - pad, panelBottom);
-                    if (study != null) studyAppsPanel(panel, Math.min(5, o.screenTimeMaxEntries), false);
-                    else if (device != null) deviceAppsPanel(panel, Math.min(5, o.screenTimeMaxEntries), false);
+                    if (study != null) studyAppsPanel(panel, Math.min(12, o.screenTimeMaxEntries), false);
+                    else if (device != null) deviceAppsPanel(panel, Math.min(12, o.screenTimeMaxEntries), false);
                 }
                 if (o.target || o.streak || o.weekly || o.quiz) {
                     drawLegacyMiniBlocks(24f, rh - 72f, rw - 18f, rh - 16f, false);
@@ -633,8 +634,8 @@ final class MathMasterWidgetRenderer {
                 deviceAppsPanel(panels[1], 1, false);
             } else {
                 RectF panel = RB(pad, panelTop, rw - pad, rh - 14f);
-                if (study != null) studyAppsPanel(panel, Math.min(3, o.screenTimeMaxEntries), false);
-                else if (device != null) deviceAppsPanel(panel, Math.min(3, o.screenTimeMaxEntries), false);
+                if (study != null) studyAppsPanel(panel, Math.min(12, o.screenTimeMaxEntries), false);
+                else if (device != null) deviceAppsPanel(panel, Math.min(12, o.screenTimeMaxEntries), false);
             }
             if (hasLegacy) drawLegacyMiniBlocks(16f, chipsTop, rw - 16f, chipsBottom, true);
         }
@@ -696,7 +697,7 @@ final class MathMasterWidgetRenderer {
             if ("ok".equals(section.status) && section.entries != null && !section.entries.isEmpty()) {
                 float gap = Math.max(4f * density, 9f * su);
                 float minRow = Math.max(20f * density, 0.145f * refH * sy);
-                int count = Math.min(Math.min(requestedRows, 5), section.entries.size());
+                int count = Math.min(Math.min(requestedRows, 12), section.entries.size());
                 count = Math.min(count, Math.max(1, (int) ((rowsBottom - rowsTop + gap) / (minRow + gap))));
                 float rowHeight = (rowsBottom - rowsTop - gap * (count - 1)) / count;
                 for (int index = 0; index < count; index++) {
@@ -742,12 +743,14 @@ final class MathMasterWidgetRenderer {
         void drawScreenTimeRing(float cx, float cy, float r, float stroke, float progress) {
             float half = stroke * 0.5f;
             fill.setShader(new RadialGradient(cx, cy, r,
-                new int[]{withAlpha(hex("#06352D"), 0.50f), withAlpha(hex("#02150F"), 0.82f)},
+                o.lightMode
+                    ? new int[]{withAlpha(Color.WHITE, 0.72f), withAlpha(mix(Color.WHITE, pal.borderA, 0.14f), 0.86f)}
+                    : new int[]{withAlpha(hex("#06352D"), 0.50f), withAlpha(hex("#02150F"), 0.82f)},
                 new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, r - stroke * 0.15f, fill);
             resetPaints();
             line.setStrokeWidth(stroke);
-            line.setColor(withAlpha(hex("#7FF0CC"), 0.13f));
+            line.setColor(o.lightMode ? withAlpha(pal.borderB, 0.18f) : withAlpha(hex("#7FF0CC"), 0.13f));
             c.drawCircle(cx, cy, r - half, line);
             resetPaints();
             if (progress <= 0f) return;
@@ -767,9 +770,9 @@ final class MathMasterWidgetRenderer {
             c.drawArc(oval, 0f, 360f * p, false, line);
             c.restore();
             resetPaints();
-            fill.setColor(withAlpha(Color.WHITE, 0.30f));
+            fill.setColor(o.lightMode ? withAlpha(pal.borderB, 0.25f) : withAlpha(Color.WHITE, 0.30f));
             c.drawCircle(cx, cy - r + half, stroke * 0.62f, fill);
-            fill.setColor(withAlpha(hex("#D6FEED"), 0.95f));
+            fill.setColor(o.lightMode ? Color.WHITE : withAlpha(hex("#D6FEED"), 0.95f));
             c.drawCircle(cx, cy - r + half, stroke * 0.32f, fill);
             resetPaints();
         }
@@ -777,7 +780,7 @@ final class MathMasterWidgetRenderer {
         void drawScreenTimeRingCenter(ScreenTimeSection section, float cx, float cy, float radius) {
             float clockR = radius * 0.155f;
             float clockY = cy - radius * 0.42f;
-            line.setColor(withAlpha(Color.WHITE, 0.96f));
+            line.setColor(o.lightMode ? withAlpha(Color.rgb(20, 27, 44), 0.90f) : withAlpha(Color.WHITE, 0.96f));
             line.setStrokeWidth(Math.max(2f * density, radius * 0.036f));
             c.drawCircle(cx, clockY, clockR, line);
             c.drawLine(cx, clockY, cx, clockY - clockR * 0.58f, line);
@@ -876,7 +879,7 @@ final class MathMasterWidgetRenderer {
                 float barTop = row.top + h * 0.60f;
                 RectF track = new RectF(labelLeft, barTop, valueRight - columnWidth - pad * 0.7f, barTop + barHeight);
                 if (track.width() > 8f * density) {
-                    fill.setColor(withAlpha(hex("#113E46"), 0.90f));
+                    fill.setColor(o.lightMode ? withAlpha(mix(pal.borderB, Color.WHITE, 0.72f), 0.85f) : withAlpha(hex("#113E46"), 0.90f));
                     c.drawRoundRect(track, barHeight, barHeight, fill);
                     float ratio = clamp(entry.percent / 100f, 0f, 1f);
                     if (ratio > 0f) {
@@ -894,7 +897,7 @@ final class MathMasterWidgetRenderer {
         }
 
         void chevronRight(float cx, float cy, float size) {
-            line.setColor(withAlpha(Color.WHITE, 0.62f));
+            line.setColor(o.lightMode ? withAlpha(Color.rgb(20, 27, 44), 0.62f) : withAlpha(Color.WHITE, 0.62f));
             line.setStrokeWidth(Math.max(1.4f * density, size * 0.34f));
             c.drawLine(cx - size * 0.45f, cy - size, cx + size * 0.45f, cy, line);
             c.drawLine(cx + size * 0.45f, cy, cx - size * 0.45f, cy + size, line);
@@ -968,22 +971,22 @@ final class MathMasterWidgetRenderer {
             float widthRef = Math.max(118f, measure(value, textSize, f.medium) / sx + 74f);
             RectF pill = RB(refW - rightPad - widthRef, 34f, refW - rightPad, 80f);
             float rad = pill.height() * 0.5f;
-            fill.setColor(withAlpha(Color.rgb(14, 90, 71), 0.52f));
+            fill.setColor(o.lightMode ? withAlpha(Color.WHITE, 0.78f) : withAlpha(Color.rgb(14, 90, 71), 0.52f));
             c.drawRoundRect(pill, rad, rad, fill);
             fill.setShader(new LinearGradient(pill.left, pill.top, pill.left, pill.bottom,
-                withAlpha(Color.WHITE, 0.16f), withAlpha(Color.WHITE, 0f), Shader.TileMode.CLAMP));
+                withAlpha(Color.WHITE, o.lightMode ? 0.45f : 0.16f), withAlpha(Color.WHITE, 0f), Shader.TileMode.CLAMP));
             c.drawRoundRect(pill, rad, rad, fill);
             resetPaints();
-            line.setColor(withAlpha(Color.rgb(127, 240, 204), 0.58f));
+            line.setColor(o.lightMode ? withAlpha(pal.borderB, 0.55f) : withAlpha(Color.rgb(127, 240, 204), 0.58f));
             line.setStrokeWidth(Math.max(1f, 1.1f * density));
             c.drawRoundRect(pill, rad, rad, line);
             resetPaints();
             float chevR = pill.height() * 0.36f;
             float chevCx = pill.right - pill.height() * 0.5f;
-            fill.setColor(withAlpha(Color.rgb(8, 52, 47), 0.92f));
+            fill.setColor(o.lightMode ? withAlpha(pal.borderB, 0.16f) : withAlpha(Color.rgb(8, 52, 47), 0.92f));
             c.drawCircle(chevCx, pill.centerY(), chevR, fill);
             resetPaints();
-            line.setColor(withAlpha(Color.WHITE, 0.95f));
+            line.setColor(o.lightMode ? withAlpha(Color.rgb(20, 27, 44), 0.90f) : withAlpha(Color.WHITE, 0.95f));
             line.setStrokeWidth(Math.max(1.6f, 1.9f * density * su));
             float cw = chevR * 0.46f;
             c.drawLine(chevCx - cw, pill.centerY() - cw * 0.35f, chevCx, pill.centerY() + cw * 0.45f, line);
@@ -1143,10 +1146,10 @@ final class MathMasterWidgetRenderer {
                 Math.max(12f * density, titleRight - textLeft));
             RectF periodChip = new RectF(panel.right - pad - periodWidth, panel.top + pad * 0.72f,
                 panel.right - pad, panel.top + pad * 0.72f + metaSize * 1.55f);
-            fill.setColor(withAlpha(Color.rgb(14, 90, 71), 0.52f));
+            fill.setColor(o.lightMode ? withAlpha(Color.WHITE, 0.76f) : withAlpha(Color.rgb(14, 90, 71), 0.52f));
             c.drawRoundRect(periodChip, periodChip.height() * 0.5f, periodChip.height() * 0.5f, fill);
             resetPaints();
-            line.setColor(withAlpha(Color.rgb(127, 240, 204), 0.55f));
+            line.setColor(o.lightMode ? withAlpha(pal.borderB, 0.55f) : withAlpha(Color.rgb(127, 240, 204), 0.55f));
             line.setStrokeWidth(Math.max(1f, 0.9f * density));
             c.drawRoundRect(periodChip, periodChip.height() * 0.5f, periodChip.height() * 0.5f, line);
             resetPaints();
@@ -1222,16 +1225,21 @@ final class MathMasterWidgetRenderer {
                 }
                 float labelLeft = iconTile.right + pad * 0.58f;
                 float valueRight = panel.right - pad;
-                float valueWidth = o.screenTimeShowUsage
+                boolean showDetailPercent = o.screenTimeShowPercent && o.screenTimeDetailed;
+                float valueWidth = (o.screenTimeShowUsage || showDetailPercent)
                     ? Math.min(w * 0.34f, Math.max(42f * density, metaSize * 4.4f)) : 0f;
                 float labelMax = Math.max(6f * density, valueRight - valueWidth - pad * 0.35f - labelLeft);
                 float labelBaseline = rowTop + rowHeight * 0.58f;
                 text(entry.label == null ? entry.packageName : entry.label,
                     labelLeft, labelBaseline, Math.min(labelRef * su * 0.68f, rowHeight * 0.42f),
                     f.medium, Color.WHITE, Paint.Align.LEFT, labelMax);
-                if (o.screenTimeShowUsage) {
-                    String duration = formatUsageDuration(entry.usageMillis);
-                    if (o.screenTimeShowPercent && o.screenTimeDetailed) duration += " · " + Math.round(entry.percent) + "%";
+                if (o.screenTimeShowUsage || showDetailPercent) {
+                    String duration = o.screenTimeShowUsage ? formatUsageDuration(entry.usageMillis) : "";
+                    if (showDetailPercent) {
+                        duration = duration.isEmpty()
+                            ? Math.round(entry.percent) + "%"
+                            : duration + " · " + Math.round(entry.percent) + "%";
+                    }
                     text(duration, valueRight, labelBaseline, Math.min(numRef * su * 0.28f, rowHeight * 0.40f),
                         f.bold, Color.WHITE, Paint.Align.RIGHT, valueWidth);
                 }
@@ -1255,7 +1263,7 @@ final class MathMasterWidgetRenderer {
                     resetPaints();
                 }
                 if (index < rows - 1) {
-                    line.setColor(withAlpha(Color.WHITE, 0.11f));
+                    line.setColor(o.lightMode ? withAlpha(Color.rgb(20, 27, 44), 0.12f) : withAlpha(Color.WHITE, 0.11f));
                     line.setStrokeWidth(Math.max(0.7f, density * 0.42f));
                     c.drawLine(labelLeft, rowTop + rowHeight, valueRight, rowTop + rowHeight, line);
                     resetPaints();
@@ -1350,18 +1358,18 @@ final class MathMasterWidgetRenderer {
 
         // ---- glass surfaces
         void glass(RectF r, float radius) {
-            fill.setColor(withAlpha(o.themeMatched && o.lightMode ? Color.WHITE : Color.BLACK,
-                o.themeMatched && o.lightMode ? 0.42f : 0.12f));
+            fill.setColor(withAlpha(o.lightMode ? Color.WHITE : Color.BLACK,
+                o.lightMode ? 0.42f : 0.12f));
             c.drawRoundRect(r, radius, radius, fill);
             fill.setShader(new LinearGradient(r.left, r.top, r.left, r.bottom,
-                withAlpha(Color.WHITE, o.themeMatched && o.lightMode ? 0.58f : 0.12f),
-                withAlpha(Color.WHITE, o.themeMatched && o.lightMode ? 0.32f : 0.035f), Shader.TileMode.CLAMP));
+                withAlpha(Color.WHITE, o.lightMode ? 0.58f : 0.12f),
+                withAlpha(Color.WHITE, o.lightMode ? 0.32f : 0.035f), Shader.TileMode.CLAMP));
             c.drawRoundRect(r, radius, radius, fill);
             fill.setShader(null);
             RectF in = new RectF(r);
             float sw = Math.max(1f, 1.05f * density);
             in.inset(sw * 0.5f, sw * 0.5f);
-            int edge = hasScreenTime() || (o.themeMatched && o.lightMode) ? pal.borderA : Color.WHITE;
+            int edge = hasScreenTime() || o.lightMode ? pal.borderA : Color.WHITE;
             line.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
                 new int[] { withAlpha(edge, 0.80f), withAlpha(edge, 0.25f), withAlpha(edge, 0.48f) },
                 new float[] { 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
@@ -1385,7 +1393,7 @@ final class MathMasterWidgetRenderer {
                 c.drawCircle(cx, cy, r, line);
                 resetPaints();
             }
-            fill.setColor(withAlpha(Color.BLACK, 0.20f));
+            fill.setColor(o.lightMode ? withAlpha(Color.WHITE, 0.58f) : withAlpha(Color.BLACK, 0.20f));
             c.drawCircle(cx, cy, r - sw * 0.35f, fill);
             resetPaints();
 
@@ -1436,9 +1444,9 @@ final class MathMasterWidgetRenderer {
             numSize *= scale; pctSize *= scale; wn *= scale; wp *= scale;
             float x0 = cx - (wn + wp + gapX) * 0.5f;
             txt.setShader(null); txt.setTypeface(f.bold); txt.setTextAlign(Paint.Align.LEFT); txt.setStyle(Paint.Style.FILL); txt.setLetterSpacing(0f);
-            txt.setTextSize(numSize * textScale); txt.setColor(Color.WHITE); txt.setShadowLayer(numSize * textScale * 0.05f, 0f, numSize * textScale * 0.025f, withAlpha(Color.BLACK, 0.45f));
+            txt.setTextSize(numSize * textScale); txt.setColor(ensureTextContrast(Color.WHITE)); txt.setShadowLayer(numSize * textScale * 0.05f, 0f, numSize * textScale * 0.025f, withAlpha(Color.BLACK, o.lightMode ? 0.14f : 0.45f));
             c.drawText(num, x0, baseline, txt);
-            txt.setTextSize(pctSize * textScale); txt.setColor(pal.soft);
+            txt.setTextSize(pctSize * textScale); txt.setColor(ensureTextContrast(pal.soft));
             c.drawText("%", x0 + wn + gapX, baseline, txt);
             txt.clearShadowLayer();
             if (outerR > 24f * density) {
@@ -1578,7 +1586,7 @@ final class MathMasterWidgetRenderer {
             p.moveTo(cx - s * 0.22f, cy - s * 0.42f);
             p.lineTo(cx + s * 0.22f, cy);
             p.lineTo(cx - s * 0.22f, cy + s * 0.42f);
-            line.setColor(color); line.setStrokeWidth(s * 0.17f);
+            line.setColor(ensureTextContrast(color)); line.setStrokeWidth(s * 0.17f);
             c.drawPath(p, line);
             resetPaints();
         }
@@ -1870,7 +1878,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 21f; valueRef = 33f; numRef = 46f;
             body(128f, 372f, 16f, 12f);
             capH = 126f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(858f, 384f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(858f, 384f); return; }
             boolean ring = o.progress, tg = hasTarget(), st = o.streak, wk = o.weekly, qz = o.quiz;
             if (o.identity) header(RU(38f, 25f, 97f, 87f), XU(157f), YU(72f), 42.5f * su, YU(105f), 23f * su, X(836f));
             boolean row1 = tg || st, row2 = wk || qz;
@@ -1892,7 +1900,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 18.5f; valueRef = 22.5f; numRef = 33f;
             body(112f, 326f, 16f, 14f);
             capH = 94f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(493f, 341f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(493f, 341f); return; }
             boolean ring = o.progress, tg = hasTarget(), st = o.streak;
             if (o.identity) header(RU(38f, 22f, 83f, 76f), XU(137f), YU(60f), 32f * su, YU(90f), 21f * su, X(478f));
             if (ring) ringAt(135f, 214f, 102f);
@@ -1907,7 +1915,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 20f; valueRef = 24f; numRef = 28f;
             body(96f, 356f, 14f, 14f);
             capH = 88f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(428f, 371f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(428f, 371f); return; }
             boolean ring = o.progress, tg = hasTarget(), st = o.streak, qz = o.quiz;
             if (o.identity) header(RU(42f, 22f, 71f, 66f), XU(132f), YU(53f), 28.5f * su, YU(80f), 16.5f * su, X(412f));
             float bottom = qz ? 277f : 349f;
@@ -1924,7 +1932,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 19f; valueRef = 23.5f; numRef = 31f;
             body(96f, 356f, 14f, 14f);
             capH = 86f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(548f, 371f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(548f, 371f); return; }
             boolean ring = o.progress, tg = hasTarget(), st = o.streak, wk = o.weekly;
             if (o.identity) header(RU(39f, 20f, 75f, 68f), XU(139f), YU(50f), 31f * su, YU(79f), 17f * su, X(530f));
             float bottom = wk ? 284f : 350f;
@@ -1941,7 +1949,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 18.5f; valueRef = 24f; numRef = 27f;
             body(104f, 320f, 14f, 16f);
             capH = 84f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(369f, 336f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(369f, 336f); return; }
             boolean ring = o.progress, tg = hasTarget(), st = o.streak;
             if (o.identity) header(RU(36f, 24f, 72f, 68f), XU(124f), YU(56f), 26.5f * su, YU(82f), 14.5f * su, X(354f));
             if (ring) ringAt(114f, 214f, 93f);
@@ -1957,7 +1965,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 17.5f; valueRef = 24f; numRef = 28f;
             body(54f, 146f, 12f, 12f);
             capH = 86f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(1073f, 156f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(1073f, 156f); return; }
             boolean wk = o.weekly, tg = hasTarget(), st = o.streak;
             if (o.identity) header(RU(40f, 20f, 54f, 54f), XU(115f), YU(46f), 25f * su, YU(70f), 12f * su, X(272f));
             float panelsLeft = 629f;
@@ -1980,7 +1988,7 @@ final class MathMasterWidgetRenderer {
             labelRef = 18f; valueRef = 24f; numRef = 27f;
             body(58f, 148f, 12f, 10f);
             capH = 76f * su * 1.3f;
-            if (hasScreenTime()) { layoutScreenTimeReflow(341f, 158f); drawUpdatePill(); return; }
+            if (hasScreenTime()) { layoutScreenTimeReflow(341f, 158f); return; }
             boolean pct = o.progress, metric = o.progress || hasTarget(), st = o.streak;
             if (o.identity) header(RU(29f, 19f, 65f, 58f), XU(111f), YU(44f), 22f * su, YU(0f), 0f, X(332f));
             boolean leftIcon = metric;
@@ -2001,7 +2009,11 @@ final class MathMasterWidgetRenderer {
             float tx = r.left + h * 0.15f;
             float avail = r.right - tx - h * 0.08f;
             int shown = Math.min(d.elapsedMinutes, d.targetMinutes);
-            String minutes = o.target ? shown + " / " + d.targetMinutes + " min" : d.elapsedMinutes + " min";
+            String minutes = o.target
+                ? shown + " / " + d.targetMinutes + " min"
+                : (!o.studyTime && o.remaining
+                    ? (d.progress >= 100 ? "Done!" : d.remainingMinutes + " min left")
+                    : d.elapsedMinutes + " min");
             if (pct) {
                 float ns = h * 0.50f;
                 String num = String.valueOf(d.progress);

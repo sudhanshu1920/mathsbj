@@ -79,7 +79,7 @@ test('configures complete installed-app visibility, native services and Capacito
   for (const permission of [
     'QUERY_ALL_PACKAGES', 'PACKAGE_USAGE_STATS', 'SYSTEM_ALERT_WINDOW', 'SCHEDULE_EXACT_ALARM',
     'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'RECEIVE_BOOT_COMPLETED',
-    'ACCESS_NOTIFICATION_POLICY', 'POST_NOTIFICATIONS',
+    'ACCESS_NOTIFICATION_POLICY', 'POST_NOTIFICATIONS', 'VIBRATE', 'WAKE_LOCK',
   ]) assert.match(manifest, new RegExp(`android.permission.${permission}`));
 
   assert.match(manifest, /<queries>[\s\S]*android.intent.action.MAIN[\s\S]*android.intent.category.LAUNCHER[\s\S]*<\/queries>/);
@@ -91,7 +91,7 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.match(manifest, /FloatingClockService[\s\S]*android:exported="false"[\s\S]*foregroundServiceType="specialUse"[\s\S]*PROPERTY_SPECIAL_USE_FGS_SUBTYPE[\s\S]*floating clock overlay with timer and countdown/);
   assert.match(manifest, /android:name=".FloatingClockAlarmReceiver"[\s\S]*android:exported="false"/);
   assert.match(manifest, /android:name="android.intent.action.VIEW"[\s\S]*android:scheme="mathmaster" android:host="learn"/);
-  assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 10, 'Floating Clock must add no uses-permission lines.');
+  assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 12, 'Floating Clock must add only VIBRATE and WAKE_LOCK permissions for countdown alerts.');
   assert.doesNotMatch(manifest, /StudyModeAccessibilityService|BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice/);
   await assert.rejects(readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/StudyModeAccessibilityService.java'), 'utf8'), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(root, 'app/src/main/res/xml/study_mode_accessibility.xml'), 'utf8'), { code: 'ENOENT' });
@@ -131,7 +131,7 @@ test('configures complete installed-app visibility, native services and Capacito
   const packageReceiverEnd = manifest.indexOf('</receiver>', packageReceiverStart);
   assert.ok(packageReceiverStart >= 0 && packageReceiverEnd > packageReceiverStart);
   const packageReceiver = manifest.slice(packageReceiverStart, packageReceiverEnd);
-  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED']) {
+  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED', 'PACKAGE_REPLACED']) {
     assert.ok(packageReceiver.includes('android.intent.action.' + action));
   }
   assert.match(manifest, /android.permission.QUERY_ALL_PACKAGES/);
@@ -165,11 +165,11 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.equal((secondActivity.match(/registerPlugin\(FloatingClockPlugin\.class\)/g) || []).length, 1);
   assert.equal((secondManifest.match(/android:name=".FloatingClockService"/g) || []).length, 1);
   assert.equal((secondManifest.match(/android:name=".FloatingClockAlarmReceiver"/g) || []).length, 1);
-  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED']) {
+  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED', 'PACKAGE_REPLACED']) {
     const marker = 'android:name="android.intent.action.' + action + '"';
     assert.equal(secondManifest.split(marker).length - 1, 1);
   }
-  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED']) {
+  for (const action of ['PACKAGE_ADDED', 'PACKAGE_CHANGED', 'PACKAGE_REMOVED', 'PACKAGE_REPLACED']) {
     assert.equal((secondManifest.match(new RegExp('android.intent.action.' + action, 'g')) || []).length, 1);
   }
 });

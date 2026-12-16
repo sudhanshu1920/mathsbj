@@ -483,7 +483,7 @@ public class MathMasterHomeWidgetProvider extends AppWidgetProvider {
             String prefix = "instance_" + appWidgetId + "_";
             String contentKey = prefix + "contentJson";
             instanceContent = preferences.contains(contentKey);
-            int storedVersion = preferences.getInt(prefix + "contentSchemaVersion", 0);
+            int storedVersion = getInstanceInt(preferences, appWidgetId, "contentSchemaVersion", 0);
             if (instanceContent && storedVersion < CONTENT_SCHEMA_VERSION) {
                 JSONArray migrated;
                 try {
@@ -493,7 +493,7 @@ public class MathMasterHomeWidgetProvider extends AppWidgetProvider {
                     for (String option : defaultContent()) migrated.put(option);
                 }
                 if (storedVersion < 2 && !jsonArrayContains(migrated, "weekly") && migrated.length() < 32) migrated.put("weekly");
-                if (!jsonArrayContains(migrated, "quiz") && migrated.length() < 32) migrated.put("quiz");
+                if (storedVersion < 3 && !jsonArrayContains(migrated, "quiz") && migrated.length() < 32) migrated.put("quiz");
                 // Additive migration: never opt existing widgets into the new screen-time content
                 // or overwrite their saved appearance/customization.
                 preferences.edit()

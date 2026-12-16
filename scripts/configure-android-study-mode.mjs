@@ -45,6 +45,8 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.ACCESS_NOTIFICATION_POLICY',
   'android.permission.POST_NOTIFICATIONS',
+  'android.permission.VIBRATE',
+  'android.permission.WAKE_LOCK',
 ];
 
 function ensureManifestQueries(manifest) {
@@ -125,6 +127,7 @@ function ensurePackageChangeReceiverActions(manifest) {
     'android.intent.action.PACKAGE_ADDED',
     'android.intent.action.PACKAGE_CHANGED',
     'android.intent.action.PACKAGE_REMOVED',
+    'android.intent.action.PACKAGE_REPLACED',
   ];
   const filterStart = receiver.indexOf('<intent-filter');
   const filterEnd = receiver.indexOf('</intent-filter>', filterStart);
@@ -156,7 +159,7 @@ function ensureStudyModeComponents(manifest) {
       xml: `        <receiver
             android:name=".DailyTargetReminderBootReceiver"
             android:enabled="true"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

@@ -48,17 +48,17 @@ public class BackupRestorePlugin extends Plugin {
     ));
     private static final Set<String> GLOBAL_BOOLEAN_KEYS = new TreeSet<>(Collections.singletonList("enabled"));
     private static final Set<String> INSTANCE_STRING_FIELDS = new TreeSet<>(Arrays.asList(
-        "contentJson", "style", "composition", "themeMode", "theme",
+        "contentJson", "style", "composition", "appearance", "themeMode", "theme",
         "screenTimePeriod", "screenTimeSort", "screenTimeHiddenStudyPackages", "screenTimeHiddenDevicePackages"
     ));
     private static final Set<String> INSTANCE_BOOLEAN_FIELDS = new TreeSet<>(Arrays.asList(
         "screenTimeShowTotal", "screenTimeShowUsage", "screenTimeShowPercent", "screenTimeDetailed"
     ));
     private static final Set<String> INSTANCE_NUMBER_FIELDS = new TreeSet<>(Arrays.asList(
-        "contentSchemaVersion", "screenTimeMaxEntries"
+        "contentSchemaVersion", "screenTimeMaxEntries", "textScale"
     ));
     private static final Pattern INSTANCE_KEY = Pattern.compile(
-        "^instance_([0-9]+)_(contentJson|style|composition|themeMode|theme|contentSchemaVersion|screenTimePeriod|screenTimeSort|screenTimeMaxEntries|screenTimeShowTotal|screenTimeShowUsage|screenTimeShowPercent|screenTimeDetailed|screenTimeHiddenStudyPackages|screenTimeHiddenDevicePackages)$"
+        "^instance_([0-9]+)_(contentJson|style|composition|appearance|themeMode|theme|contentSchemaVersion|textScale|screenTimePeriod|screenTimeSort|screenTimeMaxEntries|screenTimeShowTotal|screenTimeShowUsage|screenTimeShowPercent|screenTimeDetailed|screenTimeHiddenStudyPackages|screenTimeHiddenDevicePackages)$"
     );
     private static final Set<String> CONTENT_OPTIONS = new TreeSet<>(Arrays.asList(
         "appIdentity", "target", "progress", "remaining", "studyTime", "streak", "weekly", "quiz", "updateStatus",
@@ -272,7 +272,7 @@ public class BackupRestorePlugin extends Plugin {
                     throw new JSONException("Invalid or duplicate widget instance.");
                 }
                 JSONObject source = item.getJSONObject("preferences");
-                if (source.length() > 16) throw new JSONException("Too many fields on a widget instance.");
+                if (source.length() > 24) throw new JSONException("Too many fields on a widget instance.");
                 JSONObject fields = new JSONObject();
                 for (String field : keys(source)) {
                     Object value = source.get(field);
@@ -320,8 +320,12 @@ public class BackupRestorePlugin extends Plugin {
         SharedPreferences preferences = getContext().getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         Map<String, ?> all = preferences.getAll();
         JSONObject global = new JSONObject();
-        for (String key : GLOBAL_STRING_KEYS) if (all.containsKey(key)) global.put(key, all.get(key));
-        for (String key : GLOBAL_BOOLEAN_KEYS) if (all.containsKey(key)) global.put(key, all.get(key));
+        for (String key : GLOBAL_STRING_KEYS) {
+            if (all.containsKey(key) && isValidGlobalPreference(key, all.get(key))) global.put(key, all.get(key));
+        }
+        for (String key : GLOBAL_BOOLEAN_KEYS) {
+            if (all.containsKey(key) && isValidGlobalPreference(key, all.get(key))) global.put(key, all.get(key));
+        }
 
         TreeMap<Integer, JSONObject> instances = new TreeMap<>();
         for (Map.Entry<String, ?> entry : all.entrySet()) {
@@ -394,6 +398,13 @@ public class BackupRestorePlugin extends Plugin {
         if ("screenTimeMaxEntries".equals(field)) {
             return isIntegerInRange(value, 1, 12);
         }
+        if ("textScale".equals(field)) {
+            if (!(value instanceof Number)) return false;
+            double numeric = ((Number) value).doubleValue();
+            double rounded = Math.round(numeric * 10d) / 10d;
+            return !Double.isNaN(numeric) && !Double.isInfinite(numeric)
+                && Math.abs(rounded - numeric) <= 0.001d && rounded >= 0.8d && rounded <= 1.3d;
+        }
         if (INSTANCE_BOOLEAN_FIELDS.contains(field)) return value instanceof Boolean;
         return INSTANCE_STRING_FIELDS.contains(field) && value instanceof String && validateWidgetString(field, (String) value);
     }
@@ -437,7 +448,7 @@ public class BackupRestorePlugin extends Plugin {
         if ("composition".equals(field)) return COMPOSITIONS.contains(value);
         if ("theme".equals(field)) return THEMES.contains(value);
         if ("themeMode".equals(field)) return THEME_MODES.contains(value);
-        if ("mode".equals(field)) return "dark".equals(value) || "light".equals(value);
+        if ("mode".equals(field) || "appearance".equals(field)) return "dark".equals(value) || "light".equals(value);
         if ("appAccentColor".equals(field) || "accentColor".equals(field)) return value.matches("^#[0-9a-fA-F]{6}$");
         return false;
     }
@@ -445,9 +456,13 @@ public class BackupRestorePlugin extends Plugin {
     private static void putPreference(SharedPreferences.Editor editor, String key, Object value) {
         if (value instanceof String) editor.putString(key, (String) value);
         else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
-        else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+        else if (key.endsWith("_textScale") && value instanceof Number) {
+            editor.putFloat(key, ((Number) value).floatValue());
+        } else if (value instanceof Integer) editor.putInt(key, (Integer) value);
         else if (value instanceof Long) editor.putLong(key, (Long) value);
-        else throw new IllegalArgumentException("Unsupported widget preference value.");
+        else if (value instanceof Double || value instanceof Float) {
+            editor.putInt(key, (int) Math.rint(((Number) value).doubleValue()));
+        } else throw new IllegalArgumentException("Unsupported widget preference value.");
     }
 
     private static List<String> keys(JSONObject object) {

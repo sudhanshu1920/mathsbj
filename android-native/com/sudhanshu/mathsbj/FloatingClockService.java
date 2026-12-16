@@ -31,6 +31,10 @@ import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
 import java.util.Iterator;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class FloatingClockService extends Service {
@@ -105,6 +109,13 @@ public final class FloatingClockService extends Service {
 
     void enqueueFastPatch(JSONObject patch, boolean notifySettingsChange) {
         if (patch == null || patch.length() == 0) return;
+        if (engine != null) {
+            try {
+                engine.updateSettings(patch, false);
+            } catch (RuntimeException error) {
+                android.util.Log.w("FloatingClockService", "Immediate settings patch failed.", error);
+            }
+        }
         if (Looper.myLooper() != Looper.getMainLooper()) {
             handler.post(() -> enqueueFastPatch(patch, notifySettingsChange));
             return;
@@ -151,6 +162,19 @@ public final class FloatingClockService extends Service {
     }
 
     boolean showOverlayNow() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            FutureTask<Boolean> task = new FutureTask<>(this::showOverlayNow);
+            handler.post(task);
+            try {
+                return Boolean.TRUE.equals(task.get(5L, TimeUnit.SECONDS));
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException | TimeoutException error) {
+                android.util.Log.w("FloatingClockService", "Overlay show timed out or failed.", error);
+                return false;
+            }
+        }
         if (!Settings.canDrawOverlays(this)) return false;
         engine.setVisible(true);
         showOverlay();
@@ -166,16 +190,49 @@ public final class FloatingClockService extends Service {
         return false;
     }
 
-    void hideOverlayNow() { hideOverlay(); }
+    void hideOverlayNow() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            engine.setVisible(false);
+            handler.post(this::hideOverlay);
+            return;
+        }
+        hideOverlay();
+    }
 
     void stopAllNow() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            engine.stopAll();
+            handler.post(this::stopAllNow);
+            return;
+        }
         cancelAlarm();
         stopAlert();
         if (overlay != null) overlay.dismiss();
         engine.stopAll();
         FloatingClockPlugin.emitVisibility(false);
         cancelNotifications();
+        stopForegroundSafely();
         stopSelf();
+    }
+
+    static void stopWhenInactive(Context context) {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        Intent intent = new Intent(app, FloatingClockAlarmReceiver.class)
+            .setAction(ACTION_COUNTDOWN_FINISHED);
+        int flags = PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pending = PendingIntent.getBroadcast(app, 9560, intent, flags);
+        if (pending != null) {
+            AlarmManager alarm = (AlarmManager) app.getSystemService(ALARM_SERVICE);
+            if (alarm != null) alarm.cancel(pending);
+            pending.cancel();
+        }
+        NotificationManager manager = (NotificationManager) app.getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ID);
+            manager.cancel(ALERT_NOTIFICATION_ID);
+        }
     }
 
     JSONObject applyCommand(JSONObject command) {
@@ -184,14 +241,30 @@ public final class FloatingClockService extends Service {
         // alarm and notification refreshes are best-effort side effects and must not
         // turn a successful Reset/Start/Pause into a rejected Capacitor promise.
         JSONObject state = engine.command(command);
-        if (overlay != null && overlay.isVisible()) {
-            try {
-                overlay.refresh(false);
-            } catch (RuntimeException error) {
-                android.util.Log.w("FloatingClockService", "Overlay refresh after command failed.", error);
+        boolean mainThread = Looper.myLooper() == Looper.getMainLooper();
+        Runnable refreshUi = () -> {
+            if (overlay != null && overlay.isVisible()) {
+                try {
+                    overlay.refresh(false);
+                } catch (RuntimeException error) {
+                    android.util.Log.w("FloatingClockService", "Overlay refresh after command failed.", error);
+                }
             }
-        }
+        };
+        if (mainThread) refreshUi.run();
+        else handler.post(refreshUi);
         if ("countdown".equals(command.optString("type"))) {
+            String action = command.optString("action", "");
+            if ("start".equals(action) || "restart".equals(action) || "reset".equals(action)
+                || "add".equals(action) || "pause".equals(action) || "stop".equals(action)) {
+                if (mainThread) {
+                    try { stopAlert(); } catch (RuntimeException ignored) {}
+                } else {
+                    handler.post(() -> {
+                        try { stopAlert(); } catch (RuntimeException ignored) {}
+                    });
+                }
+            }
             try {
                 updateAlarm();
             } catch (RuntimeException error) {
@@ -219,12 +292,14 @@ public final class FloatingClockService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? "" : intent.getAction();
         if (ACTION_STOP_ALL.equals(action)) {
+            promoteBeforeStopIfNeeded();
             cancelAlarm();
             stopAlert();
             if (overlay != null) overlay.dismiss();
             engine.stopAll();
             FloatingClockPlugin.emitVisibility(false);
             cancelNotifications();
+            stopForegroundSafely();
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -261,6 +336,7 @@ public final class FloatingClockService extends Service {
             } catch (org.json.JSONException ignored) {}
             stopAlert();
             updateAlarm();
+            if (overlay != null && overlay.isVisible()) overlay.refresh();
             FloatingClockPlugin.emitState(engine.getState());
         } else if (ACTION_UPDATE.equals(action)) {
             if (overlay != null && overlay.isVisible()) overlay.refresh();
@@ -287,10 +363,29 @@ public final class FloatingClockService extends Service {
             handler.post(tick);
             updateAlarm();
         } else if (!foregroundStarted) {
+            promoteBeforeStopIfNeeded();
+            stopForegroundSafely();
             stopSelf();
         }
         updateOngoingNotification();
         return START_NOT_STICKY;
+    }
+
+    private void promoteBeforeStopIfNeeded() {
+        if (foregroundStarted || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            startForegroundSafely();
+        } catch (RuntimeException ignored) {
+            // Best-effort promotion to satisfy Android 8+ startForegroundService contract before stopSelf.
+        }
+    }
+
+    private void stopForegroundSafely() {
+        if (!foregroundStarted) return;
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        } catch (RuntimeException ignored) {}
+        foregroundStarted = false;
     }
 
     private void startForegroundSafely() {
@@ -331,8 +426,12 @@ public final class FloatingClockService extends Service {
     private Notification buildOngoingNotification() {
         JSONObject state = engine.getState();
         JSONObject countdown = state.optJSONObject("countdown");
-        boolean countdownMode = "countdown".equals(state.optString("mode"))
+        JSONObject timer = state.optJSONObject("timer");
+        String mode = state.optString("mode");
+        boolean countdownMode = "countdown".equals(mode)
             && countdown != null && countdown.optBoolean("running", false);
+        boolean activeTimer = "timer".equals(mode)
+            && timer != null && timer.optBoolean("running", false);
         long base = countdownMode
             ? System.currentTimeMillis() + Math.max(0L,
                 countdown.optLong("endsAtMs", SystemClock.elapsedRealtime()) - SystemClock.elapsedRealtime())
@@ -345,18 +444,18 @@ public final class FloatingClockService extends Service {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
+            .setShowWhen(activeTimer || countdownMode)
+            .setUsesChronometer(activeTimer || countdownMode)
             .setWhen(base)
             .setChronometerCountDown(countdownMode)
-            .setContentIntent(servicePendingIntent(ACTION_OPEN_APP, 9533))
+            .setContentIntent(activityPendingIntent(9533))
             .addAction(0, engine.getState().optBoolean("overlayVisible")
                 ? getString(R.string.floating_clock_hide) : getString(R.string.floating_clock_show),
                 servicePendingIntent(engine.getState().optBoolean("overlayVisible") ? ACTION_HIDE : ACTION_SHOW, 9534))
             .addAction(0, getString(R.string.floating_clock_stop_all),
                 servicePendingIntent(ACTION_STOP_ALL, 9535))
             .addAction(0, getString(R.string.floating_clock_open_app),
-                servicePendingIntent(ACTION_OPEN_APP, 9536));
+                activityPendingIntent(9536));
         return builder.build();
     }
 
@@ -375,6 +474,17 @@ public final class FloatingClockService extends Service {
             .addAction(0, getString(R.string.floating_clock_add_minute),
                 servicePendingIntent(ACTION_ADD_MINUTE, 9542))
             .build();
+    }
+
+    private PendingIntent activityPendingIntent(int requestCode) {
+        Intent open = new Intent(Intent.ACTION_VIEW,
+            android.net.Uri.parse("mathmaster://learn?target_route=home"));
+        open.setPackage(getPackageName());
+        open.putExtra("target_route", "home");
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(this, requestCode, open, flags);
     }
 
     private PendingIntent servicePendingIntent(String action, int requestCode) {
@@ -414,13 +524,18 @@ public final class FloatingClockService extends Service {
     static void hideOverlayForSettings(Context context) {
         FloatingClockService active = activeService.get();
         if (active != null) {
-            active.hideOverlay();
+            active.hideOverlayNow();
         } else {
             context.startService(new Intent(context, FloatingClockService.class).setAction(ACTION_HIDE));
         }
     }
 
     private void hideOverlay() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            engine.setVisible(false);
+            handler.post(this::hideOverlay);
+            return;
+        }
         if (overlay != null) overlay.dismissAnimated();
         engine.setVisible(false);
         updateOngoingNotification();
@@ -508,8 +623,15 @@ public final class FloatingClockService extends Service {
     }
 
     private void startRingtone() {
+        if (player != null) {
+            try { player.stop(); } catch (RuntimeException ignored) {}
+            try { player.release(); } catch (RuntimeException ignored) {}
+            player = null;
+        }
         try {
             Uri uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM);
+            if (uri == null) uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+            if (uri == null) uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE);
             if (uri == null) return;
             player = new MediaPlayer();
             player.setAudioAttributes(new AudioAttributes.Builder()
@@ -532,19 +654,30 @@ public final class FloatingClockService extends Service {
     private void vibrate() {
         if (vibrator == null || !vibrator.hasVibrator()) return;
         long[] pattern = {0L, 400L, 250L, 400L};
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
-        } else {
-            vibrator.vibrate(pattern, 0);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
+            } else {
+                vibrator.vibrate(pattern, 0);
+            }
+        } catch (SecurityException | RuntimeException error) {
+            android.util.Log.w("FloatingClockService", "Countdown alert vibration failed.", error);
         }
     }
 
     private void acquireAlertWakeLock(long timeoutMs) {
+        if (alertWakeLock != null) {
+            try {
+                if (alertWakeLock.isHeld()) alertWakeLock.release();
+            } catch (RuntimeException ignored) {}
+            alertWakeLock = null;
+        }
         try {
             PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
             if (power == null) return;
             alertWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MathMaster:FloatingClockAlert");
-            alertWakeLock.acquire(Math.max(5_000L, timeoutMs));
+            alertWakeLock.setReferenceCounted(false);
+            alertWakeLock.acquire(Math.max(5_000L, timeoutMs) + 2_000L);
         } catch (RuntimeException error) {
             alertWakeLock = null;
         }
@@ -555,12 +688,18 @@ public final class FloatingClockService extends Service {
         handler.removeCallbacks(stopAlertRunnable);
         if (player != null) {
             try { player.stop(); } catch (RuntimeException ignored) {}
-            player.release();
+            try { player.release(); } catch (RuntimeException ignored) {}
             player = null;
         }
-        if (vibrator != null) vibrator.cancel();
-        if (alertWakeLock != null && alertWakeLock.isHeld()) alertWakeLock.release();
-        alertWakeLock = null;
+        if (vibrator != null) {
+            try { vibrator.cancel(); } catch (SecurityException | RuntimeException ignored) {}
+        }
+        if (alertWakeLock != null) {
+            try {
+                if (alertWakeLock.isHeld()) alertWakeLock.release();
+            } catch (RuntimeException ignored) {}
+            alertWakeLock = null;
+        }
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.cancel(ALERT_NOTIFICATION_ID);
     }

@@ -331,7 +331,7 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
             item.put("usageMillis", aggregate.usageMillis);
             item.put("lastUsedTimestamp", aggregate.lastUsedTimestamp);
             item.put("percent", total > 0L ? (aggregate.usageMillis * 100.0d / total) : 0.0d);
-            item.put("iconDataUrl", loadIconDataUrl(packageManager, aggregate.packageName));
+            item.put("iconDataUrl", loadIconDataUrl(context, packageManager, aggregate.packageName));
             JSArray appDaily = new JSArray();
             cursor.setTimeInMillis(start);
             cursor.set(Calendar.HOUR_OF_DAY, 0);
@@ -374,11 +374,11 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
         return response;
     }
 
-    private String loadIconDataUrl(PackageManager manager, String packageName) {
+    private String loadIconDataUrl(Context context, PackageManager manager, String packageName) {
         try {
             Drawable drawable = manager.getApplicationIcon(packageName);
             if (drawable == null) return "";
-            int size = Math.max(48, Math.min(88, Math.round(64 * getContext().getResources().getDisplayMetrics().density)));
+            int size = Math.max(48, Math.min(88, Math.round(64 * context.getResources().getDisplayMetrics().density)));
             Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             drawable.setBounds(0, 0, size, size);

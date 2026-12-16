@@ -124,8 +124,8 @@ final class WidgetScreenTimeRepository {
         synchronized (LOCK) {
             Snapshot cached = SNAPSHOTS.get(key);
             long cacheAt = SNAPSHOT_CACHED_AT.get(key) == null ? 0L : SNAPSHOT_CACHED_AT.get(key);
-            if (cached != null && WidgetScreenTimeCachePolicy.isFresh(
-                cacheAt, SystemClock.elapsedRealtime(), CACHE_TTL_MS)) {
+            if (cached != null && !"permission_required".equals(cached.status)
+                && WidgetScreenTimeCachePolicy.isFresh(cacheAt, SystemClock.elapsedRealtime(), CACHE_TTL_MS)) {
                 return cached;
             }
         }
@@ -143,8 +143,9 @@ final class WidgetScreenTimeRepository {
         synchronized (LOCK) {
             Snapshot cached = SNAPSHOTS.get(key);
             long cacheAt = SNAPSHOT_CACHED_AT.get(key) == null ? 0L : SNAPSHOT_CACHED_AT.get(key);
-            if (cached != null && WidgetScreenTimeCachePolicy.isFresh(
-                cacheAt, nowElapsed, CACHE_TTL_MS)) {
+            boolean permissionGranted = hasUsageAccess(app);
+            if (cached != null && (!permissionGranted || !"permission_required".equals(cached.status))
+                && WidgetScreenTimeCachePolicy.isFresh(cacheAt, nowElapsed, CACHE_TTL_MS)) {
                 if (afterRefresh != null) MAIN.post(afterRefresh);
                 return;
             }
@@ -179,9 +180,15 @@ final class WidgetScreenTimeRepository {
                     return;
                 }
                 // Do not show an old successful snapshot as current after a failed query.
+                // Never cache permission_required so granting Usage Access takes effect immediately.
                 // The renderer has an explicit error state; a later refresh can repopulate data.
-                SNAPSHOTS.put(key, result);
-                SNAPSHOT_CACHED_AT.put(key, SystemClock.elapsedRealtime());
+                if ("permission_required".equals(result.status)) {
+                    SNAPSHOTS.remove(key);
+                    SNAPSHOT_CACHED_AT.remove(key);
+                } else {
+                    SNAPSHOTS.put(key, result);
+                    SNAPSHOT_CACHED_AT.put(key, SystemClock.elapsedRealtime());
+                }
                 IN_FLIGHT.remove(key);
                 while (SNAPSHOTS.size() > MAX_SNAPSHOTS) {
                     String oldestKey = null;

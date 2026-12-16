@@ -21,6 +21,9 @@ public class DailyTargetReminderBootReceiver extends BroadcastReceiver {
             || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
             || Intent.ACTION_TIME_CHANGED.equals(action)
             || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                MathMasterHomeWidgetProvider.updateWidgets(context);
+            }
             MathMasterHomeWidgetProvider.refreshScreenTimeWidgets(context);
             DailyTargetReminderReceiver.scheduleNext(context);
             StudyModeManager.reconcile(context);

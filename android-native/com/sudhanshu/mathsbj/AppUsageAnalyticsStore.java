@@ -54,7 +54,15 @@ public final class AppUsageAnalyticsStore {
         while (iterator.hasNext()) {
             String date = iterator.next();
             JSONObject day = replacements.optJSONObject(date);
-            if (day != null) days.put(date, day);
+            if (day == null) continue;
+            JSONObject existing = days.optJSONObject(date);
+            if (existing != null
+                && !day.optBoolean("deviceScreenTimeAvailable", false)
+                && existing.optBoolean("deviceScreenTimeAvailable", false)) {
+                day.put("deviceScreenTimeAvailable", true);
+                day.put("deviceScreenTimeMillis", Math.max(0L, existing.optLong("deviceScreenTimeMillis", 0L)));
+            }
+            days.put(date, day);
         }
         data.put("days", days);
         data.put("lastUpdatedAt", System.currentTimeMillis());

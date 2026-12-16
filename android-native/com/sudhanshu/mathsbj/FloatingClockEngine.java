@@ -296,7 +296,7 @@ final class FloatingClockEngine {
             long addMs = Math.max(0L, command.optLong("addMs", 0L));
             if (addMs > 0L) {
                 if (countdown.optBoolean("running", false)) {
-                    countdown.put("endsAtMs", countdown.optLong("endsAtMs", now) + addMs);
+                    countdown.put("endsAtMs", Math.max(now, countdown.optLong("endsAtMs", now)) + addMs);
                 } else {
                     countdown.put("remainingMs", countdown.optLong("remainingMs", 0L) + addMs);
                 }

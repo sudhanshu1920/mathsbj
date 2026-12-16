@@ -230,7 +230,7 @@ const Index = () => {
       try {
         const requested = await consumeStudyAppsPickerRequest();
         if (requested && !disposed) {
-          if (isPracticeSessionInProgress(practicePhase)) {
+          if (isPracticeSessionInProgress(navigationStateRef.current.practicePhase)) {
             setStudyAppsPickerPending(true);
             toast.info("Study Apps will open after the current quiz.");
           } else {
@@ -591,6 +591,7 @@ const Index = () => {
 
     return () => {
       disposed = true;
+      window.removeEventListener('floating-clock-open', handleFloatingClockOpen);
       if (listenerHandle) {
         void listenerHandle.remove();
         listenerHandle = null;

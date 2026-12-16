@@ -86,18 +86,25 @@ const FloatingClockPanel = () => {
 
   useEffect(() => {
     if (!native) return;
+    let disposed = false;
     const resume = App.addListener('resume', async () => {
-      if (pendingOverlayEnable.current) {
-        pendingOverlayEnable.current = false;
+      if (disposed || !pendingOverlayEnable.current) return;
+      pendingOverlayEnable.current = false;
+      try {
         const status = await controller.getPermissionStatus();
-        if (status.overlay) {
+        if (!disposed && status.overlay) {
           await controller.show();
-          await refresh();
+          if (!disposed) await refresh();
         }
+      } catch {
+        if (!disposed) toast.error(strings.commandError);
       }
-    });
-    return () => { void resume.then((handle) => handle.remove()); };
-  }, [native, controller]);
+    }).catch(() => null);
+    return () => {
+      disposed = true;
+      void resume.then((handle) => handle?.remove());
+    };
+  }, [native, controller, refresh]);
 
   const changeSetting = (key: keyof ClockSettings, value: ClockSettings[keyof ClockSettings]) => {
     const nextSettings = { ...(pendingSettingsRef.current ?? latestSettingsRef.current), [key]: value } as ClockSettings;
@@ -149,18 +156,27 @@ const FloatingClockPanel = () => {
     await command({ type: 'countdown', action: 'start', durationMs: ms });
   };
   const addCountdownTime = (addMs: number) => {
-    const nextDuration = Math.max(0, duration || state.countdown.remainingMs) + addMs;
+    const nextDuration = Math.max(0, state.countdown.running
+      ? remainingCountdownMs(state.countdown, state.nowMs)
+      : (duration || state.countdown.remainingMs)) + addMs;
     syncDurationInputs(nextDuration);
-    void persistSettings({ ...latestSettingsRef.current, lastCountdownMs: nextDuration });
     void command({ type: 'countdown', action: 'add', addMs });
   };
   const savePreset = () => {
-    const ms = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
-    if (ms <= 0) return;
+    const h = Math.max(0, Math.min(99, Math.floor(Number(hours) || 0)));
+    const m = Math.max(0, Math.min(59, Math.floor(Number(minutes) || 0)));
+    const s = Math.max(0, Math.min(59, Math.floor(Number(seconds) || 0)));
+    const ms = (h * 3600 + m * 60 + s) * 1000;
+    if (!Number.isFinite(ms) || ms <= 0) return;
     const currentSettings = latestSettingsRef.current;
     const presetsMs = [...currentSettings.presetsMs.filter((value) => value !== ms), ms].slice(-6);
     void persistSettings({ ...currentSettings, lastCountdownMs: ms, presetsMs });
     syncDurationInputs(ms);
+  };
+  const removePreset = (ms: number) => {
+    const currentSettings = latestSettingsRef.current;
+    const presetsMs = currentSettings.presetsMs.filter((value) => value !== ms);
+    void persistSettings({ ...currentSettings, presetsMs });
   };
   const toggleOverlay = async (enabled: boolean) => {
     try {
@@ -211,20 +227,28 @@ const FloatingClockPanel = () => {
     else if (state.mode === 'countdown') {
       if (action === 'reset') await command({ type: 'countdown', action: 'reset' });
       else if (action === 'pause') await command({ type: 'countdown', action: 'pause' });
-      else if (action === 'start') await command({ type: 'countdown', action: 'start' });
+      else if (action === 'start') {
+        if (duration > 0 && (state.countdown.remainingMs <= 0 || duration !== state.countdown.remainingMs)) {
+          await startCountdown(duration);
+        } else {
+          await command({ type: 'countdown', action: 'start' });
+        }
+      }
     }
   };
   const chooseCountdown = (ms: number) => {
     void startCountdown(ms);
   };
   const updateDurationPart = (label: string, value: string) => {
-    if (label === strings.hours) setHours(value);
-    else if (label === strings.minutes) setMinutes(value);
-    else setSeconds(value);
-    const nextHours = label === strings.hours ? value : hours;
-    const nextMinutes = label === strings.minutes ? value : minutes;
-    const nextSeconds = label === strings.seconds ? value : seconds;
-    setDuration((Number(nextHours) * 3600 + Number(nextMinutes) * 60 + Number(nextSeconds)) * 1000);
+    const maxPart = label === strings.hours ? 99 : 59;
+    const sanitized = value === '' ? '' : String(Math.max(0, Math.min(maxPart, Math.floor(Number(value) || 0))));
+    if (label === strings.hours) setHours(sanitized);
+    else if (label === strings.minutes) setMinutes(sanitized);
+    else setSeconds(sanitized);
+    const nextHours = Number(label === strings.hours ? sanitized : hours) || 0;
+    const nextMinutes = Number(label === strings.minutes ? sanitized : minutes) || 0;
+    const nextSeconds = Number(label === strings.seconds ? sanitized : seconds) || 0;
+    setDuration(Math.max(0, (nextHours * 3600 + nextMinutes * 60 + nextSeconds) * 1000));
   };
 
   const permissionsBlock = (
@@ -302,7 +326,7 @@ const FloatingClockPanel = () => {
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.timer.running ? 'pause' : 'start')} aria-label={state.timer.running ? strings.pause : strings.start}>
               {state.timer.running ? <Pause size={16} /> : <Play size={16} />}
-              {state.timer.running ? strings.pause : state.timer.accumulatedMs > 0 ? strings.resume : strings.start}
+              {state.timer.running ? strings.pause : state.timer.accumulatedMs > 0 && !state.timer.stopped ? strings.resume : strings.start}
             </Button>
             <Button className="h-9 min-w-[4.75rem] rounded-xl px-3.5 text-xs font-semibold" variant="outline" onClick={() => void control('lap')} disabled={!state.timer.running || state.timer.laps.length >= 99}>{strings.lap}</Button>
             <Button className="h-9 min-w-[5.25rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" variant="outline" onClick={() => void control('reset')} aria-label={strings.reset}><RotateCcw size={15} />{strings.reset}</Button>
@@ -310,7 +334,7 @@ const FloatingClockPanel = () => {
         )}
         {state.mode === 'countdown' && (
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-            <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.countdown.running ? 'pause' : 'start')} disabled={!state.countdown.running && state.countdown.remainingMs <= 0}>
+            <Button className="h-9 min-w-[5.75rem] gap-1.5 rounded-xl px-3.5 text-xs font-semibold" onClick={() => void control(state.countdown.running ? 'pause' : 'start')} disabled={!state.countdown.running && state.countdown.remainingMs <= 0 && duration <= 0}>
               {state.countdown.running ? <Pause size={15} /> : <Play size={15} />}
               {state.countdown.running ? strings.pause : strings.start}
             </Button>
@@ -344,7 +368,19 @@ const FloatingClockPanel = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[5, 10, 15, 25, 45, 60].map((minute) => <Button key={minute} size="sm" variant="outline" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" onClick={() => chooseCountdown(minute * 60_000)}>{minute}{strings.minutesShort}</Button>)}
-          {settings.presetsMs.map((ms, index) => <Button key={`${ms}-${index}`} size="sm" variant="secondary" onClick={() => chooseCountdown(ms)}>{formatDuration(ms)}</Button>)}
+          {settings.presetsMs.map((ms, index) => (
+            <span key={`${ms}-${index}`} className="inline-flex items-center overflow-hidden rounded-xl border border-border/60 bg-secondary">
+              <Button size="sm" variant="secondary" className="h-8 rounded-none px-2.5 text-xs" onClick={() => chooseCountdown(ms)}>{formatDuration(ms)}</Button>
+              <button
+                type="button"
+                aria-label={`Remove ${formatDuration(ms)} preset`}
+                className="flex h-8 w-7 items-center justify-center border-l border-border/50 text-xs text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                onClick={() => removePreset(ms)}
+              >
+                ×
+              </button>
+            </span>
+          ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" className="h-9 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium hover:bg-slate-50 active:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" variant="outline" onClick={savePreset} disabled={settings.presetsMs.length >= 6}>{strings.savePreset}</Button>
@@ -443,7 +479,7 @@ const FloatingClockPanel = () => {
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Vibrate size={15} />{strings.alertVibration}</span><Switch checked={settings.alertVibrate} onCheckedChange={(value) => changeSetting('alertVibrate', value)} /></div>
         <label className="flex items-center justify-between gap-3 text-sm">{strings.ringDuration}
           <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.ringSeconds} onChange={(event) => changeSetting('ringSeconds', Number(event.target.value))}>
-            {[10, 20, 30, 60, 120].map((value) => <option key={value} value={value}>{value}{strings.secondsShort}</option>)}
+            {[5, 10, 20, 30, 60, 120].map((value) => <option key={value} value={value}>{value}{strings.secondsShort}</option>)}
           </select>
         </label>
       </section>

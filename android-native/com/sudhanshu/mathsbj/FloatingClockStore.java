@@ -21,7 +21,11 @@ final class FloatingClockStore {
 
     static JSONObject readState(Context context) {
         try {
-            return new JSONObject(prefs(context).getString(KEY_STATE, ""));
+            JSONObject stored = new JSONObject(prefs(context).getString(KEY_STATE, ""));
+            if (stored.optJSONObject("timer") == null || stored.optJSONObject("countdown") == null) {
+                return defaultState();
+            }
+            return stored;
         } catch (JSONException | RuntimeException error) {
             return defaultState();
         }

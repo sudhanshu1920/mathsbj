@@ -1,6 +1,7 @@
 package com.sudhanshu.mathsbj;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -108,6 +109,7 @@ public class DailyTargetReminderPlugin extends Plugin {
             long elapsedSeconds = elapsedValue == null ? 0L : Math.max(0L, (long) Math.floor(elapsedValue));
             boolean completed = elapsedSeconds >= targetMinutes * 60L;
             boolean enabled = Boolean.TRUE.equals(enabledValue);
+            String safeDayKey = isValidLocalDateKey(dayKey) ? dayKey : "";
 
             SharedPreferences preferences = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             preferences.edit()
@@ -115,7 +117,7 @@ public class DailyTargetReminderPlugin extends Plugin {
                 .putInt("targetMinutes", targetMinutes)
                 .putLong("elapsedSeconds", elapsedSeconds)
                 .putBoolean("completed", completed)
-                .putString("dayKey", dayKey == null ? "" : dayKey)
+                .putString("dayKey", safeDayKey)
                 .putString("scheduleMinutesJson", schedule == null ? "[]" : schedule)
                 .putInt("schedulePolicyVersion", DailyTargetReminderReceiver.REMINDER_POLICY_VERSION)
                 .putString("marathiMessagesJson", marathi == null ? "[]" : marathi)
@@ -123,11 +125,13 @@ public class DailyTargetReminderPlugin extends Plugin {
                 .apply();
 
             String safeCompletedDaysJson = sanitizeCompletedDaysJson(completedDaysJson);
-            MathMasterHomeWidgetProvider.syncProgressSnapshot(
-                getContext(), targetMinutes, elapsedSeconds,
-                currentStreak == null ? 0 : currentStreak,
-                dayKey, safeCompletedDaysJson
-            );
+            if (!safeDayKey.isEmpty()) {
+                MathMasterHomeWidgetProvider.syncProgressSnapshot(
+                    getContext(), targetMinutes, elapsedSeconds,
+                    currentStreak == null ? 0 : currentStreak,
+                    safeDayKey, safeCompletedDaysJson
+                );
+            }
 
             boolean scheduled = false;
             if (enabled && hasNotificationPermission(getContext())) {
@@ -148,6 +152,34 @@ public class DailyTargetReminderPlugin extends Plugin {
         } catch (Exception error) {
             call.reject("Unable to sync daily target reminders.", error);
         }
+    }
+
+    @PluginMethod
+    public void consumeNotificationAction(PluginCall call) {
+        JSObject result = new JSObject();
+        Activity activity = getActivity();
+        Intent intent = activity == null ? null : activity.getIntent();
+        if (intent == null) {
+            call.resolve(result);
+            return;
+        }
+        String action = intent.getStringExtra("mathmaster_notification_action");
+        if (action == null || action.isEmpty()) {
+            call.resolve(result);
+            return;
+        }
+        result.put("action", action);
+        String versionName = intent.getStringExtra("mathmaster_update_version_name");
+        String versionCode = intent.getStringExtra("mathmaster_update_version_code");
+        String manifestUrl = intent.getStringExtra("mathmaster_update_manifest_url");
+        if (versionName != null) result.put("versionName", versionName);
+        if (versionCode != null) result.put("versionCode", versionCode);
+        if (manifestUrl != null) result.put("updateManifestUrl", manifestUrl);
+        intent.removeExtra("mathmaster_notification_action");
+        intent.removeExtra("mathmaster_update_version_name");
+        intent.removeExtra("mathmaster_update_version_code");
+        intent.removeExtra("mathmaster_update_manifest_url");
+        call.resolve(result);
     }
 
     @PluginMethod

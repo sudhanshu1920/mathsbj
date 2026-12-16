@@ -81,9 +81,9 @@ export function useFloatingClock() {
       controller.addListener('overlayVisibilityChanged', update),
       controller.addListener('permissionsChanged', () => { if (active) void refresh(); }),
       App.addListener('resume', () => { if (active) void refresh(); }),
-    ]);
+    ]).catch(() => []);
     const tick = window.setInterval(() => {
-      if (!controller.native) void controller.getState().then(update);
+      if (!controller.native) void controller.getState().then(update).catch(() => undefined);
       else if (active) setState((current) => ({ ...current, nowMs: current.nowMs + 1000 }));
     }, 1000);
     return () => {

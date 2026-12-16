@@ -69,11 +69,21 @@ final class UsageEventTimeline {
             }
             cursor = timestamp;
             if (event.timestamp < startMillis) {
-                apply(event, activitiesByPackage, legacyForegroundPackages);
-                if (event.type == SCREEN_INTERACTIVE || event.type == DEVICE_STARTUP) screenInteractive = true;
-                else if (event.type == SCREEN_NON_INTERACTIVE || event.type == DEVICE_SHUTDOWN) screenInteractive = false;
-                else if (event.type == KEYGUARD_SHOWN) keyguardShown = true;
-                else if (event.type == KEYGUARD_HIDDEN) keyguardShown = false;
+                if (event.type == SCREEN_INTERACTIVE || event.type == DEVICE_STARTUP) {
+                    screenInteractive = true;
+                } else if (event.type == SCREEN_NON_INTERACTIVE || event.type == DEVICE_SHUTDOWN) {
+                    screenInteractive = false;
+                    activitiesByPackage.clear();
+                    legacyForegroundPackages.clear();
+                } else if (event.type == KEYGUARD_SHOWN) {
+                    keyguardShown = true;
+                    activitiesByPackage.clear();
+                    legacyForegroundPackages.clear();
+                } else if (event.type == KEYGUARD_HIDDEN) {
+                    keyguardShown = false;
+                } else {
+                    apply(event, activitiesByPackage, legacyForegroundPackages);
+                }
                 continue;
             }
             if (event.timestamp >= endMillis) break;

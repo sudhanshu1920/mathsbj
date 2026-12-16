@@ -17,9 +17,20 @@ const FloatingClockWidget = () => {
 
   useEffect(() => {
     if (!pipWindow) return;
+    if (!visible) {
+      pipWindow.close();
+      setPipWindow(null);
+      return;
+    }
     const close = () => setPipWindow(null);
     pipWindow.addEventListener('pagehide', close);
     return () => pipWindow.removeEventListener('pagehide', close);
+  }, [pipWindow, visible]);
+
+  useEffect(() => {
+    return () => {
+      if (pipWindow && !pipWindow.closed) pipWindow.close();
+    };
   }, [pipWindow]);
 
   const openPictureInPicture = async () => {
@@ -57,12 +68,13 @@ const FloatingClockWidget = () => {
       });
     } else if (event.type === 'pointerup') {
       if (settings.snapToEdge && drag.current) {
-        const midpoint = position.x + 90;
         setPosition((current) => ({
           ...current,
-          x: midpoint < window.innerWidth / 2 ? 0 : Math.max(0, window.innerWidth - 180),
+          x: current.x + 90 < window.innerWidth / 2 ? 0 : Math.max(0, window.innerWidth - 180),
         }));
       }
+      drag.current = null;
+    } else if (event.type === 'pointercancel') {
       drag.current = null;
     }
   };
@@ -75,6 +87,7 @@ const FloatingClockWidget = () => {
       onPointerDown={setDragPosition}
       onPointerMove={setDragPosition}
       onPointerUp={setDragPosition}
+      onPointerCancel={setDragPosition}
       className={`fixed z-[80] flex select-none items-center gap-2 rounded-full border border-emerald-300/30 px-3 py-2 shadow-[0_8px_32px_#0008,0_0_16px_#2ee59d35] backdrop-blur-xl ${lightTheme ? 'bg-[linear-gradient(145deg,#e8fff5f2,#daf5f2f2)] text-emerald-950' : 'bg-[linear-gradient(145deg,#123b36f2,#0b2024f2)] text-emerald-50'}`}
       style={{
         left: pipWindow ? 10 : position.x,
@@ -89,17 +102,32 @@ const FloatingClockWidget = () => {
       <button
         type="button"
         className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10"
-        aria-label={state.mode === 'timer' || state.mode === 'countdown' ? strings.pause : strings.openFloatingClock}
+        aria-label={state.mode === 'timer'
+          ? (state.timer.running ? strings.pause : strings.start)
+          : state.mode === 'countdown'
+            ? (state.countdown.running ? strings.pause : strings.start)
+            : strings.openFloatingClock}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => {
           if (state.mode === 'timer') void command({ type: 'timer', action: state.timer.running ? 'pause' : 'start' });
-          else if (state.mode === 'countdown') void command({ type: 'countdown', action: state.countdown.running ? 'pause' : 'start' });
-          else window.dispatchEvent(new CustomEvent('floating-clock-open'));
+          else if (state.mode === 'countdown') {
+            if (state.countdown.running) {
+              void command({ type: 'countdown', action: 'pause' });
+            } else {
+              void command({
+                type: 'countdown',
+                action: 'start',
+                ...(state.countdown.remainingMs <= 0 && settings.lastCountdownMs > 0
+                  ? { durationMs: settings.lastCountdownMs }
+                  : {}),
+              });
+            }
+          } else window.dispatchEvent(new CustomEvent('floating-clock-open'));
         }}
       >
         {state.mode === 'clock'
           ? <Grip size={13} aria-hidden="true" />
-          : state.timer.running || state.countdown.running
+          : (state.mode === 'timer' ? state.timer.running : state.countdown.running)
             ? <Pause size={13} aria-hidden="true" />
             : <Play size={13} aria-hidden="true" />}
       </button>

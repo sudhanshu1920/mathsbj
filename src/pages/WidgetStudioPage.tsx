@@ -163,6 +163,7 @@ const WidgetStudioPage = ({ onBack }: { onBack: () => void }) => {
         setWidgets(available);
         if (designResult.status !== "fulfilled" && Array.isArray(widgetResult.value.designs)) {
           setDesigns(widgetResult.value.designs);
+          setDesignRegistryError("");
         }
         setSelectedId((current) =>
           current !== null && available.some((widget) => widget.appWidgetId === current)
@@ -216,6 +217,10 @@ const WidgetStudioPage = ({ onBack }: { onBack: () => void }) => {
           .sort((left, right) => right.appWidgetId - left.appWidgetId);
         await refresh(true);
         if (added.length > 0) {
+          setWidgets(snapshot.widgets);
+          setSelectedId(added[0].appWidgetId);
+          setHasConfirmedDiscovery(true);
+          setDiscoveryStatus("success");
           setError("");
           setNotice(
             `Math Master widget #${added[0].appWidgetId} is now pinned and verified by Android. Its native settings are saved for this widget ID.`,
@@ -274,8 +279,11 @@ const WidgetStudioPage = ({ onBack }: { onBack: () => void }) => {
   }, [native, refresh]);
 
   useEffect(() => {
-    let cancelled = false;
     setPreviewUrl("");
+  }, [selectedId]);
+
+  useEffect(() => {
+    let cancelled = false;
     const renderPreview = () => {
       if (!native || selectedId === null) return;
       void NativeWidgets.renderPreview({ appWidgetId: selectedId }).then((result) => {

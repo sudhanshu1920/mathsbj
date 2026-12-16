@@ -59,9 +59,18 @@ const boundedInteger = (value: unknown, fallback: number, minimum: number, maxim
     : fallback;
 };
 
+const VALID_THEMES = new Set<ClockSettings['theme']>(['auto', 'dark', 'light', 'accent']);
 const clampSettings = (settings: Partial<ClockSettings>): ClockSettings => ({
   ...DEFAULT_CLOCK_SETTINGS,
   ...settings,
+  theme: settings.theme && VALID_THEMES.has(settings.theme) ? settings.theme : 'auto',
+  showSeconds: typeof settings.showSeconds === 'boolean' ? settings.showSeconds : DEFAULT_CLOCK_SETTINGS.showSeconds,
+  use24h: typeof settings.use24h === 'boolean' ? settings.use24h : DEFAULT_CLOCK_SETTINGS.use24h,
+  showDate: typeof settings.showDate === 'boolean' ? settings.showDate : DEFAULT_CLOCK_SETTINGS.showDate,
+  lockPosition: typeof settings.lockPosition === 'boolean' ? settings.lockPosition : DEFAULT_CLOCK_SETTINGS.lockPosition,
+  snapToEdge: typeof settings.snapToEdge === 'boolean' ? settings.snapToEdge : DEFAULT_CLOCK_SETTINGS.snapToEdge,
+  alertSound: typeof settings.alertSound === 'boolean' ? settings.alertSound : DEFAULT_CLOCK_SETTINGS.alertSound,
+  alertVibrate: typeof settings.alertVibrate === 'boolean' ? settings.alertVibrate : DEFAULT_CLOCK_SETTINGS.alertVibrate,
   sizePct: boundedInteger(settings.sizePct, 100, 50, 220),
   compactDigitSizePct: boundedInteger(settings.compactDigitSizePct, 100, 40, 350),
   compactLogoSizePct: boundedInteger(settings.compactLogoSizePct, 100, 60, 180),
@@ -131,7 +140,7 @@ class WebFloatingClockController implements FloatingClockController {
 
   async getState(): Promise<ClockState> {
     this.state = normalizeClockState(this.state, Date.now());
-    this.checkCountdown();
+    if (this.checkCountdown()) this.persist();
     return { ...this.state, timer: { ...this.state.timer, laps: [...this.state.timer.laps] }, countdown: { ...this.state.countdown } };
   }
 
@@ -178,30 +187,30 @@ class WebFloatingClockController implements FloatingClockController {
     return this.getState();
   }
   async command(command: ClockCommand): Promise<ClockState> {
-    const now = Date.now();
-    this.state = applyClockCommand(this.state, command, now);
     if (command.type === 'countdown' && command.action === 'start') {
       try {
         this.audioContext ??= new AudioContext();
-        await this.audioContext.resume();
+        void this.audioContext.resume().catch(() => undefined);
       } catch {
         // Audio remains an optional fallback when the browser blocks it.
       }
     }
-    if (command.type === 'countdown' && command.action === 'start') {
-      if (command.durationMs && command.durationMs > 0) {
-        this.state.countdown.remainingMs = Math.floor(command.durationMs);
-        this.state.countdown.endsAtMs = now + this.state.countdown.remainingMs;
-        this.state.countdown.running = true;
-      }
-      if (this.state.countdown.running) this.settings.lastCountdownMs = this.state.countdown.remainingMs;
+    const now = Date.now();
+    if (command.type === 'countdown' && command.action === 'start' && command.durationMs && command.durationMs > 0) {
+      this.state.countdown.remainingMs = Math.floor(command.durationMs);
+      this.state.countdown.finished = false;
+      this.state.countdown.stopped = false;
+    }
+    this.state = applyClockCommand(this.state, command, now);
+    if (command.type === 'countdown' && command.action === 'start' && this.state.countdown.running) {
+      this.settings.lastCountdownMs = this.state.countdown.remainingMs;
     }
     if (command.type === 'countdown' && command.action === 'reset' && this.settings.lastCountdownMs > 0) {
       this.state.countdown.remainingMs = this.settings.lastCountdownMs;
     }
     if (command.type === 'countdown' && command.action === 'add') {
       this.settings.lastCountdownMs = this.state.countdown.running && this.state.countdown.endsAtMs !== null
-        ? this.state.countdown.endsAtMs - now
+        ? Math.max(0, this.state.countdown.endsAtMs - now)
         : this.state.countdown.remainingMs;
     }
     this.checkCountdown();
@@ -217,20 +226,23 @@ class WebFloatingClockController implements FloatingClockController {
     return { remove: () => eventListeners.delete(listener) };
   }
 
-  private checkCountdown() {
+  private checkCountdown(): boolean {
     if (this.state.countdown.running && this.state.countdown.endsAtMs !== null
       && this.state.countdown.endsAtMs <= Date.now()) {
       this.state.countdown.running = false;
       this.state.countdown.endsAtMs = null;
       this.state.countdown.remainingMs = 0;
       this.state.countdown.finished = true;
+      this.state.countdown.stopped = true;
       this.emit('countdownFinished');
       if (this.settings.alertSound) this.beep();
       if (this.settings.alertVibrate) navigator.vibrate?.([0, 250, 140, 250]);
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification(FLOATING_CLOCK_STRINGS.countdownComplete, { body: FLOATING_CLOCK_STRINGS.clockRunningNotification });
       }
+      return true;
     }
+    return false;
   }
 
   private beep() {
@@ -322,7 +334,18 @@ class NativeFloatingClockController implements FloatingClockController {
     // Send each frame's minimal delta immediately. Native service coalesces the
     // deltas at the next Choreographer frame; never serialize writes behind a
     // promise queue or issue a read-back for every slider sample.
-    if (Object.keys(patch).length > 0) await NativeFloatingClock.updateSettings(patch);
+    if (Object.keys(patch).length > 0) {
+      const revision = this.settingsRevision;
+      try {
+        await NativeFloatingClock.updateSettings(patch);
+      } catch (error) {
+        if (this.settingsRevision === revision) {
+          this.settings = previousSettings;
+          this.scheduleLocalPersistence();
+        }
+        throw error;
+      }
+    }
   }
 
   private scheduleLocalPersistence() {
@@ -371,4 +394,4 @@ export async function syncFloatingClockOnResume(): Promise<void> {
   await clock.getState();
 }
 
-void App.addListener('resume', () => { void syncFloatingClockOnResume(); });
+void App.addListener('resume', () => { void syncFloatingClockOnResume().catch(() => undefined); }).catch(() => undefined);

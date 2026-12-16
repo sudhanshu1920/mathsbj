@@ -114,9 +114,9 @@ public class MathMasterWidgetsPlugin extends Plugin {
                 item.put("style", MathMasterHomeWidgetProvider.normalizeWidgetStyle(preferences.getString(
                     prefix + "style", preferences.getString("style", "neon"))));
                 item.put("textScale", MathMasterHomeWidgetProvider.normalizeWidgetTextScale(
-                    preferences.getFloat(prefix + "textScale", 1f)));
+                    readInstanceFloat(preferences, prefix + "textScale", 1f)));
                 item.put("appearance", MathMasterHomeWidgetProvider.normalizeWidgetAppearance(
-                    preferences.getString(prefix + "appearance", "dark")));
+                    preferences.getString(prefix + "appearance", preferences.getString("appearance", "dark"))));
                 item.put("widthDp", Math.max(0, width));
                 item.put("heightDp", Math.max(0, height));
                 item.put("content", readContent(preferences.getString(
@@ -222,9 +222,10 @@ public class MathMasterWidgetsPlugin extends Plugin {
                 "mathmaster-widget-pin://" + composition + "/" + UUID.randomUUID().toString()));
             callbackIntent.putExtra("initialComposition", composition);
             callbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            int pinFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pinFlags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent successCallback = PendingIntent.getActivity(
-                context, PIN_REQUEST_CODE, callbackIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                context, PIN_REQUEST_CODE, callbackIntent, pinFlags);
             boolean requested = manager.requestPinAppWidget(
                 new ComponentName(context, MathMasterHomeWidgetProvider.class), null, successCallback);
             if (!requested) successCallback.cancel();
@@ -304,8 +305,8 @@ public class MathMasterWidgetsPlugin extends Plugin {
         boolean hadScale = preferences.contains(scaleKey);
         boolean hadAppearance = preferences.contains(appearanceKey);
         String previousStyle = preferences.getString(styleKey, preferences.getString("style", "neon"));
-        float previousScale = preferences.getFloat(scaleKey, 1f);
-        String previousAppearance = preferences.getString(appearanceKey, "dark");
+        float previousScale = readInstanceFloat(preferences, scaleKey, 1f);
+        String previousAppearance = preferences.getString(appearanceKey, preferences.getString("appearance", "dark"));
         SharedPreferences.Editor editor = preferences.edit();
         if (style != null) editor.putString(styleKey, style);
         if (requestedScale != null) editor.putFloat(scaleKey, requestedScale.floatValue());
@@ -321,9 +322,9 @@ public class MathMasterWidgetsPlugin extends Plugin {
             result.put("style", MathMasterHomeWidgetProvider.normalizeWidgetStyle(
                 preferences.getString(styleKey, preferences.getString("style", "neon"))));
             result.put("textScale", MathMasterHomeWidgetProvider.normalizeWidgetTextScale(
-                preferences.getFloat(scaleKey, 1f)));
+                readInstanceFloat(preferences, scaleKey, 1f)));
             result.put("appearance", MathMasterHomeWidgetProvider.normalizeWidgetAppearance(
-                preferences.getString(appearanceKey, "dark")));
+                preferences.getString(appearanceKey, preferences.getString("appearance", "dark"))));
             call.resolve(result);
         } catch (RuntimeException updateError) {
             SharedPreferences.Editor rollback = preferences.edit();
@@ -449,7 +450,7 @@ public class MathMasterWidgetsPlugin extends Plugin {
             }) result.put(option);
             return result;
         }
-        if (raw.length() > 4096) {
+        if (raw.length() > 8192) {
             result.put("progress");
             return result;
         }
@@ -466,6 +467,11 @@ public class MathMasterWidgetsPlugin extends Plugin {
         }
         if (result.length() == 0) result.put("progress");
         return result;
+    }
+
+    private static float readInstanceFloat(SharedPreferences preferences, String key, float fallback) {
+        if (!preferences.contains(key)) return fallback;
+        try { return preferences.getFloat(key, fallback); } catch (ClassCastException ignored) { return fallback; }
     }
 
     private static boolean contains(JSONArray values, String candidate) {
