@@ -1898,14 +1898,6 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
     }
   }, [resetToPracticeHome, fromLearning, onExit]);
 
-  const backToGameSelectorFromResults = useCallback(() => {
-    if (fromLearning) return;
-    resetToPracticeHome();
-    modeBeforeGameSelectionRef.current = 'mcq';
-    gameSelectionOpenRef.current = true;
-    setGameSelectionOpen(true);
-  }, [fromLearning, resetToPracticeHome]);
-
   const handleJumpPauseChange = useCallback((paused: boolean) => {
     if (paused) {
       if (gamePausedRef.current) return;
@@ -1935,11 +1927,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
       finishLockRef.current ||
       finalSubmitReadyRef.current
     ) return;
-    // Freeze deadlines and the session clock while the game selection screen is open.
-    gameSelectionOpenedAtRef.current = performance.now();
-    gameSelectionOpenRef.current = true;
-    setGameSelectionOpen(true);
-  }, [config, finished, feedback]);
+    // Exit directly back to Quiz Mode setup instead of opening the full-screen game arcade page.
+    handleBackToPractice();
+  }, [config, finished, feedback, handleBackToPractice]);
 
   const closeGameSelector = useCallback(async (nextGame?: MCQGameVariant) => {
     const requestId = ++gameLoadRequestIdRef.current;
@@ -2085,7 +2075,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
     const isFiniteResult = config.timerMode !== 'challenge' && (config.repetitionEnabled || !config.infinite);
     const totalQuestionsResult = isFiniteResult ? Math.max(originalQuestionCount, questions.length, totalAttempts) : totalAttempts;
     return (
-      <SwipeBack onBack={config.mode === 'game' && !fromLearning ? backToGameSelectorFromResults : handleBackToPractice}>
+      <SwipeBack onBack={handleBackToPractice}>
         <div className="quiz-screen quiz-screen--results">
           <div className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar>
             <button onClick={handleBackToPractice} className="h-7 w-7 inline-flex items-center justify-center rounded-full text-primary" aria-label="Back">
@@ -2206,22 +2196,17 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
               <p className="text-sm text-muted-foreground mb-4">Time taken: {formatTime(elapsedTime)}</p>
             )}
             {isCarGameResult && !fromLearning ? (
-              <div className="flex flex-col gap-2.5">
-                <button onClick={() => startPractice(config)} className="quiz-result-action min-h-11 w-full rounded-xl gradient-primary text-primary-foreground text-sm font-semibold">Play Again</button>
-                <div className="flex gap-2.5">
-                  <button onClick={backToGameSelectorFromResults} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to MCQ Games</button>
-                  <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl border border-border bg-card text-foreground text-sm font-semibold">Back to Quiz Mode</button>
-                </div>
+              <div className="flex gap-3">
+                <button onClick={() => startPractice(config)} className="quiz-result-action min-h-11 flex-1 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold">Play Again</button>
+                <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to Quiz Mode</button>
               </div>
             ) : (
             <div className="flex gap-3">
               <button onClick={() => startPractice(config)} className="quiz-result-action min-h-11 flex-1 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold">{config.mode === 'game' ? 'Play Again' : 'Retry'}</button>
               {fromLearning ? (
                 <button onClick={() => onExit?.()} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to Learning</button>
-              ) : config.mode === 'game' ? (
-                <button onClick={backToGameSelectorFromResults} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to Game Selection</button>
               ) : (
-                <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to Practice</button>
+                <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">{config.mode === 'game' ? 'Back to Quiz Mode' : 'Back to Practice'}</button>
               )}
             </div>
             )}
@@ -2229,17 +2214,6 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
           </div>
         </div>
       </SwipeBack>
-    );
-  }
-
-  if (gameSelectionOpen && mode === 'game' && config) {
-    return (
-      <GameModeSelector
-        selectedGame={selectedGameVariant}
-        variant="screen"
-        onBack={() => closeGameSelector()}
-        onSelect={(game) => closeGameSelector(game)}
-      />
     );
   }
 

@@ -365,8 +365,9 @@ describe("Quiz Arena MCQ with Game mode", () => {
       }
 
       expect(onQuizFinish).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole("button", { name: "Back to MCQ Games" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Back to Quiz Mode" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Back to MCQ Games" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Choose your game")).not.toBeInTheDocument();
     } finally {
       view.unmount();
       raf.restore();
@@ -477,7 +478,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
     }
   }, 15_000);
 
-  it("switches games during an active quiz without starting a second quiz session", async () => {
+  it("returns directly to Quiz Mode setup when leaving an active game without showing the full-screen selector", async () => {
     const raf = installAnimationFrameQueue();
     const contextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
       .mockReturnValue({ setTransform: vi.fn() } as unknown as CanvasRenderingContext2D);
@@ -490,22 +491,11 @@ describe("Quiz Arena MCQ with Game mode", () => {
       fireEvent.click(screen.getByRole("button", { name: "Choose another game" }));
       expect(screen.getByRole("dialog", { name: "Exit race confirmation" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Exit to game selection" }));
-      expect(screen.getByTestId("mcq-game-selector")).toBeInTheDocument();
+
+      expect(screen.queryByTestId("mcq-game-selector")).not.toBeInTheDocument();
+      expect(screen.queryByText("Choose your game")).not.toBeInTheDocument();
+      expect(view.container.querySelector(".quiz-screen--setup")).toBeInTheDocument();
       expect(view.container.querySelectorAll(".mcq-game-fullscreen, .mcq-jump-fullscreen")).toHaveLength(0);
-
-      fireEvent.click(screen.getByRole("button", { name: /Jump Adventure/i }));
-      await screen.findByTestId("mcq-jump-fullscreen");
-      expect(screen.queryByTestId("mcq-game-selector")).not.toBeInTheDocument();
-      expect(screen.getByTestId("mcq-jump-fullscreen")).toBeInTheDocument();
-      expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
-      expect(view.container.querySelector(".mcq-jump-score--correct span")).toHaveTextContent("0");
-
-      fireEvent.click(screen.getByRole("button", { name: "Choose another game" }));
-      fireEvent.click(screen.getByRole("button", { name: /Car Racing/i }));
-      await screen.findByTestId("mcq-game-fullscreen");
-      expect(screen.queryByTestId("mcq-game-selector")).not.toBeInTheDocument();
-      expect(screen.getByTestId("mcq-game-fullscreen")).toBeInTheDocument();
-      expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
     } finally {
       view.unmount();
       contextSpy.mockRestore();
