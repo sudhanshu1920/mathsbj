@@ -16,6 +16,7 @@ const NATIVE_JAVA_FILES = [
   'WidgetScreenTimeCachePolicy.java',
   'UsageDataSource.java',
   'UsageStatsDayBucket.java',
+  'UsageDayAttribution.java',
   'UsageEventTimeline.java',
   'UsageMetrics.java',
   'MathMasterWidgetConfigActivity.java',

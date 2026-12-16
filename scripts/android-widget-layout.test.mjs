@@ -178,6 +178,19 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(dataSource, /stat\.getFirstTimeStamp\(\)/);
   assert.match(dataSource, /stat\.getLastTimeStamp\(\)/);
   assert.match(dataSource, /UsageStatsDayBucket\.aggregate\(/);
+  assert.match(dataSource, /UsageEventTimeline\.measureSummary\(/);
+  assert.match(dataSource, /UsageEventTimeline\.hasEventBetween\(/);
+  assert.match(dataSource, /UsageDayAttribution\.decide\(/);
+  assert.match(dataSource, /static Result build\(/);
+  assert.match(dataSource, /result\.eventDerivedDays/);
+  assert.match(dataSource, /result\.describedDays\.add\(date\)/);
+  assert.match(dataSource, /deviceDayAvailable/);
+  assert.match(read('android-native/com/sudhanshu/mathsbj/UsageEventTimeline.java'),
+    /EVENT_HISTORY_WINDOW_MILLIS = 8L \* 24L/);
+  assert.match(read('android-native/com/sudhanshu/mathsbj/UsageDayAttribution.java'),
+    /completeDeviceDay = useEventTimeline\s*&& \(hasEventsInDay \|\| withinEventHistoryWindow\)/);
+  assert.match(read('android-native/com/sudhanshu/mathsbj/AppUsageAnalyticsPlugin.java'),
+    /if \(!eventDerived && hasRecordedDay\(recorded\)\)/);
   assert.match(dayBucket, /aggregatePackageIntervals\(/);
   assert.match(dayBucket, /row\.firstTimestamp >= clusterEnd/);
   assert.match(dataSource, /manager\.queryUsageStats\(\s*UsageStatsManager\.INTERVAL_DAILY, startMillis, endMillis\)/);
@@ -264,6 +277,7 @@ test('screen-time content is backed by local UsageStats and keeps Study Apps sep
   assert.match(packageReceiver, /MathMasterHomeWidgetProvider\.refreshScreenTimeWidgets\(context\)/);
   assert.ok(setup.includes("'WidgetScreenTimeRepository.java'"));
   assert.ok(setup.includes("'UsageStatsDayBucket.java'"));
+  assert.ok(setup.includes("'UsageDayAttribution.java'"));
 });
 
 test('screen-time dashboards use Emerald glass and derive ring and app bars from live usage', () => {

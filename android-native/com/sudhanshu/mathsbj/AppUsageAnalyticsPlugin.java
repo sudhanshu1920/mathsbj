@@ -100,7 +100,11 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
                         UsageDataSource.Result source = UsageDataSource.query(
                             context, usageManager, requestedStart, requestedEnd);
                         if (source != null) {
-                            JSONObject replacements = collectDailyStats(context, source, requestedStart, requestedEnd);
+                            // Existing saved days are needed so a coarser aggregate read never
+                            // replaces a day that was already reconstructed from exact events.
+                            JSONObject existingDays = store.read(context).optJSONObject("days");
+                            JSONObject replacements = collectDailyStats(
+                                context, source, requestedStart, requestedEnd, existingDays);
                             store.upsertDays(context, replacements);
                             dataAvailable = true;
                         }
@@ -189,11 +193,18 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
     }
 
     private JSONObject collectDailyStats(
-        Context context, UsageDataSource.Result source, long requestedStart, long requestedEnd
+        Context context,
+        UsageDataSource.Result source,
+        long requestedStart,
+        long requestedEnd,
+        JSONObject existingDays
     ) throws JSONException {
         JSONObject replacements = new JSONObject();
         SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         formatter.setTimeZone(TimeZone.getDefault());
+        PackageManager packageManager = context.getPackageManager();
+        Map<String, ApplicationInfo> installedCache = new HashMap<>();
+        Set<String> missingPackages = new HashSet<>();
 
         Calendar cursor = Calendar.getInstance();
         cursor.setTimeInMillis(requestedStart);
@@ -202,18 +213,32 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
         cursor.set(Calendar.SECOND, 0);
         cursor.set(Calendar.MILLISECOND, 0);
         while (cursor.getTimeInMillis() < requestedEnd) {
-            JSONObject day = new JSONObject();
-            day.put("queriedAt", System.currentTimeMillis());
-            day.put("apps", new JSONObject());
             String date = formatter.format(cursor.getTime());
             Map<String, UsageDataSource.AppUsage> dayUsage =
                 source.dailyAppUsageByPackage.getOrDefault(date, Collections.emptyMap());
-            day.put("deviceScreenTimeMillis", source.deviceMillisByDay.getOrDefault(date, 0L));
-            day.put("deviceScreenTimeAvailable", source.deviceMillisAvailable);
-            replacements.put(formatter.format(cursor.getTime()), day);
-            PackageManager packageManager = context.getPackageManager();
-            Map<String, ApplicationInfo> installedCache = new HashMap<>();
-            Set<String> missingPackages = new HashSet<>();
+            boolean eventDerived = source.eventDerivedDays.contains(date);
+            JSONObject recorded = existingDays == null ? null : existingDays.optJSONObject(date);
+            // No source could describe this day (for example the event query failed and the
+            // aggregate has nothing contained in it). Record nothing so saved history survives.
+            if (!source.describedDays.contains(date)) {
+                cursor.add(Calendar.DAY_OF_YEAR, 1);
+                continue;
+            }
+            // A day whose event history has been pruned can only be described by a coarser 24h
+            // aggregate. Never let that replace a day that was already recorded from exact
+            // events (or from an earlier aggregate); keep the better historical data instead of
+            // overwriting it with an under-counted or empty read.
+            if (!eventDerived && hasRecordedDay(recorded)) {
+                cursor.add(Calendar.DAY_OF_YEAR, 1);
+                continue;
+            }
+
+            JSONObject day = new JSONObject();
+            day.put("queriedAt", System.currentTimeMillis());
+            day.put("apps", new JSONObject());
+            day.put("deviceScreenTimeMillis", Math.max(0L, source.deviceMillisByDay.getOrDefault(date, 0L)));
+            day.put("deviceScreenTimeAvailable", Boolean.TRUE.equals(source.deviceDayAvailable.get(date)));
+            replacements.put(date, day);
             JSONObject apps = day.optJSONObject("apps");
             for (Map.Entry<String, UsageDataSource.AppUsage> usage : dayUsage.entrySet()) {
                 String packageName = usage.getKey();
@@ -250,6 +275,20 @@ public final class AppUsageAnalyticsPlugin extends Plugin {
             cursor.add(Calendar.DAY_OF_YEAR, 1);
         }
         return replacements;
+    }
+
+    /** Whether a previously stored local day still holds usable recorded usage. */
+    private static boolean hasRecordedDay(JSONObject day) {
+        if (day == null) return false;
+        if (day.optBoolean("deviceScreenTimeAvailable", false)) return true;
+        JSONObject apps = day.optJSONObject("apps");
+        if (apps == null) return false;
+        Iterator<String> packages = apps.keys();
+        while (packages.hasNext()) {
+            JSONObject app = apps.optJSONObject(packages.next());
+            if (app != null && app.optLong("usageMillis", 0L) > 0L) return true;
+        }
+        return false;
     }
 
     private JSObject buildResponse(Context context, JSONObject data, long start, long end) throws Exception {

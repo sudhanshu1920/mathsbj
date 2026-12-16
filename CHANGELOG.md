@@ -1,3 +1,11 @@
+## 2026-12-16 — Screen Time widgets measure exact usage per local day
+
+- Stop classifying `UsageStats` daily rows by `getFirstTimeStamp()`: Android rolls a daily interval over on the first event after the previous 24-hour window expired, so a row can start at 07:13 and still hold today's usage. That misclassification (and the cross-midnight row rejection) is why Today showed `0` for much of the day and why Yesterday/Last 7 Days dropped late-night usage.
+- Rebuild per-app, per-local-day screen time and the device-wide total from exact `UsageEvents`; keep `queryUsageStats(INTERVAL_DAILY)` only as a conservative fallback for days whose event file Android already pruned (daily files are deleted after ten days), and only accept fallback rows fully contained in one local date.
+- Add `UsageDayAttribution` so each local day picks the source it can trust, and expose per-day availability: the ring now reads "Unavailable" instead of inventing a total for days that could only be approximated.
+- Keep previously recorded days in App Usage Analytics when a later, coarser read cannot describe them, and stop overwriting a good day with an empty or under-counted one.
+- Widen the guaranteed event-retention window to eight days so the widget's widest period ("Last 7 Days") stays complete, and cover the new logic with JVM scenarios plus source-level regression checks.
+
 ## 2026-11-23 — Compact iPhone-style Screen Time Island polish
 
 - Refine the Screen Time Island into a compact OLED-black pill with a subtle surface gradient, fine highlight rim and balanced accent detail.
