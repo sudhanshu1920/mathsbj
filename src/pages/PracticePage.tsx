@@ -47,6 +47,7 @@ import { preloadPracticeGame } from '@/components/practiceGamePreload';
 import { selectSpaceShooterQuestions, type SpaceShooterDifficulty } from '@/lib/mcqSpaceShooterMission';
 import GameModeSelector, { type MCQGameVariant } from '@/components/GameModeSelector';
 import { buildMCQGameOptions } from '@/lib/mcqGame';
+import { getCarGamePerformanceMessage, loadCarGameBestScore, saveCarGameBestScore } from '@/lib/mcqCarGame';
 import { MCQ_GAME_COLLISION_DEADLINE_TOLERANCE_MS, MCQ_GAME_DEFAULT_GATE_TRAVEL_DURATION_MS, isMCQGameCollisionWithinDeadline, createMCQGateMappings } from '@/lib/mcqGamePhysics';
 
 type PracticeMode = 'mcq' | 'input' | 'game';
@@ -1064,6 +1065,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
   const [xpPop, setXpPop] = useState<{ id: number; amount: number; bonus: number } | null>(null);
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const [sessionXP, setSessionXP] = useState(0);
+  const [carGameBestScore, setCarGameBestScore] = useState<number>(() => loadCarGameBestScore());
+  const [carGameNewBest, setCarGameNewBest] = useState(false);
+  const carGameSessionStartBestRef = useRef(0);
   const xpPopId = useRef(0);
   const quizStartLockRef = useRef(false);
   const questionsRef = useRef<Question[]>([]);
@@ -1238,6 +1242,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
     setFinalSubmitReady(false);
     setElapsedTime(0);
     setSessionXP(0);
+    carGameSessionStartBestRef.current = loadCarGameBestScore();
+    setCarGameBestScore(carGameSessionStartBestRef.current);
+    setCarGameNewBest(false);
     setTimeLeft(normalizedConfig.timerMode === 'perQuestion' ? normalizedConfig.timerSeconds : 9999);
     challengeDeadlineRef.current = normalizedConfig.timerMode === 'challenge'
       ? performance.now() + (normalizedConfig.challengeDurationSeconds ?? 60) * 1000
@@ -1481,7 +1488,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
         }
       }
 
-      if (config.infinite) {
+      if (config.infinite || (config.mode === 'game' && selectedGameVariant === 'car')) {
         setElapsedTime((prev) => prev + 1);
       }
 
@@ -1768,7 +1775,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
           }
         }
         answerLockRef.current = false;
-      }, config.mode === 'game' ? 260 : isCorrect ? 350 : 700);
+      }, config.mode === 'game' && selectedGameVariant === 'car' ? (isCorrect ? 650 : 950) : config.mode === 'game' ? 260 : isCorrect ? 350 : 700);
       return !lateCarCollision;
     },
     [config, currentQ, questions, score, finished, feedback, finishQuiz, selectedGameVariant]
@@ -1777,6 +1784,13 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
   useEffect(() => {
     handleAnswerRef.current = handleAnswer;
   }, [handleAnswer]);
+
+  useEffect(() => {
+    if (!finished || !config || config.mode !== 'game' || selectedGameVariant !== 'car') return;
+    const nextBest = saveCarGameBestScore(score.correct);
+    setCarGameBestScore(nextBest);
+    setCarGameNewBest(score.correct > 0 && score.correct > carGameSessionStartBestRef.current);
+  }, [finished, config, selectedGameVariant, score.correct]);
 
   const handleSubmitInfinite = useCallback(() => {
     if (!config?.infinite || config.repetitionEnabled) return;
@@ -2067,6 +2081,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
   if (finished && config) {
     const totalAttempts = score.correct + score.wrong;
     const accuracy = totalAttempts > 0 ? Math.round((score.correct / totalAttempts) * 100) : 0;
+    const isCarGameResult = config.mode === 'game' && selectedGameVariant === 'car';
+    const isFiniteResult = config.timerMode !== 'challenge' && (config.repetitionEnabled || !config.infinite);
+    const totalQuestionsResult = isFiniteResult ? Math.max(originalQuestionCount, questions.length, totalAttempts) : totalAttempts;
     return (
       <SwipeBack onBack={config.mode === 'game' && !fromLearning ? backToGameSelectorFromResults : handleBackToPractice}>
         <div className="quiz-screen quiz-screen--results">
@@ -2074,7 +2091,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
             <button onClick={handleBackToPractice} className="h-7 w-7 inline-flex items-center justify-center rounded-full text-primary" aria-label="Back">
               <ArrowLeft size={16} />
             </button>
-            <h1 className="font-display font-bold text-sm sm:text-base text-foreground">Quiz Result</h1>
+            <h1 className="font-display font-bold text-sm sm:text-base text-foreground">{isCarGameResult ? 'Race Results' : 'Quiz Result'}</h1>
             <div className="flex items-center gap-1.5">
               <ThemeToggle compact />
               <DesktopModeToggle compact />
@@ -2092,9 +2109,16 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
               )}
             </div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-foreground mb-1.5">
-              {accuracy >= 80 ? 'Excellent!' : accuracy >= 50 ? 'Good Job!' : 'Keep Practicing!'}
+              {isCarGameResult ? (accuracy >= 80 ? 'Checkered Flag!' : accuracy >= 50 ? 'Strong Finish!' : 'Race Complete!') : (accuracy >= 80 ? 'Excellent!' : accuracy >= 50 ? 'Good Job!' : 'Keep Practicing!')}
             </h2>
-            <p className="text-muted-foreground text-sm mb-2">Score: {accuracy}%</p>
+            <p className="text-muted-foreground text-sm mb-2">
+              {isCarGameResult ? getCarGamePerformanceMessage(accuracy) : `Score: ${accuracy}%`}
+            </p>
+            {isCarGameResult && carGameNewBest && (
+              <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-warning/20 px-3 py-1 text-xs font-bold text-warning">
+                <Trophy size={13} aria-hidden="true" /> New Best Score!
+              </p>
+            )}
             <motion.div
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -2109,6 +2133,34 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
                 Topics: {config.topics.map(t => t.label).join(', ')}
               </p>
             )}
+            {isCarGameResult ? (
+              <div className="mb-4 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3" data-testid="car-game-results-grid">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-primary">{score.correct}</p>
+                  <p className="text-[11px] text-muted-foreground">Final Score</p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-foreground">{totalQuestionsResult}</p>
+                  <p className="text-[11px] text-muted-foreground">Total Questions</p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-foreground">{accuracy}%</p>
+                  <p className="text-[11px] text-muted-foreground">Accuracy</p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-success">{score.correct}</p>
+                  <p className="text-[11px] text-muted-foreground">Correct</p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-destructive">{score.wrong}</p>
+                  <p className="text-[11px] text-muted-foreground">Incorrect</p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                  <p className="text-2xl font-bold text-warning">{carGameBestScore}</p>
+                  <p className="text-[11px] text-muted-foreground">Best Score</p>
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-4 w-full max-w-xs">
               <div className="text-center">
                 <p className="text-3xl font-bold text-success">{score.correct}</p>
@@ -2123,6 +2175,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
                 <p className="text-xs text-muted-foreground">{config.timerMode === 'challenge' ? 'Solved' : 'Attempted'}</p>
               </div>
             </div>
+            )}
             {config.repetitionEnabled && config.timerMode !== 'challenge' && (
               <div data-testid="quiz-repetition-results" className="mb-4 w-full max-w-sm rounded-xl border border-border/70 bg-muted/20 p-3 text-sm">
                 <div className="grid grid-cols-3 gap-3">
@@ -2149,7 +2202,18 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
                 Challenge · {Math.round((config.challengeDurationSeconds ?? 60) / 60)}m
               </p>
             )}
-            {config.infinite && <p className="text-sm text-muted-foreground mb-4">Time: {formatTime(elapsedTime)}</p>}
+            {(config.infinite || isCarGameResult) && (
+              <p className="text-sm text-muted-foreground mb-4">Time taken: {formatTime(elapsedTime)}</p>
+            )}
+            {isCarGameResult && !fromLearning ? (
+              <div className="flex flex-col gap-2.5">
+                <button onClick={() => startPractice(config)} className="quiz-result-action min-h-11 w-full rounded-xl gradient-primary text-primary-foreground text-sm font-semibold">Play Again</button>
+                <div className="flex gap-2.5">
+                  <button onClick={backToGameSelectorFromResults} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to MCQ Games</button>
+                  <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl border border-border bg-card text-foreground text-sm font-semibold">Back to Quiz Mode</button>
+                </div>
+              </div>
+            ) : (
             <div className="flex gap-3">
               <button onClick={() => startPractice(config)} className="quiz-result-action min-h-11 flex-1 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold">{config.mode === 'game' ? 'Play Again' : 'Retry'}</button>
               {fromLearning ? (
@@ -2160,6 +2224,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
                 <button onClick={handleBackToPractice} className="quiz-result-action min-h-11 flex-1 rounded-xl bg-secondary text-secondary-foreground text-sm font-semibold">Back to Practice</button>
               )}
             </div>
+            )}
           </motion.div>
           </div>
         </div>
@@ -2589,6 +2654,18 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
                   sessionKey={questionPoolGenerationRef.current}
                   onPauseChange={handleJumpPauseChange}
                   onRestartGame={() => startPractice(config)}
+                  questionNumber={currentQ + 1}
+                  totalQuestions={isFiniteQuiz ? questions.length : undefined}
+                  remainingQuestions={isFiniteQuiz ? Math.max(0, questions.length - currentQ - (feedback ? 1 : 0)) : undefined}
+                  progressPercent={isFiniteQuiz && questions.length > 0 ? Math.min(100, Math.round(((currentQ + (feedback ? 1 : 0)) / questions.length) * 100)) : undefined}
+                  difficultyLabel={
+                    config.timerMode === 'challenge'
+                      ? `Challenge ${Math.round((config.challengeDurationSeconds ?? 60) / 60)}m`
+                      : config.timerMode === 'perQuestion' && config.timerSeconds < 9999
+                        ? `${config.timerSeconds}s / Q`
+                        : 'Relaxed'
+                  }
+                  bestScore={carGameBestScore}
                   durationMs={
                     config.timerMode === 'perQuestion' && config.timerSeconds < 9999
                       ? config.timerSeconds * 1000
