@@ -131,6 +131,14 @@ final class FloatingClockOverlay {
     private float morphCurrentLogoAlpha = 1f;
     private float morphCurrentLogoOffsetX;
     private float morphCurrentLogoOffsetY;
+    private float morphCurrentLogoWidth;
+    private float morphCurrentLogoHeight;
+    private float morphCurrentLogoGap;
+    private float morphCurrentSpacerWidth;
+    private float morphCurrentButtonWidth;
+    private float morphCurrentButtonHeight;
+    private float morphCurrentLogoScale = 1f;
+    private float morphCurrentButtonScale = 1f;
     private float morphCurrentBtnOffsetX;
     private float morphCurrentBtnOffsetY;
     private int morphCurrentBgAlpha = 255;
@@ -174,6 +182,7 @@ final class FloatingClockOverlay {
     private long snapStartAt;
     private boolean snapScheduled;
     private final PathInterpolator snapInterpolator = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
+    private final PathInterpolator morphInterpolator = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
     private final PathInterpolator exitInterpolator = new PathInterpolator(0.4f, 0f, 1f, 1f);
     private int snapEndX;
     private int snapEndY;
@@ -520,6 +529,10 @@ final class FloatingClockOverlay {
             modeIcon.setAlpha(1f);
             modeIcon.setScaleX(1f);
             modeIcon.setScaleY(1f);
+            ViewGroup.LayoutParams spacerLayout = expandedBalanceSpacer.getLayoutParams();
+            spacerLayout.width = dp(62);
+            expandedBalanceSpacer.setLayoutParams(spacerLayout);
+            expandedBalanceSpacer.setVisibility(expanded ? View.VISIBLE : View.GONE);
         }
         // Display bounds, density and safe insets may have changed. Invalidate
         // cached measurements so refresh() remeasures the compact or expanded
@@ -1023,6 +1036,42 @@ final class FloatingClockOverlay {
         float endLogoAlpha = targetExpanded || !compactLogoHidden ? 1f : 0f;
         float startLogoOffsetX = wasMorphing ? morphCurrentLogoOffsetX : modeIcon.getTranslationX();
         float startLogoOffsetY = wasMorphing ? morphCurrentLogoOffsetY : modeIcon.getTranslationY();
+        ViewGroup.LayoutParams startLogoLayout = modeIcon.getLayoutParams();
+        float startLogoWidth = wasMorphing ? morphCurrentLogoWidth
+            : (logoWasVisible && startLogoLayout != null && startLogoLayout.width > 0 ? startLogoLayout.width : 0f);
+        float startLogoHeight = wasMorphing ? morphCurrentLogoHeight
+            : (logoWasVisible && startLogoLayout != null && startLogoLayout.height > 0 ? startLogoLayout.height : 0f);
+        float startLogoGap = wasMorphing ? morphCurrentLogoGap
+            : (logoWasVisible && startLogoLayout instanceof LinearLayout.LayoutParams
+                ? ((LinearLayout.LayoutParams) startLogoLayout).getMarginEnd() : 0f);
+        ViewGroup.LayoutParams startBtnLayout = timerAction.getLayoutParams();
+        float startButtonWidth = wasMorphing ? morphCurrentButtonWidth
+            : (startBtnLayout != null && startBtnLayout.width > 0 ? startBtnLayout.width : compactMetrics.buttonBoxPx);
+        float startButtonHeight = wasMorphing ? morphCurrentButtonHeight
+            : (startBtnLayout != null && startBtnLayout.height > 0 ? startBtnLayout.height : compactMetrics.buttonBoxPx);
+        ViewGroup.LayoutParams startSpacerLayout = expandedBalanceSpacer.getLayoutParams();
+        float startSpacerWidth = wasMorphing ? morphCurrentSpacerWidth
+            : (expanded ? (startSpacerLayout != null && startSpacerLayout.width > 0 ? startSpacerLayout.width : dp(62)) : 0f);
+        float targetSpacerWidth = targetExpanded ? dp(62) : 0f;
+        float targetLogoWidth = targetExpanded
+            ? expandedSiblingSize(modeIcon, 10, true)
+            : (compactLogoHidden ? 0f : compactMetrics.logoPx);
+        float targetLogoHeight = targetExpanded
+            ? expandedSiblingSize(modeIcon, 10, false)
+            : (compactLogoHidden ? 0f : compactMetrics.logoPx);
+        float targetLogoGap = targetExpanded || !compactLogoHidden ? compactMetrics.gap1 : 0f;
+        float targetButtonWidth = targetExpanded
+            ? expandedSiblingSize(timerAction, 18, true) : compactMetrics.buttonBoxPx;
+        float targetButtonHeight = targetExpanded
+            ? expandedSiblingSize(timerAction, 18, false) : compactMetrics.buttonBoxPx;
+        float compactLogoScale = compactEffectiveScale(settings)
+            * Math.max(60, Math.min(180, settings.optInt("compactLogoSizePct", 100))) / 100f;
+        float compactButtonScale = compactEffectiveScale(settings)
+            * Math.max(60, Math.min(180, settings.optInt("compactButtonSizePct", 100))) / 100f;
+        float startLogoScale = wasMorphing ? morphCurrentLogoScale : (expanded ? 1f : compactLogoScale);
+        float endLogoScale = targetExpanded ? 1f : compactLogoScale;
+        float startButtonScale = wasMorphing ? morphCurrentButtonScale : (expanded ? 1f : compactButtonScale);
+        float endButtonScale = targetExpanded ? 1f : compactButtonScale;
         float startBtnOffsetX = wasMorphing ? morphCurrentBtnOffsetX : timerAction.getTranslationX();
         float startBtnOffsetY = wasMorphing ? morphCurrentBtnOffsetY : timerAction.getTranslationY();
         float compactOpacity = Math.max(30, Math.min(100, settings.optInt("opacityPct", 100))) / 100f;
@@ -1037,11 +1086,9 @@ final class FloatingClockOverlay {
                 : Math.min(dp(settings.optInt("cornerRadiusDp", 32)) * compactEffectiveScale(settings), currentHeight / 2f));
 
         expanded = targetExpanded;
-        expandedBalanceSpacer.setVisibility(targetExpanded ? View.VISIBLE : View.GONE);
-        if (targetExpanded || compactLogoHidden) {
-            modeIcon.setVisibility(View.VISIBLE);
-            modeIcon.setAlpha(startLogoAlpha);
-        }
+        expandedBalanceSpacer.setVisibility(View.VISIBLE);
+        modeIcon.setVisibility(View.VISIBLE);
+        modeIcon.setAlpha(startLogoAlpha);
         int requestedSizePct = targetExpanded
             ? Math.max(50, Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)))
             : Math.max(50, Math.min(220, settings.optInt("sizePct", 100)));
@@ -1074,14 +1121,13 @@ final class FloatingClockOverlay {
         int safeHeight = safeArea().height();
         targetHeaderHeight = Math.min(targetHeaderHeight,
             Math.max(dp(1), safeHeight - dateHeight - dp(8) - dp(1)));
-        int fixedPanelWidth = targetExpanded ? targetWidth : Math.max(currentWidth, expandedWidth);
         ViewGroup.LayoutParams panelLayout = panel.getLayoutParams();
-        if (panelLayout.width != fixedPanelWidth) {
-            panelLayout.width = fixedPanelWidth;
-            panel.setLayoutParams(panelLayout);
-        }
         int targetPanelHeight = 0;
         if (targetExpanded) {
+            if (panelLayout.width != targetWidth) {
+                panelLayout.width = targetWidth;
+                panel.setLayoutParams(panelLayout);
+            }
             panel.measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             int maxPanelHeight = Math.max(dp(1), safeHeight - targetHeaderHeight - dateHeight - dp(8));
@@ -1125,6 +1171,24 @@ final class FloatingClockOverlay {
         panelScrollLayout.width = currentWidth;
         panelScrollLayout.height = Math.max(0, currentHeight - startHeaderHeight - dateHeight);
         panelScroll.setLayoutParams(panelScrollLayout);
+        if (panelLayout.width != currentWidth) {
+            panelLayout.width = currentWidth;
+            panel.setLayoutParams(panelLayout);
+        }
+        ViewGroup.LayoutParams spacerLayout = expandedBalanceSpacer.getLayoutParams();
+        spacerLayout.width = Math.round(startSpacerWidth);
+        expandedBalanceSpacer.setLayoutParams(spacerLayout);
+        ViewGroup.LayoutParams logoLayout = modeIcon.getLayoutParams();
+        logoLayout.width = Math.round(startLogoWidth);
+        logoLayout.height = Math.round(startLogoHeight);
+        if (logoLayout instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) logoLayout).setMarginEnd(Math.round(startLogoGap));
+        }
+        modeIcon.setLayoutParams(logoLayout);
+        ViewGroup.LayoutParams actionLayout = timerAction.getLayoutParams();
+        actionLayout.width = Math.round(startButtonWidth);
+        actionLayout.height = Math.round(startButtonHeight);
+        timerAction.setLayoutParams(actionLayout);
         FrameLayout.LayoutParams cardLayout = (FrameLayout.LayoutParams) cardContainer.getLayoutParams();
         cardLayout.width = currentWidth; cardLayout.height = currentHeight; cardLayout.gravity = Gravity.CENTER;
         cardContainer.setLayoutParams(cardLayout);
@@ -1179,16 +1243,25 @@ final class FloatingClockOverlay {
         morphCurrentLogoAlpha = startLogoAlpha;
         morphCurrentLogoOffsetX = startLogoOffsetX;
         morphCurrentLogoOffsetY = startLogoOffsetY;
+        morphCurrentLogoWidth = startLogoWidth;
+        morphCurrentLogoHeight = startLogoHeight;
+        morphCurrentLogoGap = startLogoGap;
+        morphCurrentSpacerWidth = startSpacerWidth;
+        morphCurrentButtonWidth = startButtonWidth;
+        morphCurrentButtonHeight = startButtonHeight;
+        morphCurrentLogoScale = startLogoScale;
+        morphCurrentButtonScale = startButtonScale;
         morphCurrentBtnOffsetX = startBtnOffsetX;
         morphCurrentBtnOffsetY = startBtnOffsetY;
         morphCurrentBgAlpha = startBgAlpha;
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         morphAnimator = animator; animator.setDuration(260L);
-        animator.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+        animator.setInterpolator(new LinearInterpolator());
         animator.addUpdateListener(animation -> {
             if (!attached || morphAnimator != animator) return;
-            float t = (Float) animation.getAnimatedValue();
+            float raw = (Float) animation.getAnimatedValue();
+            float t = morphInterpolator.getInterpolation(raw);
             int width = Math.max(1, Math.round(animationStartWidth + (animationTargetWidth - animationStartWidth) * t));
             int height = Math.max(1, Math.round(animationStartHeight + (animationTargetHeight - animationStartHeight) * t));
             int nextHeaderHeight = Math.max(1, Math.round(startHeaderHeight + (animationTargetHeaderHeight - startHeaderHeight) * t));
@@ -1211,6 +1284,46 @@ final class FloatingClockOverlay {
             if (panelViewportParams.width != width || panelViewportParams.height != nextScrollHeight) {
                 panelViewportParams.width = width; panelViewportParams.height = nextScrollHeight; panelScroll.setLayoutParams(panelViewportParams);
             }
+            ViewGroup.LayoutParams morphPanelParams = panel.getLayoutParams();
+            if (morphPanelParams.width != width) {
+                morphPanelParams.width = width;
+                panel.setLayoutParams(morphPanelParams);
+            }
+            int nextSpacerWidth = Math.round(startSpacerWidth + (targetSpacerWidth - startSpacerWidth) * t);
+            ViewGroup.LayoutParams spacerParams = expandedBalanceSpacer.getLayoutParams();
+            if (spacerParams.width != nextSpacerWidth) {
+                spacerParams.width = nextSpacerWidth;
+                expandedBalanceSpacer.setLayoutParams(spacerParams);
+            }
+            int nextLogoWidth = Math.round(startLogoWidth + (targetLogoWidth - startLogoWidth) * t);
+            int nextLogoHeight = Math.round(startLogoHeight + (targetLogoHeight - startLogoHeight) * t);
+            int nextLogoGap = Math.round(startLogoGap + (targetLogoGap - startLogoGap) * t);
+            ViewGroup.LayoutParams logoParams = modeIcon.getLayoutParams();
+            boolean logoLayoutChanged = logoParams.width != nextLogoWidth || logoParams.height != nextLogoHeight;
+            if (logoLayoutChanged) {
+                logoParams.width = nextLogoWidth;
+                logoParams.height = nextLogoHeight;
+            }
+            if (logoParams instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams marginLogo = (LinearLayout.LayoutParams) logoParams;
+                if (marginLogo.getMarginEnd() != nextLogoGap) {
+                    marginLogo.setMarginEnd(nextLogoGap);
+                    logoLayoutChanged = true;
+                }
+            }
+            if (logoLayoutChanged) modeIcon.setLayoutParams(logoParams);
+            int nextButtonWidth = Math.round(startButtonWidth + (targetButtonWidth - startButtonWidth) * t);
+            int nextButtonHeight = Math.round(startButtonHeight + (targetButtonHeight - startButtonHeight) * t);
+            ViewGroup.LayoutParams buttonParams = timerAction.getLayoutParams();
+            if (buttonParams.width != nextButtonWidth || buttonParams.height != nextButtonHeight) {
+                buttonParams.width = nextButtonWidth;
+                buttonParams.height = nextButtonHeight;
+                timerAction.setLayoutParams(buttonParams);
+            }
+            float nextLogoScale = startLogoScale + (endLogoScale - startLogoScale) * t;
+            modeIcon.setScaleFactor(nextLogoScale);
+            float nextButtonScale = startButtonScale + (endButtonScale - startButtonScale) * t;
+            timerAction.setScaleFactor(nextButtonScale);
             float curTx = startCardTx + (endCardTx - startCardTx) * t;
             float curTy = startCardTy + (endCardTy - startCardTy) * t;
             cardContainer.setTranslationX(curTx);
@@ -1245,8 +1358,8 @@ final class FloatingClockOverlay {
             float curBtnOy = startBtnOffsetY + (endBtnOffsetY - startBtnOffsetY) * t;
             timerAction.setTranslationX(curBtnOx);
             timerAction.setTranslationY(curBtnOy);
-            float outgoing = Math.max(0f, Math.min(1f, t / 0.35f));
-            float incoming = Math.max(0f, Math.min(1f, (t - 0.30f) / 0.70f));
+            float incoming = Math.max(0f, Math.min(1f, (raw - 0.35f) / 0.55f));
+            float outgoing = Math.max(0f, Math.min(1f, raw / 0.35f));
             float nextPanelAlpha = targetExpanded ? panelStartAlpha + (1f - panelStartAlpha) * incoming
                 : panelStartAlpha * (1f - outgoing);
             panel.setAlpha(nextPanelAlpha);
@@ -1269,6 +1382,14 @@ final class FloatingClockOverlay {
             morphCurrentLogoAlpha = curLogoAlpha;
             morphCurrentLogoOffsetX = curLogoOx;
             morphCurrentLogoOffsetY = curLogoOy;
+            morphCurrentLogoWidth = nextLogoWidth;
+            morphCurrentLogoHeight = nextLogoHeight;
+            morphCurrentLogoGap = nextLogoGap;
+            morphCurrentSpacerWidth = nextSpacerWidth;
+            morphCurrentButtonWidth = nextButtonWidth;
+            morphCurrentButtonHeight = nextButtonHeight;
+            morphCurrentLogoScale = nextLogoScale;
+            morphCurrentButtonScale = nextButtonScale;
             morphCurrentBtnOffsetX = curBtnOx;
             morphCurrentBtnOffsetY = curBtnOy;
             morphCurrentBgAlpha = curBgAlpha;
@@ -1307,8 +1428,8 @@ final class FloatingClockOverlay {
         CharSequence text = value.getText();
         if (text == null || text.length() == 0) return desiredSize;
         int availableWidth = targetWidth - header.getPaddingLeft() - header.getPaddingRight()
-            - visibleSiblingWidth(modeIcon) - visibleSiblingWidth(timerAction)
-            - visibleSiblingWidth(expandedBalanceSpacer);
+            - expandedSiblingSize(modeIcon, 10, true) - expandedSiblingSize(timerAction, 18, true)
+            - dp(62);
         int availableHeight = targetHeaderHeight - value.getPaddingTop() - value.getPaddingBottom();
         if (availableWidth <= 0 || availableHeight <= 0) return desiredSize;
         android.text.TextPaint measurePaint = new android.text.TextPaint(value.getPaint());
@@ -1377,6 +1498,10 @@ final class FloatingClockOverlay {
             value.setTranslationX(0f); value.setTranslationY(0f);
             value.setPadding(0, 0, 0, 0);
             value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, targetDigitTextSize);
+            expandedBalanceSpacer.setVisibility(View.VISIBLE);
+            ViewGroup.LayoutParams spacerLayout = expandedBalanceSpacer.getLayoutParams();
+            spacerLayout.width = dp(62);
+            expandedBalanceSpacer.setLayoutParams(spacerLayout);
             if (cardContainer.getBackground() instanceof GradientDrawable) {
                 GradientDrawable bg = (GradientDrawable) cardContainer.getBackground();
                 bg.setCornerRadius(dp(22));
@@ -1387,6 +1512,9 @@ final class FloatingClockOverlay {
             appliedDigitExpandedState = true;
             lastAppliedCompactAlpha = 1f;
             lastAppliedBgAlpha = 255;
+            lastCustomHeaderWidth = -1;
+            lastCustomHeaderHeight = -1;
+            applyCompactControlCustomization(settings);
             updateLayout(); savePosition();
             boolean shouldWave = panelActive && screenInteractive && !reducedMotion;
             if (waveformLeft != null) waveformLeft.setRunning(shouldWave);
@@ -2682,6 +2810,13 @@ final class FloatingClockOverlay {
             width += mp.leftMargin + mp.rightMargin;
         }
         return width;
+    }
+
+    private int expandedSiblingSize(View element, int minimumDp, boolean width) {
+        ViewMetrics base = baseMetrics.get(element);
+        int size = base == null ? 0 : (width ? base.width : base.height);
+        if (size <= 0) size = dp(minimumDp);
+        return Math.max(dp(minimumDp), size);
     }
 
     private float expandedScaleForSize(int sizePct) {
