@@ -1,4 +1,5 @@
-.mcq-game-shell {
+/* Math Racer — Touch-to-Answer Arcade Car Game */
+.mcq-game-shell.car-game-shell {
   position: fixed;
   z-index: 10000;
   inset: 0;
@@ -10,1060 +11,1066 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 0;
-  color: #f8fbff;
-  background: #081321;
-  box-shadow: none;
+  color: #f8fafc;
+  background: #07111f;
   isolation: isolate;
 }
 
-.mcq-game-stage {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 17%, rgb(31 76 113 / 0.68), transparent 54%),
-    linear-gradient(180deg, #10253b 0%, #111d2c 50%, #08131f 100%);
-  outline: none;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.mcq-game-canvas {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  outline: none;
-}
-
-.mcq-game-gate-overlay {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.mcq-game-speed-lines {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  transition: opacity 90ms linear;
-}
-
-.mcq-game-speed-lines::before,
-.mcq-game-speed-lines::after {
-  position: absolute;
-  top: -18%;
-  bottom: -18%;
-  width: 27%;
-  content: "";
-  background-image: repeating-linear-gradient(
-    177deg,
-    transparent 0 20px,
-    rgb(150 226 255 / 0.0) 20px 23px,
-    rgb(150 226 255 / 0.36) 24px 25px,
-    transparent 27px 52px
-  );
-  background-size: 100% 180px;
-  animation: mcq-game-speed-streak-scroll var(--mcq-game-speed-streak-duration, 1s) linear infinite;
-  filter: drop-shadow(0 0 5px rgb(58 183 255 / 0.42));
-}
-
-.mcq-game-speed-lines::before {
-  left: -3%;
-  mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
-  transform: skewX(-12deg);
-}
-
-.mcq-game-speed-lines::after {
-  right: -3%;
-  mask-image: linear-gradient(270deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
-  transform: skewX(12deg);
-}
-
-@keyframes mcq-game-speed-streak-scroll {
-  from { background-position: 0 0; }
-  to { background-position: 0 180px; }
-}
-
-/* Independent screen-space controls stay fixed while the 3D world/camera moves. */
-.mcq-game-controls {
-  position: absolute;
-  z-index: 14;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding:
-    0
-    max(env(safe-area-inset-right), clamp(0.55rem, 2vw, 1.6rem))
-    max(env(safe-area-inset-bottom), clamp(0.75rem, 2.2vh, 1.35rem))
-    max(env(safe-area-inset-left), clamp(0.55rem, 2vw, 1.6rem));
-  pointer-events: none;
-}
-
-.mcq-game-steering-controls {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(0.35rem, 1.1vw, 0.65rem);
-  pointer-events: none;
-}
-
-.mcq-game-control {
-  /* Large hit area; keep the control fully invisible in every interaction state. */
-  opacity: 0;
-  color: transparent;
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  outline: none;
-  transition: none;
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.12rem;
-  min-width: 3.4rem;
-  min-height: 3.85rem;
-  border: 1px solid rgb(129 221 255 / 0.74);
-  border-radius: 0.92rem;
-  padding: 0.42rem 0.48rem;
-  color: #f4fbff;
-  background: linear-gradient(155deg, rgb(9 35 61 / 0.96), rgb(5 17 34 / 0.95));
-  box-shadow: 0 5px 18px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.14);
-  font-size: clamp(0.66rem, 2vw, 0.82rem);
-  font-weight: 950;
-  line-height: 1;
-  letter-spacing: 0.055em;
-  text-align: center;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  pointer-events: auto;
-  transition: border-color 100ms ease, background 100ms ease, box-shadow 100ms ease, filter 100ms ease, transform 100ms ease;
-}
-
-.mcq-game-control:disabled {
-  cursor: default;
-  opacity: 0 !important;
-  filter: none;
-}
-
-.mcq-game-control:not(:disabled):active,
-.mcq-game-control.is-active {
-  transform: translateY(1px);
-  filter: brightness(1.16);
-  border-color: #f2fcff;
-  box-shadow: 0 0 16px rgb(56 189 248 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.2);
-}
-
-.mcq-game-control:focus-visible {
-  outline: none;
-}
-
-.mcq-game-control--speed {
-  width: clamp(5.6rem, 25vw, 7.5rem);
-  min-height: clamp(5.05rem, 10vh, 6.55rem);
-  border-color: rgb(45 212 191 / 0.85);
-  color: #e6fff9;
-  background: linear-gradient(155deg, rgb(7 94 89 / 0.97), rgb(4 35 48 / 0.97));
-}
-
-.mcq-game-control--speed.is-active,
-.mcq-game-control--speed:not(:disabled):active {
-  border-color: #a7fff0;
-  background: linear-gradient(155deg, rgb(13 148 136 / 0.98), rgb(3 68 81 / 0.98));
-  box-shadow: 0 0 20px rgb(45 212 191 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.22);
-}
-
-.mcq-game-control--speed svg {
-  width: clamp(1.3rem, 4.6vw, 1.65rem);
-  height: clamp(1.3rem, 4.6vw, 1.65rem);
-}
-
-.mcq-game-control--speed small {
-  color: #8bf5e5;
-  font-size: 0.62em;
-  font-weight: 850;
-  letter-spacing: 0.16em;
-}
-
-.mcq-game-control--steer {
-  width: clamp(4.1rem, 18vw, 5.6rem);
-  min-height: clamp(4.8rem, 9.2vh, 5.95rem);
-  border-color: rgb(112 191 255 / 0.82);
-  background: linear-gradient(155deg, rgb(21 70 126 / 0.97), rgb(7 24 55 / 0.97));
-}
-
-.mcq-game-control--steer.is-active {
-  border-color: #f6fcff;
-  background: linear-gradient(155deg, rgb(37 125 227 / 0.99), rgb(14 57 126 / 0.99));
-  box-shadow: 0 0 17px rgb(59 130 246 / 0.52), inset 0 1px 0 rgb(255 255 255 / 0.24);
-}
-
-.mcq-game-control--steer span {
-  font-size: 0.92em;
-}
-
-@media (max-width: 480px) {
-  .mcq-game-controls {
-    gap: 0.35rem;
-    padding-right: max(env(safe-area-inset-right), 0.5rem);
-    padding-left: max(env(safe-area-inset-left), 0.5rem);
-    padding-bottom: max(env(safe-area-inset-bottom), 0.65rem);
-  }
-
-  .mcq-game-steering-controls {
-    gap: 0.32rem;
-  }
-
-  .mcq-game-control {
-    border-radius: 0.78rem;
-    padding: 0.35rem 0.3rem;
-    font-size: clamp(0.62rem, 2.9vw, 0.78rem);
-  }
-
-  .mcq-game-control--speed {
-    width: clamp(5.4rem, 25vw, 6.5rem);
-    min-height: clamp(4.95rem, 10vh, 5.8rem);
-  }
-
-  .mcq-game-control--steer {
-    width: clamp(3.9rem, 18vw, 4.9rem);
-    min-height: clamp(4.6rem, 9.2vh, 5.3rem);
-  }
-}
-
-@media (max-height: 520px) {
-  .mcq-game-controls {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.45rem);
-  }
-
-  .mcq-game-control--speed {
-    min-height: 3.4rem;
-  }
-
-  .mcq-game-control--steer {
-    min-height: 3.25rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mcq-game-control {
-    transition: none;
-  }
-}
-
-.mcq-game-gate-label {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  overflow: hidden;
-  transform: translate3d(-50%, -50%, 0);
-  border: 1.5px solid rgb(125 211 252 / 0.86);
-  border-radius: 0.72rem;
-  padding: 0.14rem 0.2rem;
-  color: #f8fbff;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 25%), linear-gradient(155deg, rgb(6 24 43 / 0.97), rgb(9 15 31 / 0.98));
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.24), 0 0 13px rgb(34 211 238 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.065);
-  font-weight: 900;
-  line-height: 1.08;
-  text-align: center;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
-  pointer-events: auto;
-  will-change: left, top, width, height;
-}
-
-.mcq-game-gate-answer {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  max-height: 100%;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: #fff;
-  font-size: 1em;
-  font-weight: 950;
-  line-height: 1.05;
-}
-
-.mcq-game-gate-answer > * {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.mcq-game-gate-label[data-lane-id="lane-1"] {
-  border-color: #1697ff;
-  box-shadow: 0 0 13px rgb(22 151 255 / 0.35), inset 0 0 0 1px rgb(114 218 255 / 0.12);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-2"] {
-  border-color: #c026ff;
-  box-shadow: 0 0 13px rgb(192 38 255 / 0.32), inset 0 0 0 1px rgb(234 179 255 / 0.10);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-3"] {
-  border-color: #ffb21f;
-  box-shadow: 0 0 13px rgb(255 178 31 / 0.3), inset 0 0 0 1px rgb(255 227 150 / 0.1);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-4"] {
-  border-color: #18e1c0;
-  box-shadow: 0 0 13px rgb(24 225 192 / 0.32), inset 0 0 0 1px rgb(153 255 237 / 0.1);
-}
-
-.mcq-game-gate--selected {
-  border-color: #f7fcff !important;
-  outline: 2px solid rgb(100 220 255 / 0.92);
-  outline-offset: 1px;
-  box-shadow: 0 0 17px rgb(56 189 248 / 0.52), inset 0 0 0 1px rgb(255 255 255 / 0.22) !important;
-  background: linear-gradient(160deg, rgb(10 44 74 / 0.97), rgb(7 23 43 / 0.98));
-}
-
-.mcq-game-gate--correct {
-  border-color: #5ff0a4;
-  background: linear-gradient(160deg, rgb(10 91 64 / 0.97), rgb(10 46 42 / 0.97));
-  box-shadow: 0 0 18px rgb(74 222 128 / 0.48), inset 0 0 0 1px rgb(187 247 208 / 0.18);
-}
-
-.mcq-game-gate--wrong {
-  border-color: #fb7185;
-  background: linear-gradient(160deg, rgb(124 29 48 / 0.98), rgb(69 18 37 / 0.98));
-  box-shadow: 0 0 18px rgb(251 113 133 / 0.4);
-}
-
-.mcq-game-topbar {
-  position: absolute;
-  z-index: 12;
-  top: max(env(safe-area-inset-top), 0.55rem);
-  left: 50%;
-  display: flex;
-  width: min(92vw, 1180px);
-  min-width: 0;
-  min-height: clamp(3.15rem, 6.8vh, 4.6rem);
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: clamp(0.3rem, 1.8vw, 1.25rem);
-  row-gap: clamp(0.25rem, 0.8vh, 0.45rem);
-  padding: 0.42rem clamp(0.42rem, 1vw, 0.65rem) 0.42rem clamp(0.7rem, 2vw, 1.4rem);
-  transform: translateX(-50%);
-  border: 1px solid rgb(82 183 255 / 0.34);
-  border-radius: 1.05rem;
-  color: #f6f9ff;
-  background: linear-gradient(100deg, rgb(3 16 33 / 0.96), rgb(4 22 43 / 0.94));
-  box-shadow: 0 5px 22px rgb(0 0 0 / 0.27), inset 0 1px 0 rgb(255 255 255 / 0.055);
-  font-variant-numeric: tabular-nums;
-}
-
-.mcq-game-topbar-stat {
-  display: inline-flex;
-  min-width: 0;
-  flex: 0 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(0.22rem, 0.85vw, 0.55rem);
-  color: #f7faff;
-  font-size: clamp(0.76rem, 2.2vw, 1.3rem);
-  font-weight: 850;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.mcq-game-topbar-stat--correct { color: #31efb0; }
-.mcq-game-topbar-stat--wrong { color: #ff4058; }
-.mcq-game-topbar-stat--progress { letter-spacing: 0.025em; }
-.mcq-game-topbar-stat--timer { color: #f7faff; }
-.mcq-game-topbar-stat--speed { color: #75e8ff; letter-spacing: 0.01em; }
-.mcq-game-topbar-stat--speed span:first-child { color: #a7bfd5; font-size: 0.72em; font-weight: 900; }
-.mcq-game-topbar-stat--timer.is-low-time { color: #ff879e; }
-
-.mcq-game-topbar-divider {
-  display: block;
-  width: 1px;
-  height: clamp(1.25rem, 2.7vh, 1.9rem);
-  flex: 0 0 1px;
-  background: rgb(181 211 244 / 0.24);
-}
-
-.mcq-game-submit {
-  display: inline-flex;
-  min-width: 0;
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(0.35rem, 0.9vw, 0.65rem);
-  margin-left: auto;
-  border: 1.5px solid #21c9ff;
-  border-radius: 0.85rem;
-  padding: 0 clamp(0.75rem, 2.4vw, 2rem);
-  color: #fff;
-  background: linear-gradient(105deg, #0878ff 0%, #075af7 55%, #1267ff 100%);
-  box-shadow: 0 0 12px rgb(0 153 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.18);
-  font-size: clamp(0.82rem, 2.25vw, 1.28rem);
-  font-weight: 850;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: filter 120ms ease, transform 120ms ease, opacity 120ms ease;
-}
-
-.mcq-game-submit:not(:disabled):active {
-  transform: scale(0.975);
-  filter: brightness(1.12);
-}
-
-.mcq-game-submit:focus-visible {
-  outline: 2px solid #e0f4ff;
-  outline-offset: 3px;
-}
-
-.mcq-game-submit:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
-  filter: saturate(0.72);
-}
-
-.mcq-game-pause {
-  display: inline-flex;
-  width: clamp(2.45rem, 5.8vh, 4.15rem);
-  min-width: clamp(2.45rem, 5.8vh, 4.15rem);
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(148 219 255 / 0.58);
-  border-radius: 0.8rem;
-  color: #f4faff;
-  background: linear-gradient(145deg, rgb(18 47 77 / 0.98), rgb(6 24 45 / 0.98));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-  touch-action: manipulation;
-  transition: filter 120ms ease, transform 120ms ease, opacity 120ms ease;
-}
-
-.mcq-game-pause:not(:disabled):active { transform: scale(0.96); filter: brightness(1.12); }
-.mcq-game-pause:focus-visible { outline: 2px solid #e0f4ff; outline-offset: 3px; }
-.mcq-game-pause:disabled { cursor: not-allowed; opacity: 0.52; }
-
-.mcq-game-paused-overlay {
-  position: absolute;
-  z-index: 30;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  background: rgb(3 9 23 / 0.76);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.mcq-game-paused-card {
-  display: grid;
-  width: min(100%, 26rem);
-  justify-items: center;
-  gap: 0.8rem;
-  padding: clamp(1.35rem, 4vw, 2rem);
-  border: 1px solid rgb(109 205 255 / 0.45);
-  border-radius: 1.4rem;
-  color: #f7fbff;
-  background: linear-gradient(150deg, rgb(9 31 59 / 0.99), rgb(4 15 31 / 0.99));
-  box-shadow: 0 20px 65px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
-  text-align: center;
-}
-
-.mcq-game-paused-card > svg { color: #65d8ff; }
-.mcq-game-paused-card > strong { font-size: clamp(1.3rem, 4vw, 1.7rem); font-weight: 950; }
-.mcq-game-paused-card > span { color: #c4d8eb; font-size: 0.95rem; line-height: 1.45; }
-
-.mcq-game-paused-action {
-  display: inline-flex;
-  width: 100%;
-  min-height: 2.9rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1px solid #24bfff;
-  border-radius: 0.85rem;
-  padding: 0.65rem 1rem;
-  color: #fff;
-  background: linear-gradient(100deg, #0878ff, #075af7 58%, #1267ff);
-  font-size: 0.92rem;
-  font-weight: 850;
-  touch-action: manipulation;
-}
-
-.mcq-game-paused-action--secondary {
-  border-color: rgb(148 219 255 / 0.35);
-  color: #d9edff;
-  background: rgb(12 34 58 / 0.96);
-}
-
-.mcq-game-paused-action:focus-visible { outline: 2px solid #e0f4ff; outline-offset: 3px; }
-
-.mcq-game-question-panel {
-  position: absolute;
-  z-index: 10;
-  top: var(--mcq-game-question-top, calc(clamp(6.15rem, 14.5vh, 10.5rem) + 0.22rem));
-  left: 50%;
-  width: min(76vw, 600px);
-  max-width: calc(100vw - 1.25rem);
-  max-height: min(25vh, 220px);
-  overflow: visible;
-  padding: clamp(0.75rem, 1.5vh, 1.1rem) clamp(0.85rem, 2vw, 1.5rem);
-  transform: translateX(-50%);
-  border: 2px solid #168eff;
-  border-radius: 1.1rem;
-  color: #f8fbff;
-  background: linear-gradient(150deg, rgb(3 18 39 / 0.97), rgb(5 28 58 / 0.96));
-  box-shadow: 0 0 9px rgb(0 150 255 / 0.95), 0 0 24px rgb(0 105 255 / 0.42),
-    inset 0 0 0 1px rgb(114 218 255 / 0.24), inset 0 0 22px rgb(0 104 255 / 0.12);
-  text-align: center;
-  touch-action: pan-y;
-  overflow-wrap: anywhere;
-}
-
-.mcq-game-question-panel::after {
-  position: absolute;
-  bottom: -1.15rem;
-  left: calc(50% - 0.8rem);
-  width: 1.55rem;
-  height: 1.1rem;
-  content: "";
-  background: #138cff;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  filter: drop-shadow(0 3px 5px rgb(0 130 255 / 0.9));
-}
-
-.mcq-game-question-panel::before {
-  position: absolute;
-  z-index: 1;
-  bottom: -0.94rem;
-  left: calc(50% - 0.62rem);
-  width: 1.22rem;
-  height: 0.87rem;
-  content: "";
-  background: #071c39;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-.mcq-game-question-content {
-  min-width: 0;
-  max-width: 100%;
-  color: #f8fbff;
-  font-size: calc(clamp(1.5rem, 5.4vw, 3.2rem) * 1.06);
-  font-weight: 950;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-
-.mcq-game-question-content p {
-  margin: 0;
-  color: #f8fbff;
-  font-size: inherit !important;
-  line-height: inherit;
-}
-
-.mcq-game-question-content .text-4xl,
-.mcq-game-question-content .text-3xl,
-.mcq-game-question-content .text-2xl {
-  font-size: inherit !important;
-  line-height: inherit !important;
-}
-
-.mcq-game-question-content .text-lg {
-  font-size: calc(clamp(0.85rem, 3vw, 1.05rem) * 1.06) !important;
-}
-
-.mcq-game-question-content .text-muted-foreground {
-  color: rgb(222 236 250 / 0.9);
-}
-
-.mcq-game-question-panel--boost {
-  border-color: #36d4ff;
-  box-shadow: 0 0 14px rgb(0 191 255 / 0.98), 0 0 30px rgb(0 100 255 / 0.45),
-    inset 0 0 0 1px rgb(114 218 255 / 0.24);
-}
-
-.mcq-game-renderer-fallback {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 1rem;
-  padding: clamp(175px, 28vh, 250px) max(0.7rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-bottom));
-  color: #f8fbff;
-  background:
-    radial-gradient(ellipse at 50% 20%, rgb(30 79 116 / 0.6), transparent 62%),
-    linear-gradient(180deg, #10253b, #0b1523);
-}
-
-.mcq-game-fallback-message {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  border: 1px solid rgb(125 211 252 / 0.25);
-  border-radius: 0.8rem;
-  padding: 0.7rem;
-  color: #dbeafe;
-  background: rgb(15 34 54 / 0.8);
-  font-size: 0.76rem;
-  line-height: 1.4;
-}
-
-.mcq-game-fallback-message svg {
-  flex: 0 0 auto;
-  color: #7dd3fc;
-}
-
-.mcq-game-fallback-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-}
-
-.mcq-game-fallback-option {
-  display: flex;
-  min-width: 0;
-  min-height: 4.25rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  border: 1px solid rgb(125 211 252 / 0.52);
-  border-radius: 0.8rem;
-  padding: 0.5rem;
-  color: #f8fbff;
-  background: linear-gradient(155deg, rgb(24 48 72 / 0.98), rgb(10 27 45 / 0.98));
-  font-size: 0.95rem;
-  font-weight: 900;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
-}
-
-.mcq-game-fallback-option .mcq-game-gate-answer {
-  max-height: none;
-  overflow: visible;
-  font-size: inherit;
-  text-shadow: none;
-}
-
-.mcq-game-fallback-option.is-correct,
-.mcq-game-fallback-option.is-answer {
-  border-color: #5ff0a4;
-  background: rgb(10 91 64 / 0.97);
-}
-
-.mcq-game-fallback-option.is-wrong {
-  border-color: #fb7185;
-  background: rgb(124 29 48 / 0.98);
-}
-
-.mcq-game-fallback-option.is-selected {
-  outline: 2px solid #67ddff;
-  outline-offset: 1px;
-  border-color: #f7fcff;
-  box-shadow: 0 0 16px rgb(56 189 248 / 0.45);
-}
-
-.mcq-game-fallback-option:disabled {
-  cursor: not-allowed;
-  opacity: 0.85;
-}
-
-.mcq-game-status.sr-only,
-.mcq-game-lane-readout.sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
-}
-
-@media (max-width: 480px) {
-  .mcq-game-topbar {
-    width: calc(100vw - max(0.55rem, env(safe-area-inset-left)) - max(0.55rem, env(safe-area-inset-right)));
-    gap: 0.28rem;
-    padding: 0.34rem 0.35rem 0.34rem 0.48rem;
-    border-radius: 0.85rem;
-  }
-
-  .mcq-game-topbar-stat {
-    gap: 0.22rem;
-    font-size: clamp(0.72rem, 3.25vw, 0.94rem);
-  }
-
-  .mcq-game-topbar-stat svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
-
-  .mcq-game-topbar-divider {
-    height: 1.15rem;
-  }
-
-  .mcq-game-submit {
-    min-height: 2.5rem;
-    gap: 0.25rem;
-    padding-inline: 0.55rem;
-    border-radius: 0.72rem;
-    font-size: clamp(0.72rem, 3.1vw, 0.9rem);
-  }
-
-  .mcq-game-submit svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  .mcq-game-pause {
-    width: 2.5rem;
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-    border-radius: 0.72rem;
-  }
-
-  .mcq-game-pause svg { width: 16px; height: 16px; }
-
-  .mcq-game-question-panel {
-    top: var(--mcq-game-question-top, calc(clamp(5.6rem, 13.2vh, 7.5rem) + 0.18rem));
-    width: min(88vw, 600px);
-    padding: 0.75rem 0.7rem 0.8rem;
-    border-radius: 0.9rem;
-  }
-
-  .mcq-game-question-content {
-    font-size: calc(clamp(1.3rem, 6.2vw, 2rem) * 1.06);
-  }
-
-  .mcq-game-renderer-fallback {
-    gap: 0.65rem;
-    padding-inline: max(0.45rem, env(safe-area-inset-left));
-  }
-
-  .mcq-game-fallback-option {
-    min-height: 3.8rem;
-    gap: 0.35rem;
-    font-size: 0.84rem;
-  }
-}
-
-@media (max-height: 520px) {
-  .mcq-game-topbar {
-    min-height: 2.7rem;
-    padding-block: 0.3rem;
-  }
-
-  .mcq-game-topbar-stat {
-    font-size: clamp(0.72rem, 1.9vw, 1rem);
-  }
-
-  .mcq-game-submit {
-    min-height: 2.1rem;
-    padding-inline: 0.8rem;
-    font-size: 0.82rem;
-  }
-
-  .mcq-game-pause {
-    width: 2.15rem;
-    min-width: 2.15rem;
-    min-height: 2.15rem;
-  }
-
-  .mcq-game-question-panel {
-    top: var(--mcq-game-question-top, 5.28rem);
-    max-height: 29vh;
-    padding-block: 0.55rem;
-  }
-
-  .mcq-game-question-content {
-    font-size: calc(clamp(1.15rem, 3.5vw, 1.8rem) * 1.06);
-  }
-
-  .mcq-game-renderer-fallback {
-    padding-top: 35vh;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mcq-game-gate-label { will-change: auto; }
-}
-
-
-.mcq-game-select-to-picker {
+.car-game-stage {
   position: relative;
-  z-index: 1;
-  display: inline-flex;
-  min-width: 0;
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  border: 1px solid rgb(148 219 255 / 0.6);
-  border-radius: 0.8rem;
-  padding: 0 clamp(0.48rem, 1.2vw, 0.85rem);
-  color: #f7fbff;
-  background: rgb(5 22 42 / 0.88);
-  box-shadow: 0 3px 10px rgb(0 0 0 / 0.2);
-  font-size: clamp(0.7rem, 1.6vw, 0.82rem);
-  font-weight: 850;
-  white-space: nowrap;
-  touch-action: manipulation;
+  container: car-stage / inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b1930 0%, #112645 34%, #0f172a 62%, #09111d 100%);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.mcq-game-select-to-picker:disabled { opacity: 0.45; cursor: not-allowed; }
-.mcq-game-select-to-picker:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-@media (max-width: 480px) {
-  .mcq-game-select-to-picker {
-    min-height: 2.5rem;
-    padding-inline: 0.5rem;
-    font-size: 0.7rem;
+
+/* Sky & Horizon */
+.car-game-sky {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 36%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.car-game-horizon-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -24px;
+  width: 120%;
+  height: 110px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgb(56 189 248 / 0.36) 0%, rgb(14 165 233 / 0.14) 44%, transparent 72%);
+}
+
+.car-game-skyline {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46px;
+  opacity: 0.32;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #1e3a5f 0 18px,
+      transparent 18px 26px,
+      #162c4a 26px 52px,
+      transparent 52px 60px,
+      #204068 60px 84px,
+      transparent 84px 96px
+    );
+  clip-path: polygon(0 100%, 0 42%, 8% 42%, 8% 18%, 16% 18%, 16% 52%, 27% 52%, 27% 8%, 35% 8%, 35% 38%, 49% 38%, 49% 22%, 58% 22%, 58% 48%, 68% 48%, 68% 12%, 78% 12%, 78% 44%, 89% 44%, 89% 24%, 100% 24%, 100% 100%);
+}
+
+/* Racing Road & Rumble Curbs */
+.car-game-track-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.car-game-curb {
+  width: clamp(10px, 2.2vw, 22px);
+  height: 100%;
+  background: repeating-linear-gradient(
+    180deg,
+    #ef4444 0 28px,
+    #f8fafc 28px 56px
+  );
+  background-size: 100% 56px;
+  box-shadow: 0 0 16px rgb(15 23 42 / 0.75);
+}
+
+.car-game-road {
+  position: relative;
+  flex: 1 1 auto;
+  max-width: 960px;
+  height: 100%;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.1) 0 2px, transparent 2px calc(100% - 2px), rgb(255 255 255 / 0.1) calc(100% - 2px)),
+    linear-gradient(180deg, #1b2434 0%, #161f2e 45%, #111827 100%);
+  box-shadow: inset 0 0 42px rgb(2 6 23 / 0.55);
+  overflow: hidden;
+}
+
+.car-game-lane-dashes {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(180deg, rgb(226 232 240 / 0.34) 0 34px, transparent 34px 72px);
+  background-size: 4px 72px;
+  background-repeat: repeat-y;
+  background-position: 50% 0;
+}
+
+@container car-stage (inline-size >= 680px) {
+  .car-game-lane-dashes {
+    background-image:
+      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.32) 0 34px, transparent 34px 72px),
+      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.36) 0 34px, transparent 34px 72px),
+      repeating-linear-gradient(180deg, rgb(226 232 240 / 0.32) 0 34px, transparent 34px 72px);
+    background-position: 25% 0, 50% 0, 75% 0;
   }
 }
 
-
-/* NEON NITRO design system: restrained neon on midnight surfaces. */
-.mcq-game-shell {
-  --race-bg: #080d19;
-  --race-surface: #10192b;
-  --race-elevated: #17243a;
-  --race-cyan: #35d9ff;
-  --race-blue: #3478ff;
-  --race-purple: #9470ff;
-  --race-orange: #ff9c42;
-  --race-green: #39d98a;
-  --race-coral: #ff5b6e;
-  --race-text: #f4f7ff;
-  --race-muted: #aab8d0;
-  color: var(--race-text);
-  background: var(--race-bg);
-}
-
-.mcq-game-stage {
+.car-game-speed-streaks {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   background:
-    radial-gradient(ellipse at 50% 15%, rgb(52 120 255 / 0.23), transparent 47%),
-    radial-gradient(ellipse at 50% 62%, rgb(53 217 255 / 0.07), transparent 52%),
-    linear-gradient(180deg, #10192b 0%, #0b1221 48%, #080d19 100%);
+    repeating-linear-gradient(180deg, transparent 0 32px, rgb(56 189 248 / 0.36) 32px 60px, transparent 60px 110px);
+  background-size: 3px 110px;
+  transition: opacity 180ms ease;
 }
 
-.mcq-game-gate-label {
-  border-width: 1.5px;
-  border-radius: 0.62rem;
-  background: linear-gradient(155deg, rgb(13 28 49 / 0.96), rgb(8 13 25 / 0.98));
-  box-shadow: 0 0 12px rgb(53 217 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.035);
+.car-game-stage.is-correct-boost .car-game-speed-streaks {
+  opacity: 0.72;
 }
 
-.mcq-game-gate-label[data-lane-id="lane-1"] {
-  border-color: var(--race-cyan);
-  box-shadow: 0 0 12px rgb(53 217 255 / 0.24), inset 0 0 0 1px rgb(53 217 255 / 0.1);
+@media (prefers-reduced-motion: no-preference) {
+  .car-game-stage.is-racing .car-game-lane-dashes,
+  .car-game-stage.is-correct-boost .car-game-lane-dashes {
+    animation: car-road-scroll 0.58s linear infinite;
+  }
+  .car-game-stage.is-racing .car-game-curb,
+  .car-game-stage.is-correct-boost .car-game-curb {
+    animation: car-curb-scroll 0.45s linear infinite;
+  }
+  .car-game-stage.is-correct-boost .car-game-lane-dashes {
+    animation-duration: 0.24s;
+  }
+  .car-game-stage.is-correct-boost .car-game-curb {
+    animation-duration: 0.19s;
+  }
+  .car-game-stage.is-correct-boost .car-game-speed-streaks {
+    animation: car-streak-scroll 0.22s linear infinite;
+  }
 }
 
-.mcq-game-gate-label[data-lane-id="lane-2"] {
-  border-color: var(--race-purple);
-  box-shadow: 0 0 12px rgb(148 112 255 / 0.2), inset 0 0 0 1px rgb(148 112 255 / 0.09);
+@keyframes car-road-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 72px; }
 }
 
-.mcq-game-gate-label[data-lane-id="lane-3"] {
-  border-color: var(--race-orange);
-  box-shadow: 0 0 12px rgb(255 156 66 / 0.2), inset 0 0 0 1px rgb(255 156 66 / 0.08);
+@keyframes car-curb-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 56px; }
 }
 
-.mcq-game-gate-label[data-lane-id="lane-4"] {
-  border-color: var(--race-green);
-  box-shadow: 0 0 12px rgb(57 217 138 / 0.2), inset 0 0 0 1px rgb(57 217 138 / 0.08);
+@keyframes car-streak-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 110px; }
 }
 
-.mcq-game-topbar {
-  border-color: rgb(53 217 255 / 0.3);
-  background: linear-gradient(105deg, rgb(8 13 25 / 0.97), rgb(16 25 43 / 0.96));
-  box-shadow: 0 8px 26px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
+.car-game-curb {
+  will-change: background-position;
 }
 
-.mcq-game-submit {
-  border-color: rgb(53 217 255 / 0.85);
-  background: linear-gradient(110deg, #3478ff 0%, #2259dc 58%, #1b4cc0 100%);
-  box-shadow: 0 0 14px rgb(52 120 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.2);
-  letter-spacing: 0.035em;
+/* HUD Topbar */
+.car-game-hud {
+  position: relative;
+  z-index: 12;
+  flex: 0 0 auto;
+  padding:
+    max(env(safe-area-inset-top, 0px), 8px)
+    max(env(safe-area-inset-right, 0px), 10px)
+    6px
+    max(env(safe-area-inset-left, 0px), 10px);
+  background: linear-gradient(180deg, rgb(7 17 31 / 0.94) 0%, rgb(11 25 48 / 0.84) 100%);
+  border-bottom: 1px solid rgb(56 189 248 / 0.26);
+  backdrop-filter: blur(10px);
+}
+
+.car-game-hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.car-hud-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.car-hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgb(15 23 42 / 0.86);
+  border: 1px solid rgb(148 163 184 / 0.26);
+  color: #f8fafc;
+}
+
+.car-hud-chip--score {
+  color: #fde047;
+  border-color: rgb(250 204 21 / 0.45);
+}
+
+.car-hud-chip--correct {
+  color: #4ade80;
+  border-color: rgb(74 222 128 / 0.42);
+}
+
+.car-hud-chip--wrong {
+  color: #fb7185;
+  border-color: rgb(251 113 133 / 0.42);
+}
+
+.car-hud-chip--level {
+  color: #38bdf8;
+  border-color: rgb(56 189 248 / 0.42);
+}
+
+.car-hud-chip--timer {
+  color: #e0f2fe;
+  border-color: rgb(56 189 248 / 0.5);
+}
+
+.car-hud-chip--timer.is-low-time {
+  color: #fecaca;
+  background: rgb(127 29 29 / 0.78);
+  border-color: #f87171;
+}
+
+.car-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.car-hud-icon-btn,
+.car-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(148 163 184 / 0.34);
+  background: rgb(15 23 42 / 0.88);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (pointer: coarse) {
+  .car-hud-icon-btn,
+  .car-hud-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.car-hud-icon-btn:focus-visible,
+.car-hud-btn:focus-visible,
+.car-option-car:focus-visible,
+.car-primary-btn:focus-visible,
+.car-secondary-btn:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.car-hud-btn--submit {
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
+.car-hud-btn:disabled,
+.car-hud-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.car-hud-progress-track {
+  max-width: 1040px;
+  height: 5px;
+  margin: 7px auto 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(30 41 59 / 0.9);
+}
+
+.car-hud-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #38bdf8 0%, #22c55e 100%);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Gameplay Arena */
+.car-game-arena {
+  position: relative;
+  z-index: 4;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 0;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding:
+    10px
+    max(env(safe-area-inset-right, 0px), clamp(14px, 4vw, 34px))
+    max(env(safe-area-inset-bottom, 0px), 10px)
+    max(env(safe-area-inset-left, 0px), clamp(14px, 4vw, 34px));
+  gap: 8px;
+}
+
+/* Question Signboard */
+.car-question-board {
+  width: 100%;
+  max-width: 680px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgb(15 23 42 / 0.92) 0%, rgb(15 23 42 / 0.84) 100%);
+  border: 1.5px solid rgb(56 189 248 / 0.5);
+  box-shadow: 0 12px 30px rgb(2 6 23 / 0.5);
+  text-align: center;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.car-question-board.is-correct {
+  border-color: #22c55e;
+  box-shadow: 0 0 28px rgb(34 197 94 / 0.36);
+}
+
+.car-question-board.is-wrong {
+  border-color: #f43f5e;
+  box-shadow: 0 0 28px rgb(244 63 94 / 0.34);
+}
+
+.car-question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.car-question-badge,
+.car-difficulty-tag,
+.car-streak-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.mcq-game-submit:focus-visible,
-.mcq-game-pause:focus-visible,
-.mcq-game-paused-action:focus-visible {
-  outline-color: var(--race-cyan);
+.car-question-badge {
+  background: rgb(14 165 233 / 0.2);
+  color: #7dd3fc;
 }
 
-.mcq-game-pause {
-  border-color: rgb(53 217 255 / 0.5);
-  background: linear-gradient(145deg, #17243a, #0b1221);
+.car-difficulty-tag {
+  background: rgb(148 163 184 / 0.16);
+  color: #cbd5e1;
 }
 
-.mcq-game-question-panel {
-  border-color: var(--race-cyan);
-  background: linear-gradient(150deg, rgb(16 25 43 / 0.98), rgb(8 13 25 / 0.97));
-  box-shadow: 0 0 10px rgb(53 217 255 / 0.36), 0 0 25px rgb(52 120 255 / 0.18),
-    inset 0 0 0 1px rgb(53 217 255 / 0.11);
+.car-streak-tag {
+  background: rgb(249 115 22 / 0.22);
+  color: #fdba74;
 }
 
-.mcq-game-question-panel::after {
-  background: var(--race-cyan);
-  filter: drop-shadow(0 3px 5px rgb(53 217 255 / 0.45));
+.car-question-text {
+  color: #ffffff;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
-.mcq-game-question-panel::before {
-  background: #10192b;
+.car-question-text p {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(1.35rem, 4.8vw, 2.25rem);
 }
 
-.mcq-game-question-heading {
+.car-question-hint {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.car-feedback-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.car-feedback-pill--correct {
+  background: rgb(22 163 74 / 0.28);
+  border: 1px solid #4ade80;
+  color: #bbf7d0;
+}
+
+.car-feedback-pill--wrong,
+.car-feedback-pill--timeout {
+  background: rgb(190 18 60 / 0.3);
+  border: 1px solid #fb7185;
+  color: #fecdd3;
+}
+
+/* Four Touch-to-Answer Option Cars */
+.car-options-grid {
+  width: 100%;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: clamp(10px, 2.2vw, 18px);
+  max-width: 520px;
+  min-height: 0;
+}
+
+@container car-stage (inline-size >= 680px) {
+  .car-options-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 900px;
+    gap: clamp(12px, 2vw, 24px);
+  }
+}
+
+.car-option-car {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: clamp(106px, 19dvh, 178px);
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 22px;
+  background: rgb(15 23 42 / 0.2);
+  color: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, border-color 150ms ease, box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-options-grid .car-option-car {
+    animation: car-wave-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .car-options-grid .car-option-car:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .car-options-grid .car-option-car:nth-child(3) {
+    animation-delay: 70ms;
+  }
+  .car-options-grid .car-option-car:nth-child(4) {
+    animation-delay: 105ms;
+  }
+}
+
+@keyframes car-wave-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.95);
+  }
+}
+
+.car-option-car:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  .car-option-car:not(:disabled):hover {
+    transform: translate3d(0, -4px, 0) scale(1.02);
+    border-color: rgb(255 255 255 / 0.45);
+  }
+}
+
+.car-option-car.is-selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 22px rgb(56 189 248 / 0.45);
+}
+
+.car-option-car.is-correct,
+.car-option-car.is-revealed-answer {
+  border-color: #4ade80;
+  background: rgb(22 163 74 / 0.24);
+  box-shadow: 0 0 28px rgb(74 222 128 / 0.52);
+  transform: translate3d(0, -6px, 0) scale(1.03);
+}
+
+.car-option-car.is-wrong {
+  border-color: #fb7185;
+  background: rgb(225 29 72 / 0.24);
+  box-shadow: 0 0 24px rgb(251 113 133 / 0.48);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-option-car.is-wrong {
+    animation: car-wrong-shake 280ms ease;
+  }
+}
+
+@keyframes car-wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  70% { transform: translateX(7px); }
+}
+
+.car-option-car.is-dimmed {
+  opacity: 0.48;
+}
+
+.car-option-car:disabled {
+  cursor: default;
+}
+
+.car-option-key {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgb(2 6 23 / 0.85);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.car-option-body {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 128px;
+  aspect-ratio: 120 / 146;
+  max-height: clamp(102px, 19dvh, 168px);
+}
+
+.car-option-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 10px 14px rgb(2 6 23 / 0.6));
+}
+
+.car-option-plate {
+  position: absolute;
+  inset: 50% 6% auto 6%;
+  transform: translateY(-48%);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.38rem;
-  margin: 0 0 0.45rem;
-  color: var(--race-cyan);
-  font-size: clamp(0.58rem, 1.5vw, 0.72rem);
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: rgb(2 6 23 / 0.92);
+  border: 2px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 4px 14px rgb(2 6 23 / 0.65);
+  text-align: center;
+}
+
+.car-option-value {
+  color: #ffffff;
+  font-size: clamp(0.95rem, 3.2vw, 1.32rem);
   font-weight: 900;
-  letter-spacing: 0.16em;
   line-height: 1.1;
+  overflow-wrap: break-word;
+  max-width: 100%;
 }
 
-.mcq-game-question-heading svg {
+.car-option-status {
+  position: absolute;
+  bottom: 5px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.car-option-status--correct {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.car-option-status--wrong {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+/* Player Hero Car */
+.car-player-zone {
+  position: relative;
   flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  width: 100%;
+  height: clamp(82px, 16dvh, 138px);
+  pointer-events: none;
 }
 
-.mcq-game-question-heading-divider,
-.mcq-game-question-heading-caption {
-  color: var(--race-muted);
+.car-player-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: clamp(68px, 15vw, 96px);
+  height: 100%;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mcq-game-question-content {
-  color: var(--race-text);
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
+.car-player-anchor[data-player-lane="0"] {
+  transform: translate3d(-24vw, 0, 0) rotate(-6deg);
 }
 
-.mcq-game-feedback {
+.car-player-anchor[data-player-lane="1"] {
+  transform: translate3d(24vw, 0, 0) rotate(6deg);
+}
+
+.car-player-anchor[data-player-lane="2"] {
+  transform: translate3d(-24vw, 0, 0) rotate(-5deg);
+}
+
+.car-player-anchor[data-player-lane="3"] {
+  transform: translate3d(24vw, 0, 0) rotate(5deg);
+}
+
+@container car-stage (inline-size >= 680px) {
+  .car-player-anchor[data-player-lane="0"] {
+    transform: translate3d(-29cqi, 0, 0) rotate(-7deg);
+  }
+  .car-player-anchor[data-player-lane="1"] {
+    transform: translate3d(-10cqi, 0, 0) rotate(-3deg);
+  }
+  .car-player-anchor[data-player-lane="2"] {
+    transform: translate3d(10cqi, 0, 0) rotate(3deg);
+  }
+  .car-player-anchor[data-player-lane="3"] {
+    transform: translate3d(29cqi, 0, 0) rotate(7deg);
+  }
+}
+
+.car-player-anchor.is-boost {
+  margin-bottom: 10px;
+}
+
+.car-player-svg {
+  width: 100%;
+  height: 100%;
+  max-height: clamp(78px, 15dvh, 132px);
+  filter: drop-shadow(0 12px 18px rgb(2 6 23 / 0.72));
+}
+
+.car-player-flames {
+  opacity: 0;
+  transform-origin: 60px 144px;
+  transition: opacity 150ms ease;
+}
+
+.car-player-svg.is-boosting .car-player-flames {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-player-svg.is-boosting .car-player-flames {
+    animation: car-flame-pulse 180ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes car-flame-pulse {
+  from { transform: scaleY(0.86); }
+  to { transform: scaleY(1.18); }
+}
+
+.car-player-badge {
+  position: absolute;
+  bottom: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #0284c7;
+  border: 1px solid #bae6fd;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.car-score-pop {
+  position: absolute;
+  top: -12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 0.9rem;
+  font-weight: 900;
+  box-shadow: 0 6px 16px rgb(34 197 94 / 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-score-pop {
+    animation: car-score-rise 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes car-score-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.75);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -34px, 0) scale(1.15);
+  }
+}
+
+/* Overlays: Intro, Pause, Complete */
+.car-overlay-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.38rem;
-  margin-top: 0.7rem;
-  font-size: clamp(0.62rem, 1.55vw, 0.74rem);
+  padding:
+    max(env(safe-area-inset-top, 0px), 16px)
+    max(env(safe-area-inset-right, 0px), 14px)
+    max(env(safe-area-inset-bottom, 0px), 16px)
+    max(env(safe-area-inset-left, 0px), 14px);
+  background: rgb(5 12 24 / 0.78);
+  backdrop-filter: blur(8px);
+  overflow-y: auto;
+}
+
+.car-intro-card,
+.car-dialog-card {
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(16px, 4vw, 24px);
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgb(15 23 42 / 0.96) 0%, rgb(10 20 38 / 0.98) 100%);
+  border: 1.5px solid rgb(56 189 248 / 0.45);
+  box-shadow: 0 24px 60px rgb(2 6 23 / 0.72);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.car-intro-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(14 165 233 / 0.2);
+  border: 1px solid rgb(56 189 248 / 0.42);
+  color: #7dd3fc;
+  font-size: 0.72rem;
   font-weight: 900;
-  letter-spacing: 0.11em;
-  line-height: 1.25;
+  letter-spacing: 0.08em;
 }
 
-.mcq-game-feedback svg {
-  flex: 0 0 auto;
+.car-intro-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 6.5vw, 2.45rem);
+  font-weight: 900;
+  line-height: 1.05;
+  text-wrap: balance;
+  background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 55%, #facc15 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.mcq-game-feedback--correct { color: var(--race-green); }
-.mcq-game-feedback--wrong { color: var(--race-coral); }
-.mcq-game-feedback--timeout { color: #ffc857; }
-
-.mcq-game-paused-card {
-  border-color: rgb(53 217 255 / 0.42);
-  background: linear-gradient(150deg, rgb(16 25 43 / 0.99), rgb(8 13 25 / 0.99));
+.car-intro-subtitle,
+.car-dialog-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+  text-wrap: pretty;
 }
 
-.mcq-game-paused-card > svg {
-  color: var(--race-cyan);
+.car-dialog-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #f8fafc;
 }
 
-.mcq-game-paused-action--secondary {
-  border-color: rgb(170 184 208 / 0.24);
-  color: var(--race-muted);
-  background: rgb(23 36 58 / 0.94);
+.car-dialog-icon {
+  color: #38bdf8;
 }
 
-.mcq-game-renderer-fallback {
-  background:
-    radial-gradient(ellipse at 50% 18%, rgb(52 120 255 / 0.17), transparent 62%),
-    linear-gradient(180deg, #10192b, #080d19);
+/* Intro Track Preview */
+.car-intro-preview {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #111827;
+  border: 1px solid rgb(148 163 184 / 0.28);
 }
 
-.mcq-game-fallback-option {
-  border-color: rgb(53 217 255 / 0.36);
-  background: linear-gradient(155deg, #17243a, #10192b);
+.car-intro-preview-road {
+  position: absolute;
+  inset: 0 10%;
+  background: #1e293b;
+  border-left: 5px solid #ef4444;
+  border-right: 5px solid #ef4444;
 }
 
-@media (max-width: 480px) {
-  .mcq-game-question-heading {
-    gap: 0.26rem;
-    font-size: 0.58rem;
-    letter-spacing: 0.12em;
+.car-intro-preview-dashes {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.4) 0 14px, transparent 14px 30px),
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.4) 0 14px, transparent 14px 30px),
+    repeating-linear-gradient(180deg, rgb(248 250 252 / 0.4) 0 14px, transparent 14px 30px);
+  background-size: 2px 30px;
+  background-repeat: repeat-y;
+  background-position: 25% 0, 50% 0, 75% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-intro-preview-dashes {
+    animation: car-preview-scroll 0.65s linear infinite;
   }
+}
 
-  .mcq-game-feedback {
-    margin-top: 0.55rem;
-    font-size: 0.62rem;
-    letter-spacing: 0.08em;
+@keyframes car-preview-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 30px; }
+}
+
+.car-intro-preview-rivals {
+  position: absolute;
+  top: 10px;
+  left: 14%;
+  right: 14%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  place-items: center;
+}
+
+.car-preview-mini {
+  width: 34px;
+  height: 44px;
+}
+
+.car-intro-preview-player {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 42px;
+  height: 54px;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-intro-preview-player {
+    animation: car-preview-weave 3.2s ease-in-out infinite;
   }
 }
 
+@keyframes car-preview-weave {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(-115%); }
+  75% { transform: translateX(15%); }
+}
+
+.car-intro-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.car-intro-stat {
+  flex: 1 1 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgb(30 41 59 / 0.72);
+  border: 1px solid rgb(148 163 184 / 0.24);
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.car-intro-stat strong {
+  font-size: 0.96rem;
+  color: #f8fafc;
+}
+
+.car-intro-rules {
+  margin: 0;
+  padding-left: 18px;
+  width: 100%;
+  text-align: left;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.car-intro-secondary-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.car-primary-btn,
+.car-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease, filter 140ms ease;
+}
+
+.car-primary-btn {
+  border: 0;
+  background: linear-gradient(135deg, #0ea5e9 0%, #22c55e 100%);
+  color: #052e16;
+  box-shadow: 0 10px 26px rgb(14 165 233 / 0.36);
+}
+
+.car-primary-btn--lg {
+  min-height: 52px;
+  font-size: 1.02rem;
+}
+
+.car-secondary-btn {
+  border: 1px solid rgb(148 163 184 / 0.36);
+  background: rgb(30 41 59 / 0.82);
+  color: #f8fafc;
+}
+
+.car-primary-btn:active,
+.car-secondary-btn:active {
+  transform: scale(0.97);
+}
+
+.car-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 380px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgb(15 23 42 / 0.92);
+  border: 1px solid rgb(248 113 113 / 0.5);
+  color: #f8fafc;
+  text-align: center;
+}
+
+/* Landscape phone tight-height polish */
+@media (max-height: 540px) and (orientation: landscape) {
+  .car-game-arena {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    gap: 5px;
+  }
+  .car-question-board {
+    padding: 6px 12px;
+  }
+  .car-question-hint {
+    display: none;
+  }
+  .car-option-car {
+    min-height: 88px;
+  }
+  .car-player-zone {
+    height: 68px;
+  }
+}
+
+/* Small portrait phone spacing polish */
 @media (max-width: 380px) {
-  .mcq-game-submit {
-    gap: 0.15rem;
-    padding-inline: 0.32rem;
-    font-size: 0.66rem;
-    letter-spacing: 0;
+  .car-hud-btn-text {
+    display: none;
+  }
+  .car-hud-chip {
+    padding: 2px 6px;
+    font-size: 0.72rem;
+  }
+  .car-option-plate {
+    padding: 4px 5px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .mcq-game-shell *,
-  .mcq-game-shell *::before,
-  .mcq-game-shell *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-
-/* Raise the projected racing scene and its matching gate labels together.
-   This increases question-to-target spacing without changing lane/depth collision physics. */
-.mcq-game-canvas,
-.mcq-game-gate-overlay {
-  translate: 0 -0.18rem;
-}
-
-
-/* In-game sound setting uses the same thumb-sized, accessible HUD control as Pause. */
-.mcq-game-sound-toggle { color: #c7e8ff; border-color: rgb(112 198 255 / 0.58); }
-.mcq-game-sound-toggle[aria-pressed="false"] { color: #aab7c9; background: linear-gradient(145deg, rgb(26 35 53 / 0.98), rgb(10 19 33 / 0.98)); }
