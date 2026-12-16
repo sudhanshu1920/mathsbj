@@ -1593,7 +1593,7 @@ if (!studyModeReminderPersistence.includes('REMINDER_PENDING, REMINDER_VISIBLE')
     || !studyModeReminderPlugin.includes('consumeOpenStudyAppsPickerRequest')
     || !studyModeBridge.includes('consumeStudyAppsPickerRequest')
     || !studyModeReminderIndex.includes('consumeStudyAppsPickerRequest')
-    || !studyModeReminderIndex.includes('if (isPracticeSessionInProgress(practicePhase))')
+    || !studyModeReminderIndex.includes('if (isPracticeSessionInProgress(navigationStateRef.current.practicePhase))')
     || !studyModeReminderIndex.includes('studyAppsPickerPending')
     || !studyModeReminderLearning.includes('openStudyAppsPicker={openStudyAppsPickerAfterMount}')
     || !studyModePage.includes('setStudyPickerOpen(true)')) {
