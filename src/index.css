@@ -4291,13 +4291,14 @@ html.desktop-mode .study-mode-page {
 }
 
 
-/* Learning Mode Floating Clock page: bounded desktop composition and compact mobile controls. */
+/* Learning Mode Floating Clock page: inherits the shared topic wrapper and
+   header geometry, then uses container queries for its own responsive grid. */
 .floating-clock-page {
   box-sizing: border-box;
-  width: min(100%, 68rem);
+  width: 100%;
   min-width: 0;
   margin-inline: auto;
-  padding-inline: clamp(0px, 1.5vw, 1rem);
+  padding-inline: 0;
   container-name: floating-clock-page;
   container-type: inline-size;
 }
@@ -4429,49 +4430,6 @@ html.desktop-mode .study-mode-page {
   opacity: 1;
 }
 
-
-/* Floating Clock uses the app frame's normal page scroll, just like other
-   Learning topics. Keep its wider content area without creating a nested
-   scroll container or detaching the topic header from document flow. */
-.app-frame-scroll--floating-clock > div,
-.app-frame-scroll--floating-clock > div > div,
-.app-frame-scroll:has(.floating-clock-shell) > div,
-.app-frame-scroll:has(.floating-clock-shell) > div > div {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-}
-
-.floating-clock-shell {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 100%;
-  overflow: visible;
-}
-
-/* Match the shared Learning topic header width without changing its design. */
-.floating-clock-shell > .app-topbar-page {
-  position: static;
-  z-index: auto;
-  width: min(calc(100% - 2rem), 30rem);
-  margin-inline: auto;
-  margin-bottom: 6px;
-}
-
-html.desktop-mode .floating-clock-shell > .app-topbar-page {
-  width: min(calc(100% - 2rem), 62rem);
-}
-
-.floating-clock-page-scroll {
-  width: 100%;
-  overflow: visible;
-  padding: 0 1rem max(2rem, env(safe-area-inset-bottom, 0px));
-}
-
-.floating-clock-page-scroll > .floating-clock-page {
-  width: min(100%, 64rem);
-  margin-inline: auto;
-}
 
 .floating-clock-section {
   border-color: hsl(var(--primary) / 0.16);
