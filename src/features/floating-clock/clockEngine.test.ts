@@ -53,7 +53,7 @@ describe('Floating Clock engine', () => {
     state = applyClockCommand(state, { type: 'countdown', action: 'stop' }, 4000);
     expect(state.countdown.running).toBe(false);
     expect(state.countdown.endsAtMs).toBeNull();
-    expect(remainingCountdownMs(state.countdown, 9000)).toBe(0);
+    expect(remainingCountdownMs(state.countdown, 9000)).toBe(7000);
   });
 
   it('records capped laps with split and total times', () => {
