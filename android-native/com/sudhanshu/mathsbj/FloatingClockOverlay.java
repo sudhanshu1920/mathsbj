@@ -187,14 +187,15 @@ final class FloatingClockOverlay {
     private String appliedTheme;
     private int appliedNightMode = -1;
     private final Runnable collapse = () -> setExpanded(false);
-    private final Runnable clearFlash = () -> {
+    private final Runnable clearFlash = this::runClearFlash;
+    private void runClearFlash() {
         flashing = false;
         if (!attached || cardContainer == null) return;
         JSONObject settings = engine.getSettings();
         cardContainer.setBackground(background(false, settings));
         lastAppliedBgAlpha = -1;
         applyCompactOpacity(settings);
-    };
+    }
     private final Runnable snapFrame = new Runnable() {
         @Override public void run() {
             if (!attached || dismissing || morphInProgress || dragging) return;
