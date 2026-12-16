@@ -15,6 +15,7 @@ public class Activity extends Context {
     public boolean isFinishing() { return false; }
     protected void onCreate(android.os.Bundle state) {}
     protected void onResume() {}
+    protected void onStop() {}
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {}
     protected void onDestroy() {}
     public void startActivity(Intent intent) {}
