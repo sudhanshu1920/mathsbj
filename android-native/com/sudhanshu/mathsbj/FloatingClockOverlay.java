@@ -520,6 +520,9 @@ final class FloatingClockOverlay {
             panelScroll.setVisibility(expanded ? View.VISIBLE : View.GONE);
             panel.setAlpha(1f);
             panel.setTranslationY(0f);
+            panel.setScaleX(1f);
+            panel.setScaleY(1f);
+            panel.setTranslationX(0f);
             cardContainer.setTranslationX(0f);
             cardContainer.setTranslationY(0f);
             timerAction.setVisibility(View.VISIBLE);
@@ -783,6 +786,7 @@ final class FloatingClockOverlay {
         panelScroll = new ScrollView(context);
         panelScroll.setVisibility(View.GONE);
         panelScroll.setFillViewport(false);
+        panelScroll.setClipChildren(true);
         panelScroll.setVerticalScrollBarEnabled(false);
         panelScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         panelScroll.setClipToPadding(false);
@@ -1135,6 +1139,21 @@ final class FloatingClockOverlay {
         }
         int targetHeight = targetExpanded ? Math.max(targetHeaderHeight, targetHeaderHeight + dateHeight + targetPanelHeight)
             : compactHeight + dateHeight;
+        int panelReferenceWidth;
+        int panelReferenceHeight;
+        if (targetExpanded) {
+            panelReferenceWidth = Math.max(1, targetWidth);
+            panelReferenceHeight = Math.max(1, targetPanelHeight);
+        } else {
+            int measuredPanelWidth = panelLayout.width > 0 ? panelLayout.width : panel.getWidth();
+            if (measuredPanelWidth <= 0) measuredPanelWidth = Math.max(1, currentWidth);
+            int measuredPanelHeight = panel.getHeight() > 0 ? panel.getHeight() : panel.getMeasuredHeight();
+            if (measuredPanelHeight <= 0) {
+                measuredPanelHeight = Math.max(1, currentHeight - startHeaderHeight - dateHeight);
+            }
+            panelReferenceWidth = Math.max(1, measuredPanelWidth);
+            panelReferenceHeight = Math.max(1, measuredPanelHeight);
+        }
         panel.setVisibility(targetExpanded || panelWasVisible || wasMorphing ? View.VISIBLE : View.GONE);
         panelScroll.setVisibility(targetExpanded || panelWasVisible || wasMorphing ? View.VISIBLE : View.GONE);
 
@@ -1171,10 +1190,12 @@ final class FloatingClockOverlay {
         panelScrollLayout.width = currentWidth;
         panelScrollLayout.height = Math.max(0, currentHeight - startHeaderHeight - dateHeight);
         panelScroll.setLayoutParams(panelScrollLayout);
-        if (panelLayout.width != currentWidth) {
-            panelLayout.width = currentWidth;
+        if (panelLayout.width != panelReferenceWidth) {
+            panelLayout.width = panelReferenceWidth;
             panel.setLayoutParams(panelLayout);
         }
+        applyPanelMorphTransform(currentWidth, Math.max(0, currentHeight - startHeaderHeight - dateHeight),
+            panelReferenceWidth, panelReferenceHeight);
         ViewGroup.LayoutParams spacerLayout = expandedBalanceSpacer.getLayoutParams();
         spacerLayout.width = Math.round(startSpacerWidth);
         expandedBalanceSpacer.setLayoutParams(spacerLayout);
@@ -1222,8 +1243,9 @@ final class FloatingClockOverlay {
         final int animationTargetX = targetX;
         final int animationTargetY = targetY;
         final int animationDateHeight = dateHeight;
+        final int animationPanelReferenceWidth = panelReferenceWidth;
+        final int animationPanelReferenceHeight = panelReferenceHeight;
         float panelStartAlpha = startPanelAlpha;
-        final float slideOffset = dp(6);
         timerAction.setVisibility(View.VISIBLE); timerAction.setAlpha(1f);
         if (reducedMotion) {
             finishMorph(targetExpanded, animationTargetWidth, animationTargetHeight, animationTargetX, animationTargetY, animationTargetDigitTextSize);
@@ -1284,11 +1306,8 @@ final class FloatingClockOverlay {
             if (panelViewportParams.width != width || panelViewportParams.height != nextScrollHeight) {
                 panelViewportParams.width = width; panelViewportParams.height = nextScrollHeight; panelScroll.setLayoutParams(panelViewportParams);
             }
-            ViewGroup.LayoutParams morphPanelParams = panel.getLayoutParams();
-            if (morphPanelParams.width != width) {
-                morphPanelParams.width = width;
-                panel.setLayoutParams(morphPanelParams);
-            }
+            applyPanelMorphTransform(width, nextScrollHeight,
+                animationPanelReferenceWidth, animationPanelReferenceHeight);
             int nextSpacerWidth = Math.round(startSpacerWidth + (targetSpacerWidth - startSpacerWidth) * t);
             ViewGroup.LayoutParams spacerParams = expandedBalanceSpacer.getLayoutParams();
             if (spacerParams.width != nextSpacerWidth) {
@@ -1358,12 +1377,12 @@ final class FloatingClockOverlay {
             float curBtnOy = startBtnOffsetY + (endBtnOffsetY - startBtnOffsetY) * t;
             timerAction.setTranslationX(curBtnOx);
             timerAction.setTranslationY(curBtnOy);
-            float incoming = Math.max(0f, Math.min(1f, (raw - 0.35f) / 0.55f));
-            float outgoing = Math.max(0f, Math.min(1f, raw / 0.35f));
+            float incoming = Math.max(0f, Math.min(1f, (raw - 0.10f) / 0.65f));
+            float outgoing = Math.max(0f, Math.min(1f, (raw - 0.15f) / 0.55f));
             float nextPanelAlpha = targetExpanded ? panelStartAlpha + (1f - panelStartAlpha) * incoming
                 : panelStartAlpha * (1f - outgoing);
             panel.setAlpha(nextPanelAlpha);
-            panel.setTranslationY(targetExpanded ? (1f - incoming) * -slideOffset : outgoing * -slideOffset);
+            panel.setTranslationY(0f);
             float curLogoAlpha = startLogoAlpha + (endLogoAlpha - startLogoAlpha) * (targetExpanded ? incoming : outgoing);
             if (compactLogoHidden || Math.abs(endLogoAlpha - startLogoAlpha) > 0.001f) {
                 modeIcon.setAlpha(curLogoAlpha);
@@ -1473,6 +1492,7 @@ final class FloatingClockOverlay {
         modeIcon.setAlpha(1f); modeIcon.setScaleX(1f); modeIcon.setScaleY(1f);
         header.setAlpha(1f);
         panel.setAlpha(1f); panel.setTranslationY(0f);
+        panel.setScaleX(1f); panel.setScaleY(1f); panel.setTranslationX(0f);
         if (targetExpanded) {
             float scale = expandedScaleForSize(Math.min(maxAllowedSizePct(), settings.optInt("sizePct", 100)));
             int dateHeight = date.getVisibility() == View.VISIBLE ? Math.max(date.getMeasuredHeight(), dp(16)) : 0;
@@ -2817,6 +2837,24 @@ final class FloatingClockOverlay {
         int size = base == null ? 0 : (width ? base.width : base.height);
         if (size <= 0) size = dp(minimumDp);
         return Math.max(dp(minimumDp), size);
+    }
+
+    /**
+     * Keeps the full expanded panel content visible while the card morphs by
+     * fitting it inside the shrinking viewport instead of reflowing/clipping
+     * each control on every frame.
+     */
+    private void applyPanelMorphTransform(float viewportWidth, float viewportHeight,
+                                          float panelWidth, float panelHeight) {
+        if (panel == null || panelWidth <= 0f || panelHeight <= 0f) return;
+        float widthScale = viewportWidth / panelWidth;
+        float heightScale = viewportHeight / panelHeight;
+        float scale = Math.max(0f, Math.min(1f, Math.min(widthScale, heightScale)));
+        panel.setPivotX(panelWidth / 2f);
+        panel.setPivotY(0f);
+        panel.setScaleX(scale);
+        panel.setScaleY(scale);
+        panel.setTranslationX((viewportWidth - panelWidth) / 2f);
     }
 
     private float expandedScaleForSize(int sizePct) {
