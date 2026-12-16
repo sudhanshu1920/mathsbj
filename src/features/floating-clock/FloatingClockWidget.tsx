@@ -12,8 +12,50 @@ const FloatingClockWidget = () => {
   const { state, settings, command, controller } = useFloatingClock();
   const [position, setPosition] = useState({ x: 16, y: 112 });
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
+  const [snapping, setSnapping] = useState(false);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visible = state.overlayVisible && !controller.native;
+  const [rendered, setRendered] = useState(visible);
+  const [entered, setEntered] = useState(visible);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  useEffect(() => {
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (visible) {
+      setRendered(true);
+      if (reduceMotion) {
+        setEntered(true);
+        setIsAnimating(false);
+        return;
+      }
+      setIsAnimating(true);
+      const frame = window.requestAnimationFrame(() => setEntered(true));
+      const done = window.setTimeout(() => setIsAnimating(false), 180);
+      return () => {
+        window.cancelAnimationFrame(frame);
+        window.clearTimeout(done);
+      };
+    }
+    setEntered(false);
+    if (reduceMotion) {
+      setRendered(false);
+      setIsAnimating(false);
+      return;
+    }
+    setIsAnimating(true);
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+      setIsAnimating(false);
+    }, 170);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimerRef.current !== null) clearTimeout(snapTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!pipWindow) return;
@@ -47,7 +89,7 @@ const FloatingClockWidget = () => {
     }
   };
 
-  if (!visible) return null;
+  if (!rendered) return null;
 
   const now = new Date();
   const value = state.mode === 'clock'
@@ -59,6 +101,11 @@ const FloatingClockWidget = () => {
   const setDragPosition = (event: React.PointerEvent<HTMLDivElement>) => {
     if (settings.lockPosition) return;
     if (event.type === 'pointerdown') {
+      if (snapTimerRef.current !== null) {
+        clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+      setSnapping(false);
       drag.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y };
       event.currentTarget.setPointerCapture(event.pointerId);
     } else if (event.type === 'pointermove' && drag.current) {
@@ -68,6 +115,15 @@ const FloatingClockWidget = () => {
       });
     } else if (event.type === 'pointerup') {
       if (settings.snapToEdge && drag.current) {
+        const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!reduceMotion) {
+          setSnapping(true);
+          if (snapTimerRef.current !== null) clearTimeout(snapTimerRef.current);
+          snapTimerRef.current = setTimeout(() => {
+            snapTimerRef.current = null;
+            setSnapping(false);
+          }, 260);
+        }
         setPosition((current) => ({
           ...current,
           x: current.x + 90 < window.innerWidth / 2 ? 0 : Math.max(0, window.innerWidth - 180),
@@ -88,11 +144,12 @@ const FloatingClockWidget = () => {
       onPointerMove={setDragPosition}
       onPointerUp={setDragPosition}
       onPointerCancel={setDragPosition}
-      className={`fixed z-[80] flex select-none items-center gap-2 rounded-full border border-emerald-300/30 px-3 py-2 shadow-[0_8px_32px_#0008,0_0_16px_#2ee59d35] backdrop-blur-xl ${lightTheme ? 'bg-[linear-gradient(145deg,#e8fff5f2,#daf5f2f2)] text-emerald-950' : 'bg-[linear-gradient(145deg,#123b36f2,#0b2024f2)] text-emerald-50'}`}
+      className={`floating-clock-widget fixed left-0 top-0 z-[80] flex select-none items-center gap-2 rounded-full border border-emerald-300/30 px-3 py-2 shadow-[0_8px_32px_#0008,0_0_16px_#2ee59d35] backdrop-blur-xl ${lightTheme ? 'bg-[linear-gradient(145deg,#e8fff5f2,#daf5f2f2)] text-emerald-950' : 'bg-[linear-gradient(145deg,#123b36f2,#0b2024f2)] text-emerald-50'}`}
+      data-snapping={snapping ? 'true' : undefined}
+      data-entering={isAnimating ? 'true' : undefined}
       style={{
-        left: pipWindow ? 10 : position.x,
-        top: pipWindow ? 8 : position.y,
-        opacity: settings.opacityPct / 100,
+        transform: `translate3d(${pipWindow ? 10 : position.x}px, ${pipWindow ? 8 : position.y}px, 0) scale(${entered ? 1 : 0.92})`,
+        opacity: entered ? settings.opacityPct / 100 : 0,
         fontSize: `${settings.sizePct / 100}em`,
         touchAction: 'none',
         cursor: settings.lockPosition ? 'default' : 'grab',
@@ -101,7 +158,7 @@ const FloatingClockWidget = () => {
       <ModeIcon size={14} aria-label={`${strings[state.mode]} mode`} />
       <button
         type="button"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-full transition-transform duration-150 hover:bg-white/10 active:scale-90"
         aria-label={state.mode === 'timer'
           ? (state.timer.running ? strings.pause : strings.start)
           : state.mode === 'countdown'

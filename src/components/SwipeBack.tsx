@@ -81,6 +81,7 @@ const SwipeBack = ({ onBack, children, enabled = true, allowIgnoredEdgeSwipe = f
     lastTime.current = now;
 
     const follow = Math.min(Math.max(0, dx), MAX_FOLLOW);
+    e.currentTarget.style.transition = 'none';
     e.currentTarget.style.setProperty('--swipe-back-offset', `${follow}px`);
   }, [enabled, reset]);
 
@@ -95,7 +96,16 @@ const SwipeBack = ({ onBack, children, enabled = true, allowIgnoredEdgeSwipe = f
       active.current &&
       (direction === 'right' || velocityX.current >= TRIGGER_VELOCITY);
 
-    e.currentTarget.style.removeProperty('--swipe-back-offset');
+    const target = e.currentTarget;
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!shouldGoBack && !reduceMotion && dx > 0) {
+      target.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+      target.style.removeProperty('--swipe-back-offset');
+      window.setTimeout(() => { target.style.transition = ''; }, 210);
+    } else {
+      target.style.transition = '';
+      target.style.removeProperty('--swipe-back-offset');
+    }
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {

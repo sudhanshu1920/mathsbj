@@ -74,12 +74,23 @@ public final class FloatingClockService extends Service {
     private boolean alerting;
     private boolean foregroundStarted;
     private final Runnable stopAlertRunnable = this::stopAlert;
+    private final Runnable stopAfterHideRunnable = () -> {
+        if (engine != null && !engine.shouldRunService() && !alerting) {
+            handler.removeCallbacks(tick);
+            if (foregroundStarted) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                foregroundStarted = false;
+            }
+            stopSelf();
+        }
+    };
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (engine == null) return;
             PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
             boolean interactive = power == null || power.isInteractive();
+            if (overlay != null) overlay.setScreenInteractive(interactive);
             if (overlay != null && overlay.isVisible() && interactive) overlay.refresh();
             JSONObject state = engine.getState();
             if (interactive) FloatingClockPlugin.emitState(state);
@@ -176,6 +187,7 @@ public final class FloatingClockService extends Service {
             }
         }
         if (!Settings.canDrawOverlays(this)) return false;
+        handler.removeCallbacks(stopAfterHideRunnable);
         engine.setVisible(true);
         showOverlay();
         if (overlay != null && overlay.isVisible()) {
@@ -207,6 +219,7 @@ public final class FloatingClockService extends Service {
         }
         cancelAlarm();
         stopAlert();
+        handler.removeCallbacks(stopAfterHideRunnable);
         if (overlay != null) overlay.dismiss();
         engine.stopAll();
         FloatingClockPlugin.emitVisibility(false);
@@ -293,6 +306,7 @@ public final class FloatingClockService extends Service {
         String action = intent == null ? "" : intent.getAction();
         if (ACTION_STOP_ALL.equals(action)) {
             promoteBeforeStopIfNeeded();
+            handler.removeCallbacks(stopAfterHideRunnable);
             cancelAlarm();
             stopAlert();
             if (overlay != null) overlay.dismiss();
@@ -307,6 +321,7 @@ public final class FloatingClockService extends Service {
         if (ACTION_HIDE.equals(action)) {
             hideOverlay();
         } else if (ACTION_SHOW.equals(action)) {
+            handler.removeCallbacks(stopAfterHideRunnable);
             if (!Settings.canDrawOverlays(this)) {
                 engine.setVisible(false);
                 FloatingClockPlugin.emitVisibility(false);
@@ -542,17 +557,9 @@ public final class FloatingClockService extends Service {
         FloatingClockPlugin.emitVisibility(false);
         // Keep the service alive just long enough for the 140ms exit animation.
         // A running timer or completion alert still owns the foreground service.
+        handler.removeCallbacks(stopAfterHideRunnable);
         if (!engine.shouldRunService() && !alerting) {
-            handler.postDelayed(() -> {
-                if (engine != null && !engine.shouldRunService() && !alerting) {
-                    handler.removeCallbacks(tick);
-                    if (foregroundStarted) {
-                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-                        foregroundStarted = false;
-                    }
-                    stopSelf();
-                }
-            }, 180L);
+            handler.postDelayed(stopAfterHideRunnable, 180L);
         }
     }
 
@@ -755,6 +762,7 @@ public final class FloatingClockService extends Service {
             patchScheduled.set(false);
         }
         if (engine != null && finalPatch.length() > 0) engine.updateSettings(finalPatch, false);
+        handler.removeCallbacks(stopAfterHideRunnable);
         handler.removeCallbacksAndMessages(null);
         stopAlert();
         if (overlay != null) {

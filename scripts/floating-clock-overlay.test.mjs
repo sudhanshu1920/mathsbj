@@ -104,7 +104,7 @@ test("native icon glyphs scale with compact customization and expanded widget sc
 });
 
 test("expanded icon controls use centered custom icon views while retaining clickable touch surfaces", () => {
-  const controls = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
+  const controls = between(overlay, "private OverlayIconButton addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private void updateIconButtonState(");
   assert.match(controls, /OverlayIconButton button = new OverlayIconButton\(context\)/);
   assert.match(controls, /OverlayIconView glyph = new OverlayIconView\(context\)/);
   assert.match(controls, /new FrameLayout\.LayoutParams\(dp\(21\), dp\(21\), Gravity\.CENTER\)/);
@@ -227,8 +227,9 @@ test("compact and expanded timer morph uses coordinated spring scaling and stagg
   assert.match(transition, /new PathInterpolator\(0\.22f, 1f, 0\.36f, 1f\)/);
   assert.match(transition, /params\.width = maximumWidth; params\.height = maximumHeight/);
   assert.match(transition, /frame\.width = width; frame\.height = height/);
-  assert.match(transition, /surface\.setCornerRadius\(startRadius \+ \(endRadius - startRadius\) \* t\)/);
-  assert.match(transition, /float startDigitTextSize = value\.getTextSize\(\)/);
+  assert.match(transition, /float curRadius = startRadius \+ \(endRadius - startRadius\) \* t/);
+  assert.match(transition, /surface\.setCornerRadius\(curRadius\)/);
+  assert.match(transition, /float startDigitTextSize = wasMorphing \? morphCurrentDigitSize : value\.getTextSize\(\)/);
   assert.match(transition, /startDigitTextSize \+ \(animationTargetDigitTextSize - startDigitTextSize\) \* t/);
   assert.match(overlay, /finishMorph\(boolean targetExpanded, int targetWidth, int targetHeight, int targetX, int targetY, float targetDigitTextSize\)/);
   assert.match(transition, /float outgoing = Math\.max\(0f, Math\.min\(1f, t \/ 0\.35f\)\)/);
@@ -433,9 +434,10 @@ test("Floating Off hides only the overlay and leaves the shared timer engine int
 
 test("Snap to Edge is position-only and never issues a timer command", () => {
   const snap = between(overlay, "private void snapToNearestEdge()", "private void clampPosition()");
-  assert.match(snap, /snapFrame/);
+  assert.match(snap, /scheduleSnapFrame\(\)/);
   const snapAnimation = between(overlay, "private final Runnable snapFrame", "private static final class ViewMetrics");
   assert.match(snapAnimation, /savePosition\(\)/);
+  assert.match(snapAnimation, /scheduleSnapFrame\(\)/);
   assert.doesNotMatch(snap, /engine\.command|command\(/);
 });
 
@@ -449,13 +451,14 @@ test("expanded overlay exposes exactly the eight required controls", () => {
   assert.match(panel, /FloatingClockService\.ACTION_HIDE/);
   assert.match(panel, /this::toggleSnapToEdge/);
   assert.match(panel, /toggleLock\(engine\.getSettings\(\)\)/);
-  assert.match(panel, /command\(targetMode, "reset"\)/);
+  assert.match(panel, /command\(target, "reset"\)/);
 });
 
 test("Floating Off cancels overlay animations and waveform work before removing the window", () => {
   const dismiss = between(overlay, "void dismiss()", "private void buildViews()");
   assert.match(dismiss, /handler\.removeCallbacks\(collapse\)/);
-  assert.match(dismiss, /handler\.removeCallbacks\(snapFrame\)/);
+  assert.match(dismiss, /cancelSnapAnimation\(\)/);
+  assert.match(dismiss, /cancelLogoFlipAnimator\(\)/);
   assert.match(dismiss, /cancelMorphAnimator\(\)/);
   assert.match(dismiss, /panel\.animate\(\)\.cancel\(\)/);
   assert.match(dismiss, /waveformLeft\.stop\(\)/);
@@ -674,8 +677,8 @@ test("native settings updates preserve compact logo and action button size and p
 test("reversing a collapse preserves the current panel opacity and morph transform", () => {
   const transition = between(overlay, "private void setExpanded(boolean targetExpanded)", "private void finishMorph(");
   assert.match(transition, /boolean panelWasVisible = panel\.getVisibility\(\) == View\.VISIBLE/);
-  assert.match(transition, /float startPanelAlpha = panelWasVisible \? panel\.getAlpha\(\) : 0f/);
-  assert.match(transition, /cancelMorphAnimator\(\)/);
+  assert.match(transition, /float startPanelAlpha = wasMorphing \? morphCurrentPanelAlpha : \(panelWasVisible \? panel\.getAlpha\(\) : 0f\)/);
+  assert.match(transition, /cancelMorphAnimatorForReversal\(\)/);
   assert.match(transition, /panelStartAlpha \+ \(1f - panelStartAlpha\) \* incoming/);
   assert.match(transition, /timerAction\.setVisibility\(View\.VISIBLE\); timerAction\.setAlpha\(1f\)/);
   assert.doesNotMatch(transition, /timerAction\.setAlpha\(targetExpanded/);
@@ -724,9 +727,9 @@ test("expanded time header stays mathematically centered with symmetric side ins
 test("expanded overlay width is constrained by the active safe display area", () => {
   assert.match(overlay, /private int expandedWidthPx\(JSONObject settings\)/);
   assert.match(overlay, /int available = safeArea\(\)\.width\(\) - dp\(24\)/);
-  assert.match(overlay, /headerLayout\.width = targetWidth/);
-  assert.match(overlay, /dateLayout\.width = targetWidth/);
-  assert.match(overlay, /pp\.width = width/);
+  assert.match(overlay, /headerLayout\.width = width/);
+  assert.match(overlay, /dateLayout\.width = width/);
+  assert.match(overlay, /panelLayout\.width = width/);
   assert.match(overlay, /cp\.width = metrics\.widthPx/);
   assert.match(overlay, /clampPosition\(\);[\s\S]*?updateLayout\(\);/);
 });
@@ -831,7 +834,7 @@ test("compact operation remains a single synchronized Start/Stop control", () =>
 test("expanded overlay content remains scrollable inside safe display bounds", () => {
   assert.match(overlay, /panelScroll = new ScrollView\(context\)/);
   assert.match(overlay, /panelScroll\.addView\(panel, new ScrollView\.LayoutParams/);
-  assert.match(overlay, /panelScrollLayout\.height = Math\.min\(panel\.getMeasuredHeight\(\), maxPanelHeight\)/);
+  assert.match(overlay, /targetPanelHeight = Math\.min\(panel\.getMeasuredHeight\(\), maxPanelHeight\)/);
   assert.match(overlay, /int maxPanelHeight = Math\.max\(dp\(1\), safeHeight - targetHeaderHeight - dateHeight - dp\(8\)\)/);
   assert.match(overlay, /private void fitExpandedPanelToSafeArea\(\)/);
   assert.match(overlay, /params\.height = Math\.min\(safe\.height\(\), Math\.max\(dp\(1\), cardContainer\.getMeasuredHeight\(\)\)\)/);
@@ -860,7 +863,7 @@ test("restart and reset remain distinct monotonic timer/countdown operations", (
   assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?timer\.put\("accumulatedMs", 0L\)[\s\S]*?timer\.put\("startedAtMs", now\)[\s\S]*?timer\.put\("running", true\)[\s\S]*?new JSONArray\(\)/);
   assert.match(engine, /if \("restart"\.equals\(action\)\)[\s\S]*?countdown\.put\("endsAtMs", duration > 0L \? now \+ duration : JSONObject\.NULL\)[\s\S]*?countdown\.put\("running", duration > 0L\)/);
   assert.match(overlay, /command\(mode, "reset"\)/);
-  assert.match(overlay, /command\(targetMode, "reset"\)/);
+  assert.match(overlay, /command\(target, "reset"\)/);
 });
 
 test("snap and lock actions persist preferences and immediately publish native state", () => {
@@ -1170,7 +1173,7 @@ test("compact digit offsets follow effective scale and natural-width host preven
   assert.doesNotMatch(rebuild, /GradientDrawable timeCapsule/);
   assert.match(rebuild, /actionRowParams\.topMargin = dp\(6\)/);
   assert.match(rebuild, /waveformParams\.topMargin = dp\(6\)/);
-  const addButton = between(overlay, "private void addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private int primaryIconColor(");
+  const addButton = between(overlay, "private OverlayIconButton addIconButton(LinearLayout row, OverlayIcon icon, String description, Runnable action,\n                               boolean active, boolean enabled)", "private void updateIconButtonState(");
   assert.match(addButton, /icon == OverlayIcon\.CLOSE/);
   assert.match(addButton, /destructive \? Color\.argb\(175, 255, 138, 152\)/);
   assert.match(overlay, /"Turn floating clock off"\.equals\(description\)\) return Color\.rgb\(255, 204, 210\)/);
@@ -1320,4 +1323,39 @@ test("React-originated patches do not echo while expanded-overlay setting change
   assert.match(service, /if \(notifySettingsChange\) FloatingClockPlugin\.emitState\(engine\.getState\(\)\)/);
   assert.match(overlay, /new JSONObject\(\)\.put\("lockPosition",[\s\S]*?\), true\)/);
   assert.match(overlay, /new JSONObject\(\)\.put\("snapToEdge", enabled\), true\)/);
+});
+
+test("native morph reversal uses union window bounds without per-frame WindowManager IPC or snap-back", () => {
+  const morph = between(overlay, "private void setExpanded(boolean targetExpanded)", "private float computeTargetDigitTextSizePx(");
+  const listener = morph.slice(morph.indexOf("animator.addUpdateListener("), morph.indexOf("animator.addListener("));
+  assert.match(morph, /cancelMorphAnimatorForReversal\(\)/);
+  assert.match(overlay, /cancellingMorphForReversal = true/);
+  assert.match(morph, /int unionLeft = Math\.min\(startVisualX, targetX\)/);
+  assert.match(morph, /cardContainer\.setTranslationX\(startCardTx\)/);
+  assert.match(morph, /cardContainer\.setTranslationY\(startCardTy\)/);
+  assert.doesNotMatch(listener, /updateLayout\(\)/, "morph frames must translate inside union bounds without per-frame WindowManager IPC");
+  assert.doesNotMatch(listener, /panel\.setLayoutParams\(/, "panel width stays fixed during morph so controls never reflow");
+  assert.match(morph, /if \(!cancellingMorphForReversal && !targetExpanded && morphAnimator == animator && attached\)/);
+  assert.match(overlay, /if \(!attached \|\| dismissing\) return;/);
+  assert.match(overlay, /updatePanelButtonsInPlace\(/);
+  assert.match(overlay, /transitionCompactLogoVisibility\(/);
+  assert.match(overlay, /Choreographer\.FrameCallback snapFrameCallback/);
+  assert.match(overlay, /@Override protected void onDetachedFromWindow\(\) \{\s*animator\.cancel\(\);/);
+  assert.match(service, /stopAfterHideRunnable/);
+  assert.match(service, /overlay\.setScreenInteractive\(interactive\)/);
+});
+
+test("Floating Clock page avoids full-page rerenders, layout jumps, and global 0.01ms reduced-motion overrides", () => {
+  assert.match(useClock, /function areSettingsEqual\(/);
+  assert.match(useClock, /document\.visibilityState === 'hidden'/);
+  assert.match(panel, /const permissionsBlock = useMemo\(/);
+  assert.match(panel, /const settingsBlock = useMemo\(/);
+  assert.match(panel, /floating-clock-help-panel/);
+  assert.match(widget, /translate3d\(/);
+  assert.match(widget, /data-snapping=/);
+  assert.match(widget, /data-entering=/);
+  const floatingClockCss = css.slice(css.indexOf("/* Floating Clock Learning page:"));
+  assert.doesNotMatch(floatingClockCss, /animation-duration:\s*0\.01ms/);
+  assert.match(css, /\.floating-clock-widget\[data-snapping="true"\]/);
+  assert.match(css, /\.floating-clock-help-panel\.is-open/);
 });

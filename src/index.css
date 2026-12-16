@@ -4358,15 +4358,75 @@ html.desktop-mode .study-mode-page {
     gap: 0.35rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .floating-clock-page *,
-  .floating-clock-page *::before,
-  .floating-clock-page *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+@media (prefers-reduced-motion: no-preference) {
+  .floating-clock-page .floating-clock-content > * {
+    animation: floating-clock-card-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
+  .floating-clock-page .floating-clock-content > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .floating-clock-page .floating-clock-content > :nth-child(3) {
+    animation-delay: 55ms;
+  }
+  .floating-clock-modes [role="tabpanel"][data-state="active"] {
+    animation: floating-clock-tab-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .floating-clock-page .floating-clock-section button:active:not(:disabled) {
+    scale: 0.97;
+  }
+  .floating-clock-slider::-webkit-slider-thumb {
+    transition: scale 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  }
+  .floating-clock-slider:active::-webkit-slider-thumb {
+    scale: 1.16;
+  }
+  .floating-clock-slider::-moz-range-thumb {
+    transition: scale 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  }
+  .floating-clock-slider:active::-moz-range-thumb {
+    scale: 1.16;
+  }
+  .floating-clock-help-panel {
+    transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+  .floating-clock-widget {
+    transition: opacity 160ms ease;
+  }
+  .floating-clock-widget[data-entering="true"] {
+    transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .floating-clock-widget[data-snapping="true"] {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  }
+}
+
+@keyframes floating-clock-card-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes floating-clock-tab-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.floating-clock-help-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.floating-clock-help-panel > div {
+  overflow: hidden;
+}
+
+.floating-clock-help-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
 
@@ -4498,6 +4558,7 @@ html.desktop-mode .floating-clock-shell > .app-topbar-page {
   min-width: 10.5rem;
   max-width: 100%;
   gap: 0.75rem !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .floating-clock-page .floating-clock-mode-readout-time {
   font-variant-numeric: tabular-nums;

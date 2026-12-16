@@ -251,9 +251,9 @@ const FloatingClockPanel = () => {
     setDuration(Math.max(0, (nextHours * 3600 + nextMinutes * 60 + nextSeconds) * 1000));
   };
 
-  const permissionsBlock = (
+  const permissionsBlock = useMemo(() => (
     <section className="floating-clock-section floating-clock-permissions flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/30 p-4" aria-label={strings.permissionsLabel}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-[1.75rem] items-center justify-between gap-3">
         <Label htmlFor="floating-clock-enabled" className="min-w-0 cursor-pointer text-sm font-semibold leading-snug">{strings.showOverApps}</Label>
         {stateLoading ? (
           <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Syncing…</span>
@@ -263,11 +263,11 @@ const FloatingClockPanel = () => {
       </div>
       {native ? (
         permissionsLoading ? (
-          <div className="border-t border-border/60 pt-2">
+          <div className="min-h-[6.5rem] space-y-2.5 border-t border-border/60 pt-3">
             <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">Checking Android permissions…</span>
           </div>
         ) : (
-          <div className="space-y-2.5 border-t border-border/60 pt-3">
+          <div className="min-h-[6.5rem] space-y-2.5 border-t border-border/60 pt-3">
             {([
               ['overlay', strings.overlayRequired, true],
               ['notifications', strings.notifications, false],
@@ -276,7 +276,7 @@ const FloatingClockPanel = () => {
               <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-xs">
                 <span className="min-w-0 break-words leading-snug">{label}{required ? ` · ${strings.required}` : ` · ${strings.recommended}`}</span>
                 <div className="flex min-w-[6.25rem] flex-wrap items-center justify-end gap-2">
-                  <span className={`inline-flex min-w-[2.6rem] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
+                  <span className={`inline-flex min-w-[2.6rem] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors duration-200 ${permissions[key] ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
                     {permissions[key] ? strings.on : strings.off}
                   </span>
                   {!permissions[key] && <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-medium" onClick={() => {
@@ -297,10 +297,11 @@ const FloatingClockPanel = () => {
         )
       ) : <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">{strings.overlayFallback}</p>}
     </section>
-  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [native, permissions, permissionsLoading, state.overlayVisible, stateLoading]);
 
   const modesBlock = stateLoading ? (
-    <section className="floating-clock-section floating-clock-modes rounded-2xl border border-border/70 bg-card/30 p-4">
+    <section className="floating-clock-section floating-clock-modes flex min-h-[12.5rem] items-center justify-center rounded-2xl border border-border/70 bg-card/30 p-4">
       <span className="inline-flex rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">Syncing native clock state…</span>
     </section>
   ) : (
@@ -405,7 +406,7 @@ const FloatingClockPanel = () => {
     </label>
   );
 
-  const settingsBlock = (
+  const settingsBlock = useMemo(() => (
     <div className="floating-clock-settings-grid">
       <section className="floating-clock-section floating-clock-display space-y-4 rounded-xl border border-border/70 bg-card/30 p-4">
         <div className="flex items-center justify-between gap-3">
@@ -459,7 +460,7 @@ const FloatingClockPanel = () => {
         </div>
         <div className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-border/60 pt-4 md:grid-cols-2">
           <label className="flex items-center justify-between gap-3 text-sm">{strings.theme}
-            <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.theme} onChange={(event) => changeSetting('theme', event.target.value as ClockSettings['theme'])}>
+            <select className="floating-clock-select rounded-lg border border-border bg-background px-2 py-1" value={settings.theme} onChange={(event) => changeSetting('theme', event.target.value as ClockSettings['theme'])}>
               <option value="auto">{strings.autoTheme}</option><option value="dark">{strings.darkTheme}</option><option value="light">{strings.lightTheme}</option><option value="accent">{strings.accentTheme}</option>
             </select>
           </label>
@@ -478,17 +479,22 @@ const FloatingClockPanel = () => {
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Volume2 size={15} />{strings.alertSound}</span><Switch checked={settings.alertSound} onCheckedChange={(value) => changeSetting('alertSound', value)} /></div>
         <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Vibrate size={15} />{strings.alertVibration}</span><Switch checked={settings.alertVibrate} onCheckedChange={(value) => changeSetting('alertVibrate', value)} /></div>
         <label className="flex items-center justify-between gap-3 text-sm">{strings.ringDuration}
-          <select className="rounded-lg border border-border bg-background px-2 py-1" value={settings.ringSeconds} onChange={(event) => changeSetting('ringSeconds', Number(event.target.value))}>
+          <select className="floating-clock-select rounded-lg border border-border bg-background px-2 py-1" value={settings.ringSeconds} onChange={(event) => changeSetting('ringSeconds', Number(event.target.value))}>
             {[5, 10, 20, 30, 60, 120].map((value) => <option key={value} value={value}>{value}{strings.secondsShort}</option>)}
           </select>
         </label>
       </section>
       <section className="floating-clock-section col-span-full rounded-xl border border-border/70 bg-card/30 p-4">
         <button type="button" className="w-full text-left text-sm font-semibold" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>{strings.overlayHelp}</button>
-        {helpOpen && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{strings.overlayHelpText} {strings.rebootHint}</p>}
+        <div className={`floating-clock-help-panel${helpOpen ? ' is-open' : ''}`} aria-hidden={!helpOpen}>
+          <div>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{strings.overlayHelpText} {strings.rebootHint}</p>
+          </div>
+        </div>
       </section>
     </div>
-  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [settings, sizePreviewPct, helpOpen]);
 
   const content = (
     <div className="floating-clock-content">

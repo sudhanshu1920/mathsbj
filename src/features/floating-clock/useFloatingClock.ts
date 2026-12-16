@@ -5,6 +5,20 @@ import { getFloatingClockController } from './controller';
 import { FLOATING_CLOCK_STRINGS } from './strings';
 import { DEFAULT_CLOCK_STATE, type ClockCommand, type ClockSettings, type ClockState } from './types';
 
+function areSettingsEqual(a: ClockSettings, b: ClockSettings): boolean {
+  if (a === b) return true;
+  if (a.presetsMs.length !== b.presetsMs.length) return false;
+  for (let i = 0; i < a.presetsMs.length; i += 1) {
+    if (a.presetsMs[i] !== b.presetsMs[i]) return false;
+  }
+  const keys = Object.keys(a) as (keyof ClockSettings)[];
+  for (const key of keys) {
+    if (key === 'presetsMs') continue;
+    if (a[key] !== b[key]) return false;
+  }
+  return true;
+}
+
 export function useFloatingClock() {
   const controller = getFloatingClockController();
   const [state, setState] = useState<ClockState>(() => DEFAULT_CLOCK_STATE());
@@ -17,6 +31,9 @@ export function useFloatingClock() {
   const refreshSequence = useRef(0);
   const settingsRefreshQueued = useRef(false);
   const mounted = useRef(false);
+  const lastTickAtRef = useRef(Date.now());
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const refresh = useCallback(async () => {
     const requestSequence = ++refreshSequence.current;
@@ -38,9 +55,16 @@ export function useFloatingClock() {
       ]);
       if (requestSequence !== refreshSequence.current) return;
       setState(nextState);
-      setPermissions(nextPermissions);
+      lastTickAtRef.current = Date.now();
+      setPermissions((current) => (
+        current.overlay === nextPermissions.overlay
+        && current.notifications === nextPermissions.notifications
+        && current.exactAlarm === nextPermissions.exactAlarm
+          ? current
+          : nextPermissions
+      ));
       if (settingsVersionAtStart === settingsWriteVersion.current && !settingsWritePending.current) {
-        setSettings(nextSettings);
+        setSettings((current) => (areSettingsEqual(current, nextSettings) ? current : nextSettings));
       }
     } catch {
       if (requestSequence === refreshSequence.current) {
@@ -60,6 +84,7 @@ export function useFloatingClock() {
     void refresh();
     const update = (next: ClockState) => {
       if (!active) return;
+      lastTickAtRef.current = Date.now();
       setState(next);
       if (controller.native) {
         if (settingsWritePending.current) {
@@ -69,13 +94,19 @@ export function useFloatingClock() {
         const settingsVersionAtStart = settingsWriteVersion.current;
         void controller.refreshSettings().then((nextSettings) => {
           if (active && !settingsWritePending.current && settingsVersionAtStart === settingsWriteVersion.current) {
-            setSettings(nextSettings);
+            setSettings((current) => (areSettingsEqual(current, nextSettings) ? current : nextSettings));
           }
         }).catch(() => {
           if (active) toast.error(FLOATING_CLOCK_STRINGS.refreshError);
         });
       }
     };
+    const handleVisibilityChange = () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      lastTickAtRef.current = Date.now();
+      void refresh();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     const listeners = Promise.all([
       controller.addListener('stateChanged', update),
       controller.addListener('overlayVisibilityChanged', update),
@@ -83,13 +114,27 @@ export function useFloatingClock() {
       App.addListener('resume', () => { if (active) void refresh(); }),
     ]).catch(() => []);
     const tick = window.setInterval(() => {
-      if (!controller.native) void controller.getState().then(update).catch(() => undefined);
-      else if (active) setState((current) => ({ ...current, nowMs: current.nowMs + 1000 }));
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      const deltaMs = Math.max(0, Math.min(10_000, now - lastTickAtRef.current));
+      if (!controller.native) {
+        lastTickAtRef.current = now;
+        void controller.getState().then(update).catch(() => undefined);
+      } else if (active) {
+        const snapshot = latestStateRef.current;
+        const needsTick = snapshot.mode === 'clock'
+          || (snapshot.mode === 'timer' && snapshot.timer.running)
+          || (snapshot.mode === 'countdown' && snapshot.countdown.running);
+        if (!needsTick) return;
+        lastTickAtRef.current = now;
+        setState((current) => ({ ...current, nowMs: current.nowMs + deltaMs }));
+      }
     }, 1000);
     return () => {
       active = false;
       mounted.current = false;
       refreshSequence.current += 1;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.clearInterval(tick);
       void listeners.then((handles) => handles.forEach((handle) => { void handle.remove(); }));
     };
@@ -114,11 +159,16 @@ export function useFloatingClock() {
         if (settingsRefreshQueued.current) {
           settingsRefreshQueued.current = false;
           void controller.refreshSettings().then((actual) => {
-            if (mounted.current && writeVersion === settingsWriteVersion.current) setSettings(actual);
+            if (mounted.current && writeVersion === settingsWriteVersion.current) {
+              setSettings((current) => (areSettingsEqual(current, actual) ? current : actual));
+            }
           }).catch(() => {
             if (mounted.current) toast.error(FLOATING_CLOCK_STRINGS.refreshError);
           });
-        } else if (mounted.current) setSettings(controller.getSettings());
+        } else if (mounted.current) {
+          const saved = controller.getSettings();
+          setSettings((current) => (areSettingsEqual(current, saved) ? current : saved));
+        }
       }
     } catch {
       if (writeVersion === settingsWriteVersion.current) {

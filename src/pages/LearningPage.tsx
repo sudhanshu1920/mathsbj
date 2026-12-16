@@ -673,7 +673,14 @@ const LearningPage = ({
         <div ref={floatingClockScrollRef} className="floating-clock-shell" data-testid="floating-clock-scroll">
           {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
           <div className="floating-clock-page-scroll">
-            <Suspense fallback={<div className="py-16 text-center text-sm font-semibold text-muted-foreground">Loading Floating Clock…</div>}>
+            <Suspense fallback={(
+              <div className="floating-clock-page" aria-busy="true" aria-label="Loading Floating Clock">
+                <div className="floating-clock-content">
+                  <div className="floating-clock-section min-h-[10rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
+                  <div className="floating-clock-section min-h-[12.5rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
+                </div>
+              </div>
+            )}>
               <FloatingClockPanel />
             </Suspense>
           </div>
