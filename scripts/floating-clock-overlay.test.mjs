@@ -26,17 +26,18 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-test("Floating Clock reuses the Table topic header geometry without narrowing its content", () => {
+test("Floating Clock reuses the standard Learning topic header and content shell in mobile and desktop modes", () => {
   assert.match(learning, /const renderHeader = \(title: string, localBack: \(\) => void, showPractice = true, preferLocalBack = false\)/);
   assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
   assert.match(learning, /renderHeader\('Tables'/);
-  assert.match(learning, /<div ref=\{floatingClockScrollRef\} className="floating-clock-shell" data-testid="floating-clock-scroll">\s*\{renderHeader\('Floating Clock'[\s\S]*?<div className="floating-clock-page-scroll"/);
-  assert.doesNotMatch(learning, /floating-clock-page-scroll[^>]*>[\s\S]*?renderHeader\('Floating Clock'/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?min-height:\s*100%[\s\S]*?overflow:\s*visible/);
-  assert.doesNotMatch(css.slice(css.indexOf(".floating-clock-shell {"), css.indexOf(".floating-clock-page-scroll > .floating-clock-page")), /height:\s*100dvh|overflow-y:\s*auto|position:\s*(?:sticky|fixed)/);
-  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?position:\s*static[\s\S]*?width:\s*min\(calc\(100% - 2rem\), 30rem\)[\s\S]*?margin-bottom:\s*6px/);
-  assert.match(css, /html\.desktop-mode \.floating-clock-shell > \.app-topbar-page\s*\{\s*width:\s*min\(calc\(100% - 2rem\), 62rem\)/);
-  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?overflow:\s*visible/);
+  assert.match(learning, /if \(activeTopic === 'floating-clock'\) \{\s*return \(\s*<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>[\s\S]*?<div>\s*\{renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)\}\s*<Suspense/);
+  assert.doesNotMatch(learning, /floating-clock-shell|floating-clock-page-scroll|floatingClockScrollRef/);
+  assert.match(index, /className="app-frame-scroll"/);
+  assert.doesNotMatch(index, /app-frame-scroll--floating-clock|w-full max-w-none mx-auto px-0/);
+  assert.match(index, /learningState\.activeTopic === 'periodic-table'\s*\?\s*'w-full[\s\S]*?: 'max-w-lg mx-auto px-4 pt-0 relative z-10 flex-1 grid grid-cols-1'/);
+  assert.match(css, /html\.desktop-mode \.max-w-lg\s*\{\s*max-width:\s*64rem/);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*100%[^}]*padding-inline:\s*0/s);
+  assert.doesNotMatch(css, /\.app-frame-scroll--floating-clock|\.floating-clock-shell|\.floating-clock-page-scroll/);
 });
 
 test("compact digits use natural-width measurement and are never shrunk to the pill's inner width", () => {
@@ -656,7 +657,8 @@ test("compact child customization uses scaled offsets without mutating window po
   assert.match(panel, /floating-clock-content/);
   assert.match(panel, /className="floating-clock-settings-grid"/);
   assert.match(panel, /className="floating-clock-content"/);
-  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*100%/s);
+  assert.doesNotMatch(css, /\.floating-clock-page\s*\{[^}]*width:\s*min\(100%,\s*68rem\)/s);
   assert.match(css, /@container floating-clock-page \(min-width:\s*48rem\)[\s\S]*?\.floating-clock-content\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*23rem\)/);
   assert.match(css, /\.floating-clock-content\s*,\s*\.floating-clock-settings-grid\s*\{[\s\S]*?minmax\(0,\s*1fr\)/);
@@ -761,19 +763,16 @@ test("compact and expanded headers share the centered compact row without traili
   assert.match(overlay, /expandedTimeCapsule\.setOnClickListener\(view -> setExpanded\(false\)\)/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
   assert.doesNotMatch(overlay, /TransitionManager|ChangeBounds/);
-});test("Floating Clock uses the normal app page scroll with a flowing header", () => {
-  assert.match(learning, /useLayoutEffect\(\(\) => \{[\s\S]*?pageScrollContainer\?\.scrollTo\(\{ top: 0, behavior: 'auto' \}\)/);
-  assert.match(learning, /className="floating-clock-shell"/);
-  assert.match(learning, /className="floating-clock-page-scroll"/);
-  assert.match(index, /app-frame-scroll\$\{tab === 'learn' && learningState\.activeTopic === 'floating-clock'/);
-  assert.match(css, /\.app-frame-scroll--floating-clock > div[\s\S]*?max-width:\s*none/);
-  assert.match(css, /\.floating-clock-shell\s*\{[\s\S]*?min-height:\s*100%[\s\S]*?overflow:\s*visible/);
-  assert.match(css, /\.floating-clock-shell > \.app-topbar-page\s*\{[\s\S]*?position:\s*static/);
-  assert.doesNotMatch(css.slice(css.indexOf(".floating-clock-shell {"), css.indexOf(".floating-clock-page-scroll > .floating-clock-page")), /height:\s*100dvh|overflow-y:\s*auto|position:\s*(?:sticky|fixed)/);
-  assert.match(index, /tab === 'learn' && learningState\.activeTopic === 'floating-clock'[\s\S]*?w-full max-w-none mx-auto px-0/);
-  assert.match(css, /container-name:\s*floating-clock-page/);
+});test("Floating Clock uses the normal app page scroll with the shared flowing header", () => {
+  assert.match(learning, /<SwipeBack onBack=\{\(\) => setActiveTopic\(null\)\}>[\s\S]*?\{renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)\}\s*<Suspense/);
+  assert.doesNotMatch(learning, /floating-clock-shell|floating-clock-page-scroll|floatingClockScrollRef|useLayoutEffect/);
+  assert.match(index, /className="app-frame-scroll"/);
+  assert.doesNotMatch(index, /app-frame-scroll--floating-clock/);
+  assert.match(css, /\.app-frame-scroll\s*\{[\s\S]*?overflow-y:\s*auto/);
+  assert.doesNotMatch(css, /\.app-frame-scroll--floating-clock|\.floating-clock-shell|\.floating-clock-page-scroll/);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*container-name:\s*floating-clock-page/s);
   assert.match(css, /@container floating-clock-page \(min-width:\s*48rem\)/);
-  assert.match(css, /\.floating-clock-page-scroll\s*\{[\s\S]*?overflow:\s*visible/);
+  assert.match(css, /\.floating-clock-page\s*\{[^}]*width:\s*100%[^}]*padding-inline:\s*0/s);
 });
 
 test("native overlay renders each custom icon in its own centered nonzero viewport", () => {
@@ -1196,14 +1195,12 @@ test("native icon and waveform drawing reuse paths and bounds with refined glyph
 });
 
 test("Learning Floating Clock page header follows normal document scrolling", () => {
-  const shellStyles = css.slice(css.indexOf(".floating-clock-shell {"), css.indexOf(".floating-clock-page-scroll > .floating-clock-page"));
-  const headerStyles = css.slice(css.indexOf(".floating-clock-shell > .app-topbar-page {"), css.indexOf("html.desktop-mode .floating-clock-shell > .app-topbar-page"));
-  assert.match(learning, /const pageScrollContainer = floatingClockScrollRef\.current\?\.closest<HTMLElement>\('\.app-frame-scroll'\)/);
+  assert.match(learning, /renderHeader\('Floating Clock', \(\) => setActiveTopic\(null\), false, true\)/);
+  assert.match(learning, /className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar/);
   assert.match(css, /\.app-frame-scroll\s*\{[\s\S]*?overflow-y:\s*auto/);
-  assert.match(headerStyles, /position:\s*static/);
-  assert.doesNotMatch(headerStyles, /position:\s*(?:sticky|fixed)/);
-  assert.doesNotMatch(shellStyles, /height:\s*100dvh|overflow-y:\s*auto|position:\s*(?:sticky|fixed)/);
-  assert.doesNotMatch(css.slice(css.indexOf(".app-frame-scroll--floating-clock > div"), css.indexOf(".floating-clock-shell {")), /overflow:\s*hidden/);
+  const floatingClockCss = css.slice(css.indexOf("/* Floating Clock Learning page:"));
+  assert.doesNotMatch(floatingClockCss, /\.app-topbar-page|data-app-topbar|position:\s*(?:sticky|fixed)|height:\s*100dvh|overflow-y:\s*auto/);
+  assert.doesNotMatch(css, /\.floating-clock-shell|\.floating-clock-page-scroll|\.app-frame-scroll--floating-clock/);
   assert.match(css, /\.floating-clock-section\s*\{[^}]*linear-gradient/s);
   assert.match(css, /\.floating-clock-subcard\s*\{/);
   assert.match(panel, /state\.mode === 'clock' \? <Clock size=\{13\} \/> : state\.mode === 'countdown' \? <Hourglass size=\{13\} \/> : <Timer size=\{13\} \/>/);

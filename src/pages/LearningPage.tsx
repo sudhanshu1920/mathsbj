@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
+import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { m as motion } from 'framer-motion';
 import { Zap, ArrowLeft, Dumbbell, BookOpen, Flame, Heart, Crown } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -79,13 +79,6 @@ const LearningPage = ({
   studyAppsPickerRequest = 0,
 }: LearningPageProps) => {
   const activeTopic = (learningState?.activeTopic as Topic | null) ?? null;
-  const floatingClockScrollRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    if (activeTopic !== 'floating-clock') return;
-    const pageScrollContainer = floatingClockScrollRef.current?.closest<HTMLElement>('.app-frame-scroll');
-    pageScrollContainer?.scrollTo({ top: 0, behavior: 'auto' });
-  }, [activeTopic]);
   const selectedNumber = learningState?.selectedNumber ?? null;
   const selectedRange = learningState?.selectedRange ?? null;
   const periodicSelectedElement = learningState?.periodicSelectedElement ?? null;
@@ -670,20 +663,18 @@ const LearningPage = ({
   if (activeTopic === 'floating-clock') {
     return (
       <SwipeBack onBack={() => setActiveTopic(null)}>
-        <div ref={floatingClockScrollRef} className="floating-clock-shell" data-testid="floating-clock-scroll">
+        <div>
           {renderHeader('Floating Clock', () => setActiveTopic(null), false, true)}
-          <div className="floating-clock-page-scroll">
-            <Suspense fallback={(
-              <div className="floating-clock-page" aria-busy="true" aria-label="Loading Floating Clock">
-                <div className="floating-clock-content">
-                  <div className="floating-clock-section min-h-[10rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
-                  <div className="floating-clock-section min-h-[12.5rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
-                </div>
+          <Suspense fallback={(
+            <div className="floating-clock-page" aria-busy="true" aria-label="Loading Floating Clock">
+              <div className="floating-clock-content">
+                <div className="floating-clock-section min-h-[10rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
+                <div className="floating-clock-section min-h-[12.5rem] rounded-2xl border border-border/70 bg-card/30 p-4" />
               </div>
-            )}>
-              <FloatingClockPanel />
-            </Suspense>
-          </div>
+            </div>
+          )}>
+            <FloatingClockPanel />
+          </Suspense>
         </div>
       </SwipeBack>
     );

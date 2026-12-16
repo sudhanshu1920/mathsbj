@@ -1291,7 +1291,7 @@ const Index = () => {
         <Watermark />
         <div
           ref={appFrameScrollRef}
-          className={`app-frame-scroll${tab === 'learn' && learningState.activeTopic === 'floating-clock' ? ' app-frame-scroll--floating-clock' : ''}`}
+          className="app-frame-scroll"
           onPointerDown={handleSectionPointerDown}
           onPointerMove={handleSectionPointerMove}
           onPointerUp={handleSectionPointerUp}
@@ -1299,11 +1299,9 @@ const Index = () => {
           style={{ touchAction: 'pan-y' }}
         >
           <div className={wideDesktop ? 'flex justify-center gap-4 relative z-10' : 'contents'}>
-          <div className={tab === 'learn' && learningState.activeTopic === 'floating-clock'
-              ? 'w-full max-w-none mx-auto px-0 pt-0 relative z-10 flex-1 grid grid-cols-1'
-              : learningState.activeTopic === 'periodic-table'
-                ? 'w-full max-w-[1480px] mx-auto px-3 sm:px-4 pt-0 relative z-10 flex-1 grid grid-cols-1'
-                : 'max-w-lg mx-auto px-4 pt-0 relative z-10 flex-1 grid grid-cols-1'}>
+          <div className={learningState.activeTopic === 'periodic-table'
+              ? 'w-full max-w-[1480px] mx-auto px-3 sm:px-4 pt-0 relative z-10 flex-1 grid grid-cols-1'
+              : 'max-w-lg mx-auto px-4 pt-0 relative z-10 flex-1 grid grid-cols-1'}>
             <AnimatePresence
               initial={false}
               custom={sectionTransition}
