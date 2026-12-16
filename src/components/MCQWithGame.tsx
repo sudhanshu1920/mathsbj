@@ -1034,6 +1034,7 @@ const MCQWithGame = ({
   const handleTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!isActivePlayPhase(phaseRef.current) || disabledRef.current || submittedRef.current) return;
     if (swipeStartRef.current !== null) return;
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
     swipeStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
   };
 
@@ -1041,6 +1042,7 @@ const MCQWithGame = ({
     const start = swipeStartRef.current;
     if (!start || start.pointerId !== event.pointerId) return;
     swipeStartRef.current = null;
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {

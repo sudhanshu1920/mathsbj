@@ -191,9 +191,19 @@ describe("Math Racer real lane-based collision Car Game", () => {
     expect(player).toHaveAttribute("data-lane", "3");
     expect(rightBtn).toBeDisabled();
 
+    const createPointer = (type: string, init: { pointerId: number; clientX: number; clientY: number }) => {
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: init.clientX,
+        clientY: init.clientY,
+      });
+      Object.defineProperty(event, "pointerId", { value: init.pointerId });
+      return event;
+    };
     const track = screen.getByTestId("car-track-viewport");
-    fireEvent.pointerDown(track, { pointerId: 9, clientX: 240, clientY: 200 });
-    fireEvent.pointerUp(track, { pointerId: 9, clientX: 140, clientY: 205 });
+    fireEvent(track, createPointer("pointerdown", { pointerId: 9, clientX: 240, clientY: 200 }));
+    fireEvent(track, createPointer("pointerup", { pointerId: 9, clientX: 140, clientY: 205 }));
     expect(player).toHaveAttribute("data-lane", "2");
   });
 
