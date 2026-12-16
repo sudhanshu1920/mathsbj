@@ -292,6 +292,15 @@ test("window movement and morph animation avoid redundant forced child layout pa
   assert.match(overlay, /cardContainer\.setLayerType\(View\.LAYER_TYPE_NONE, null\)/);
 });
 
+test("overlay-driven morph disables WindowManager move animations that would lag and bounce the card", () => {
+  const params = between(overlay, "private WindowManager.LayoutParams createWindowParams()", "private void restorePosition()");
+  assert.match(params, /if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.UPSIDE_DOWN_CAKE\)\s*\{\s*value\.setCanPlayMoveAnimation\(false\);/);
+  assert.match(params, /getField\("privateFlags"\)/);
+  assert.match(params, /privateFlags\.setInt\(value, privateFlags\.getInt\(value\) \| 1 << 6\)/);
+  assert.match(params, /PRIVATE_FLAG_NO_MOVE_ANIMATION/);
+  assert.match(params, /value\.setTitle\(context\.getString\(R\.string\.floating_clock_window_title\)\)/);
+});
+
 test("floating timer header has no caret glyph but remains tappable", () => {
   assert.doesNotMatch(overlay, /expandChevron|\\\\u2303|\\\\u2304/);
   assert.match(overlay, /header\.setOnClickListener\(view -> setExpanded\(!expanded\)\)/);
