@@ -74,16 +74,6 @@ public final class FloatingClockService extends Service {
     private boolean alerting;
     private boolean foregroundStarted;
     private final Runnable stopAlertRunnable = this::stopAlert;
-    private final Runnable stopAfterHideRunnable = () -> {
-        if (engine != null && !engine.shouldRunService() && !alerting) {
-            handler.removeCallbacks(tick);
-            if (foregroundStarted) {
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-                foregroundStarted = false;
-            }
-            stopSelf();
-        }
-    };
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -107,6 +97,17 @@ public final class FloatingClockService extends Service {
         }
     };
 
+    private final Runnable stopAfterHideRunnable = () -> {
+        if (engine != null && !engine.shouldRunService() && !alerting) {
+            handler.removeCallbacks(tick);
+            if (foregroundStarted) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                foregroundStarted = false;
+            }
+            stopSelf();
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         activeService = new WeakReference<>(this);
@@ -120,18 +121,14 @@ public final class FloatingClockService extends Service {
 
     void enqueueFastPatch(JSONObject patch, boolean notifySettingsChange) {
         if (patch == null || patch.length() == 0) return;
-        if (engine != null) {
-            try {
-                engine.updateSettings(patch, false);
-            } catch (RuntimeException error) {
-                android.util.Log.w("FloatingClockService", "Immediate settings patch failed.", error);
-            }
-        }
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post(() -> enqueueFastPatch(patch, notifySettingsChange));
-            return;
-        }
         synchronized (pendingPatchLock) {
+            if (engine != null) {
+                try {
+                    engine.updateSettings(patch, false);
+                } catch (RuntimeException error) {
+                    android.util.Log.w("FloatingClockService", "Immediate settings patch failed.", error);
+                }
+            }
             Iterator<String> keys = patch.keys();
             while (keys.hasNext()) {
                 String key = keys.next();
@@ -140,7 +137,15 @@ public final class FloatingClockService extends Service {
             }
             pendingPatchNotifySettings |= notifySettingsChange;
             if (patchScheduled.compareAndSet(false, true)) {
-                Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
+                } else {
+                    handler.post(() -> {
+                        if (patchScheduled.get()) {
+                            Choreographer.getInstance().postFrameCallback(applyPendingPatchFrame);
+                        }
+                    });
+                }
             }
         }
     }
@@ -157,7 +162,6 @@ public final class FloatingClockService extends Service {
         }
         if (engine == null || patch.length() == 0) return;
         try {
-            engine.updateSettings(patch, false);
             if (overlay != null && overlay.isVisible()) overlay.refresh(false);
             if (notifySettingsChange) FloatingClockPlugin.emitState(engine.getState());
             handler.removeCallbacks(persistSettingsRunnable);
@@ -667,7 +671,7 @@ public final class FloatingClockService extends Service {
             } else {
                 vibrator.vibrate(pattern, 0);
             }
-        } catch (SecurityException | RuntimeException error) {
+        } catch (RuntimeException error) {
             android.util.Log.w("FloatingClockService", "Countdown alert vibration failed.", error);
         }
     }
@@ -699,7 +703,7 @@ public final class FloatingClockService extends Service {
             player = null;
         }
         if (vibrator != null) {
-            try { vibrator.cancel(); } catch (SecurityException | RuntimeException ignored) {}
+            try { vibrator.cancel(); } catch (RuntimeException ignored) {}
         }
         if (alertWakeLock != null) {
             try {

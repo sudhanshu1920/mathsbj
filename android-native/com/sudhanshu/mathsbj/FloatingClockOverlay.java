@@ -195,10 +195,6 @@ final class FloatingClockOverlay {
         lastAppliedBgAlpha = -1;
         applyCompactOpacity(settings);
     };
-    private final Choreographer.FrameCallback snapFrameCallback = frameTimeNanos -> {
-        snapScheduled = false;
-        snapFrame.run();
-    };
     private final Runnable snapFrame = new Runnable() {
         @Override public void run() {
             if (!attached || dismissing || morphInProgress || dragging) return;
@@ -211,6 +207,10 @@ final class FloatingClockOverlay {
             if (t < 1f) scheduleSnapFrame();
             else savePosition();
         }
+    };
+    private final Choreographer.FrameCallback snapFrameCallback = frameTimeNanos -> {
+        snapScheduled = false;
+        snapFrame.run();
     };
 
     private static final class ViewMetrics {
