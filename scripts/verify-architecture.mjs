@@ -70,7 +70,10 @@ if (!widgetScreenTimeRepository.includes('UsageDataSource.query(context, manager
     || !widgetScreenTimeSetup.includes('android.intent.category.LAUNCHER')
     || !widgetScreenTimeSetup.includes("'WidgetScreenTimeRepository.java'")
     || !widgetScreenTimeSetup.includes("'UsageStatsDayBucket.java'")
+    || !widgetScreenTimeSetup.includes("'UsageDayAttribution.java'")
     || !widgetScreenTimeDataSource.includes("UsageStatsDayBucket.aggregate(")
+    || !widgetScreenTimeDataSource.includes("UsageEventTimeline.measureSummary(")
+    || !widgetScreenTimeDataSource.includes("UsageDayAttribution.decide(")
     || !widgetScreenTimeSetup.includes("'WidgetScreenTimeCachePolicy.java'")
     || !widgetScreenTimeRepository.includes("WidgetScreenTimeCachePolicy.isFresh(")) {
   fail('Screen Time widgets must use local UsageStats, keep Study Apps and Device Apps independent, and refresh through the existing native widget setup');

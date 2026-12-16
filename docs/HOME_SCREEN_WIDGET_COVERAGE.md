@@ -12,7 +12,7 @@ The repository contains **one native launcher widget provider**: `MathMasterHome
 | Android 12+ picker preview and reconfigure | `res/xml-v31/math_master_home_widget_info.xml` | Metadata checks | **Unverified on a launcher** |
 | Legacy metadata / preview image | `res/xml/math_master_home_widget_info.xml`, `drawable-nodpi/math_master_widget_preview.webp` | Metadata checks | **Unverified on a launcher** |
 | Fonts | `android-native/assets/fonts/*` | Presence + licence + copy test | **Unverified** |
-| Screen Time data | `WidgetScreenTimeRepository.java`, `AppUsageAnalyticsPlugin.java` | UsageStats source, local cache, period, package filtering and permission source checks | **Requires device Usage Access test** |
+| Screen Time data | `UsageDataSource.java`, `UsageDayAttribution.java`, `UsageEventTimeline.java`, `WidgetScreenTimeRepository.java`, `AppUsageAnalyticsPlugin.java` | Exact `UsageEvents` per local day with a contained-row aggregate fallback, local cache, period, package filtering, permission and per-day availability source checks | **Requires device Usage Access test** |
 | Screen Time renderer/config | `MathMasterWidgetRenderer.java`, `MathMasterWidgetConfigActivity.java` | Real renderer preview, native option and persistence checks | **Unverified on a launcher** |
 | Configure script | `scripts/configure-android-widgets.mjs` | Copies the repository and renderer into a temporary Android project in the test | Covered by CI |
 
@@ -30,11 +30,14 @@ A passing source test or APK build means the code compiles and the tested paths 
 
 ## Screen Time data boundaries
 
-- Study Apps comes exactly from `StudyModeManager.getSelectedStudyAppPackages()`; selected installed apps with 0 foreground duration remain in the result as `0 min`. Device Apps independently reads `PackageManager.getInstalledApplications()` and joins eligible installed apps to the UsageStats package totals. Neither source is derived from the other.
-- Both are joined to `UsageStatsManager.queryUsageStats(INTERVAL_DAILY, start, end)`. Duplicate identical package/day aggregate rows are discarded; package foreground duration is aggregated over the requested local-calendar range. The per-package duration is bounded by the query window.
+- Study Apps comes exactly from `StudyModeManager.getSelectedStudyAppPackages()`; selected installed apps with 0 foreground duration remain in the result as `0 min`. Device Apps independently ranks the packages that UsageStats/UsageEvents actually reported. Neither source is derived from the other.
+- Both are joined to `UsageStatsManager.queryEvents(...)` first: exact event timestamps are the authoritative source for per-app, per-local-day screen time, and they are the only source of the device-wide total. `UsageStatsManager.queryUsageStats(INTERVAL_DAILY, start, end)` stays as a conservative fallback for a day whose event file Android has already pruned (daily usage files are deleted after ten days), and that fallback only accepts rows fully contained in one local date.
+- `UsageStats.getFirstTimeStamp()` is **not** local midnight: Android rolls a daily interval over on the first event after the previous 24-hour interval expires, so a "daily" row can start at 07:13 and cover the next morning. Rows are therefore never classified by first timestamp while the event timeline for that day still exists; that misclassification is what showed `0` for the morning and dropped late-night usage.
 - Device Apps includes eligible user-installed applications, updated system apps and preinstalled apps with a normal launcher entry; non-launchable core system packages are excluded. Per-instance hidden-package keys are subtracted before both totals and ranking. The Android package visibility policy and work-profile boundary still apply.
 - Usage Access is checked through AppOps, not inferred from an empty result. Without access, a permission-required state is rendered. The widget tap opens Android Usage Access settings via a small app-owned proxy that refreshes on return.
 - Android's usage APIs provide aggregate foreground duration, not foreground-window or per-session certainty. Multi-window attribution and OEM reporting behavior can make totals differ from wall-clock time.
+- A device total is only claimed when every requested local day was reconstructed from its own events (or lies inside the guaranteed event-retention window). Older days that fall back to the drift-prone daily aggregate still list their per-app rows, but the ring shows "Unavailable" instead of inventing a total.
+
 - Data remains local; no usage history is sent to a remote endpoint. The two-minute cache is process-local and retains at most nine period snapshots; app icons are compact and cached by package; Android package-change broadcasts invalidate them after installs and updates. Android's existing widget update cadence remains the periodic fallback.
 
 ## Screen Time composition coverage

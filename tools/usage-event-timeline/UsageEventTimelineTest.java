@@ -21,16 +21,85 @@ public final class UsageEventTimelineTest {
         excludesMathMasterFromDeviceUsage();
         computesSharePercentagesAgainstTheFullTotal();
         rejectsEventWindowsOlderThanConservativeRetention();
-        System.out.println("Usage aggregation: 10 scenarios passed");
+        splitsPerAppUsageAcrossLocalDayWindows();
+        carriesForegroundStateIntoTheMeasuredDay();
+        reportsPerAppUsagesThatSumToTheDeviceTotal();
+        detectsWhetherALocalDayStillHasEvents();
+        System.out.println("Usage aggregation: 14 scenarios passed");
+    }
+
+    private static void splitsPerAppUsageAcrossLocalDayWindows() {
+        long midnight = 86_400_000L;
+        List<UsageEventTimeline.Event> events = Arrays.asList(
+            event(midnight - 60_000, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_RESUMED),
+            event(midnight + 120_000, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_PAUSED));
+        UsageEventTimeline.TimelineSummary firstDay =
+            UsageEventTimeline.measureSummary(events, 0, midnight, SELF);
+        UsageEventTimeline.TimelineSummary secondDay =
+            UsageEventTimeline.measureSummary(events, midnight, 2 * midnight, SELF);
+        equal(60_000L, firstDay.deviceTotalMillis);
+        equal(120_000L, secondDay.deviceTotalMillis);
+        equal(60_000L, firstDay.appMillisByPackage.get(APP_A));
+        equal(120_000L, secondDay.appMillisByPackage.get(APP_A));
+        equal(midnight, firstDay.lastUsedByPackage.get(APP_A));
+    }
+
+    private static void carriesForegroundStateIntoTheMeasuredDay() {
+        long midnight = 86_400_000L;
+        // The session started the previous evening; only the part inside the window counts, but
+        // the app is still known to be foregrounded when the measured day begins.
+        List<UsageEventTimeline.Event> events = Arrays.asList(
+            event(midnight - 3_600_000L, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_RESUMED),
+            event(midnight + 600_000L, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_PAUSED));
+        UsageEventTimeline.TimelineSummary summary =
+            UsageEventTimeline.measureSummary(events, midnight, midnight + 3_600_000L, SELF);
+        equal(600_000L, summary.deviceTotalMillis);
+        equal(600_000L, summary.appMillisByPackage.get(APP_A));
+    }
+
+    private static void reportsPerAppUsagesThatSumToTheDeviceTotal() {
+        List<UsageEventTimeline.Event> events = Arrays.asList(
+            event(0, APP_B, "ReaderActivity", UsageEventTimeline.ACTIVITY_RESUMED),
+            event(60_000, APP_B, "ReaderActivity", UsageEventTimeline.ACTIVITY_PAUSED),
+            event(60_000, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_RESUMED),
+            event(210_000, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_PAUSED));
+        UsageEventTimeline.TimelineSummary summary =
+            UsageEventTimeline.measureSummary(events, 0, 300_000, SELF);
+        long sum = 0L;
+        for (Long millis : summary.appMillisByPackage.values()) sum += millis;
+        equal(summary.deviceTotalMillis, sum);
+        equal(150_000L, summary.appMillisByPackage.get(APP_A));
+        equal(60_000L, summary.appMillisByPackage.get(APP_B));
+        equal(210_000L, summary.lastUsedByPackage.get(APP_A));
+        equal(60_000L, summary.lastUsedByPackage.get(APP_B));
+    }
+
+    private static void detectsWhetherALocalDayStillHasEvents() {
+        long midnight = 86_400_000L;
+        List<UsageEventTimeline.Event> events = Arrays.asList(
+            event(midnight + 5_000L, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_RESUMED),
+            event(midnight + 25_000L, APP_A, "StudyActivity", UsageEventTimeline.ACTIVITY_PAUSED));
+        if (!UsageEventTimeline.hasEventBetween(events, midnight, 2 * midnight)) {
+            throw new AssertionError("A day with retained events must be reported as event-covered");
+        }
+        if (UsageEventTimeline.hasEventBetween(events, 2 * midnight, 3 * midnight)) {
+            throw new AssertionError("A day without events must not claim event coverage");
+        }
+        if (UsageEventTimeline.hasEventBetween(null, midnight, 2 * midnight)) {
+            throw new AssertionError("An unavailable event source has no covered day");
+        }
     }
 
     private static void rejectsEventWindowsOlderThanConservativeRetention() {
         long now = 1_800_000_000_000L;
-        long threeDays = 3L * 24L * 60L * 60L * 1000L;
-        if (!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays, now)) {
+        long retention = UsageEventTimeline.EVENT_HISTORY_WINDOW_MILLIS;
+        if (retention < 7L * 24L * 60L * 60L * 1000L) {
+            throw new AssertionError("The event-history window must cover the widget's Last 7 Days");
+        }
+        if (!UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - retention, now)) {
             throw new AssertionError("The conservative event-history boundary should be inclusive");
         }
-        if (UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - threeDays - 1L, now)) {
+        if (UsageEventTimeline.isWithinConservativeEventHistoryWindow(now - retention - 1L, now)) {
             throw new AssertionError("Expired event history must not be treated as complete");
         }
         if (UsageEventTimeline.isWithinConservativeEventHistoryWindow(now + 1L, now)) {

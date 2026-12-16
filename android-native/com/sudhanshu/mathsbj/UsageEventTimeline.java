@@ -36,60 +36,117 @@ final class UsageEventTimeline {
         }
     }
 
-    private static final long CONSERVATIVE_EVENT_HISTORY_WINDOW_MILLIS = 3L * 24L * 60L * 60L * 1000L;
+    /**
+     * Android keeps daily usage files for 10 days
+     * ({@code UsageStatsDatabase.prune()} deletes daily files older than ten days), and events live
+     * in those files. Stay one day inside that retention and still cover the widget's widest
+     * "Last 7 Days" window, so an eventless day can be trusted to be a genuinely unused day.
+     */
+    static final long EVENT_HISTORY_WINDOW_MILLIS = 8L * 24L * 60L * 60L * 1000L;
+
+    static final class TimelineSummary {
+        final long deviceTotalMillis;
+        final Map<String, Long> appMillisByPackage = new HashMap<>();
+        final Map<String, Long> lastUsedByPackage = new HashMap<>();
+
+        TimelineSummary(long deviceTotalMillis) {
+            this.deviceTotalMillis = deviceTotalMillis;
+        }
+    }
 
     private UsageEventTimeline() {}
 
     /** Android retains UsageEvents for only a few days; avoid presenting older partial event timelines as complete. */
     static boolean isWithinConservativeEventHistoryWindow(long eventStartMillis, long nowMillis) {
         return eventStartMillis >= 0L && eventStartMillis <= nowMillis
-            && nowMillis - eventStartMillis <= CONSERVATIVE_EVENT_HISTORY_WINDOW_MILLIS;
+            && nowMillis - eventStartMillis <= EVENT_HISTORY_WINDOW_MILLIS;
+    }
+
+    /**
+     * Whether the retained event list contains a state change inside this local day.
+     *
+     * UsageStatsManager stores events in whole daily files. A day that still has any event
+     * therefore still has its complete event history; an eventless day is either genuinely
+     * unused or its whole daily file has already been pruned.
+     */
+    static boolean hasEventBetween(List<Event> events, long startMillis, long endMillis) {
+        if (events == null || startMillis >= endMillis) return false;
+        for (Event event : events) {
+            if (event == null) continue;
+            if (event.timestamp >= startMillis && event.timestamp < endMillis) return true;
+        }
+        return false;
     }
 
     static long measure(List<Event> source, long startMillis, long endMillis, String excludedPackage) {
-        if (source == null || startMillis >= endMillis) return 0L;
+        return measureSummary(source, startMillis, endMillis, excludedPackage).deviceTotalMillis;
+    }
+
+    static TimelineSummary measureSummary(
+        List<Event> source,
+        long startMillis,
+        long endMillis,
+        String excludedPackage
+    ) {
+        if (source == null || startMillis >= endMillis) return new TimelineSummary(0L);
         List<Event> events = new ArrayList<>(source);
         Collections.sort(events, Comparator.comparingLong(event -> event.timestamp));
 
-        Map<String, Set<String>> activitiesByPackage = new HashMap<>();
-        Set<String> legacyForegroundPackages = new HashSet<>();
-        boolean screenInteractive = true;
-        boolean keyguardShown = false;
+        TimelineState state = new TimelineState();
+        Set<String> activePackages = new HashSet<>();
+        Map<String, Long> appMillisByPackage = new HashMap<>();
+        Map<String, Long> lastUsedByPackage = new HashMap<>();
         long cursor = events.isEmpty() ? startMillis : Math.min(startMillis, events.get(0).timestamp);
         long total = 0L;
 
         for (Event event : events) {
             long timestamp = Math.max(cursor, event.timestamp);
-            if (timestamp > cursor && hasEligibleForeground(
-                activitiesByPackage, legacyForegroundPackages, screenInteractive, keyguardShown, excludedPackage
-            )) {
-                long intervalStart = Math.max(startMillis, cursor);
-                long intervalEnd = Math.min(endMillis, timestamp);
-                if (intervalEnd > intervalStart) total += intervalEnd - intervalStart;
+            if (timestamp > cursor) {
+                total += accrueEligibleForeground(
+                    Math.max(startMillis, cursor),
+                    Math.min(endMillis, timestamp),
+                    state,
+                    excludedPackage,
+                    activePackages,
+                    appMillisByPackage,
+                    lastUsedByPackage
+                );
             }
             cursor = timestamp;
-            if (event.timestamp < startMillis) {
-                if (event.type == SCREEN_INTERACTIVE || event.type == DEVICE_STARTUP) {
-                    screenInteractive = true;
-                } else if (event.type == SCREEN_NON_INTERACTIVE || event.type == DEVICE_SHUTDOWN) {
-                    screenInteractive = false;
-                    activitiesByPackage.clear();
-                    legacyForegroundPackages.clear();
-                } else if (event.type == KEYGUARD_SHOWN) {
-                    keyguardShown = true;
-                    activitiesByPackage.clear();
-                    legacyForegroundPackages.clear();
-                } else if (event.type == KEYGUARD_HIDDEN) {
-                    keyguardShown = false;
-                } else {
-                    apply(event, activitiesByPackage, legacyForegroundPackages);
-                }
-                continue;
-            }
             if (event.timestamp >= endMillis) break;
+            state.apply(event);
+        }
 
-            if (event.type == SCREEN_INTERACTIVE || event.type == DEVICE_STARTUP) {
+        if (endMillis > cursor) {
+            total += accrueEligibleForeground(
+                Math.max(startMillis, cursor),
+                endMillis,
+                state,
+                excludedPackage,
+                activePackages,
+                appMillisByPackage,
+                lastUsedByPackage
+            );
+        }
+        TimelineSummary summary = new TimelineSummary(Math.max(0L, total));
+        summary.appMillisByPackage.putAll(appMillisByPackage);
+        summary.lastUsedByPackage.putAll(lastUsedByPackage);
+        return summary;
+    }
+
+    private static final class TimelineState {
+        final Map<String, Set<String>> activitiesByPackage = new HashMap<>();
+        final Set<String> legacyForegroundPackages = new HashSet<>();
+        boolean screenInteractive = true;
+        boolean keyguardShown = false;
+
+        void apply(Event event) {
+            if (event.type == SCREEN_INTERACTIVE) {
                 screenInteractive = true;
+            } else if (event.type == DEVICE_STARTUP) {
+                screenInteractive = true;
+                activitiesByPackage.clear();
+                legacyForegroundPackages.clear();
             } else if (event.type == SCREEN_NON_INTERACTIVE || event.type == DEVICE_SHUTDOWN) {
                 screenInteractive = false;
                 activitiesByPackage.clear();
@@ -101,17 +158,9 @@ final class UsageEventTimeline {
             } else if (event.type == KEYGUARD_HIDDEN) {
                 keyguardShown = false;
             } else {
-                apply(event, activitiesByPackage, legacyForegroundPackages);
+                UsageEventTimeline.apply(event, activitiesByPackage, legacyForegroundPackages);
             }
         }
-
-        if (endMillis > cursor && hasEligibleForeground(
-            activitiesByPackage, legacyForegroundPackages, screenInteractive, keyguardShown, excludedPackage
-        )) {
-            long intervalStart = Math.max(startMillis, cursor);
-            if (endMillis > intervalStart) total += endMillis - intervalStart;
-        }
-        return Math.max(0L, total);
     }
 
     private static void apply(
@@ -145,20 +194,37 @@ final class UsageEventTimeline {
         return event.activityName.isEmpty() ? "\u0000" : event.activityName;
     }
 
-    private static boolean hasEligibleForeground(
-        Map<String, Set<String>> activitiesByPackage,
-        Set<String> legacyForegroundPackages,
-        boolean screenInteractive,
-        boolean keyguardShown,
-        String excludedPackage
+    private static long accrueEligibleForeground(
+        long intervalStart,
+        long intervalEnd,
+        TimelineState state,
+        String excludedPackage,
+        Set<String> activePackages,
+        Map<String, Long> appMillisByPackage,
+        Map<String, Long> lastUsedByPackage
     ) {
-        if (!screenInteractive || keyguardShown) return false;
-        for (Map.Entry<String, Set<String>> entry : activitiesByPackage.entrySet()) {
-            if (!entry.getValue().isEmpty() && !entry.getKey().equals(excludedPackage)) return true;
+        if (intervalEnd <= intervalStart || !state.screenInteractive || state.keyguardShown) return 0L;
+        activePackages.clear();
+        for (Map.Entry<String, Set<String>> entry : state.activitiesByPackage.entrySet()) {
+            String pkg = entry.getKey();
+            if (!entry.getValue().isEmpty() && !pkg.equals(excludedPackage)) {
+                activePackages.add(pkg);
+            }
         }
-        for (String packageName : legacyForegroundPackages) {
-            if (!packageName.equals(excludedPackage)) return true;
+        for (String pkg : state.legacyForegroundPackages) {
+            if (!pkg.equals(excludedPackage)) {
+                activePackages.add(pkg);
+            }
         }
-        return false;
+        if (activePackages.isEmpty()) return 0L;
+        long delta = intervalEnd - intervalStart;
+        for (String pkg : activePackages) {
+            appMillisByPackage.merge(pkg, delta, Long::sum);
+            Long previousLastUsed = lastUsedByPackage.get(pkg);
+            if (previousLastUsed == null || intervalEnd > previousLastUsed) {
+                lastUsedByPackage.put(pkg, intervalEnd);
+            }
+        }
+        return delta;
     }
 }
