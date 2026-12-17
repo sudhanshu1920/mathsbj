@@ -11,7 +11,7 @@ import {
   MCQ_GAME_TRAVEL_DISTANCE,
 } from "@/lib/mcqGamePhysics";
 import { createMCQ3DScene } from "@/lib/mcq3dRenderer";
-import { createRacingAudioController, playCarBoost, playClick, playCoinCollect } from "@/lib/sound";
+import { createRacingAudioController, playCarBoost, playClick, playCoinCollect, preloadQuizAudioCues } from "@/lib/sound";
 import { getSettings, setSound } from "@/lib/settings";
 
 const racingAudioMocks = vi.hoisted(() => ({
@@ -23,6 +23,7 @@ const racingAudioMocks = vi.hoisted(() => ({
   playCarBoost: vi.fn(),
   playClick: vi.fn(),
   playCoinCollect: vi.fn(),
+  preloadQuizAudioCues: vi.fn(),
 }));
 
 vi.mock("@/lib/sound", () => ({
@@ -36,6 +37,7 @@ vi.mock("@/lib/sound", () => ({
   playCarBoost: racingAudioMocks.playCarBoost,
   playClick: racingAudioMocks.playClick,
   playCoinCollect: racingAudioMocks.playCoinCollect,
+  preloadQuizAudioCues: racingAudioMocks.preloadQuizAudioCues,
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
@@ -288,6 +290,7 @@ describe("Full-screen continuous MCQ racing", () => {
     const coin = coins[1]!;
 
     expect(createRacingAudioController).toHaveBeenCalledTimes(1);
+    expect(preloadQuizAudioCues).toHaveBeenCalledTimes(1);
     expect(coin).toHaveAttribute("role", "listitem");
     expect(coin).not.toHaveAttribute("tabindex");
 

@@ -34,7 +34,7 @@ import {
 } from "@/lib/mcq3dRenderer";
 import { setGameImmersiveMode } from "@/lib/gameImmersiveMode";
 import { getSettings, setSound } from "@/lib/settings";
-import { createRacingAudioController, playCarBoost, playClick, playCoinCollect, type RacingAudioController } from "@/lib/sound";
+import { createRacingAudioController, playCarBoost, playClick, playCoinCollect, preloadQuizAudioCues, type RacingAudioController } from "@/lib/sound";
 import "./mcq-game.css";
 
 const COIN_DOM_BASE_SIZE = 104;
@@ -524,6 +524,7 @@ const MCQWithGame = ({
   }, []);
 
   useEffect(() => {
+    preloadQuizAudioCues();
     const controller = createRacingAudioController(MCQ_GAME_BASE_SPEED_MULTIPLIER, MCQ_GAME_MAX_SPEED_MULTIPLIER);
     racingAudioRef.current = controller;
     return () => {
@@ -1035,7 +1036,8 @@ const MCQWithGame = ({
         phaseRef.current = "FEEDBACK";
         setPhase("FEEDBACK");
       }
-      drawCurrentFrameRef.current?.();
+      // Avoid duplicate synchronous WebGL redraws when the RAF loop is already live.
+      if (frameRef.current === null) drawCurrentFrameRef.current?.();
       if (!finalSubmitReady) scheduleFrameRef.current?.();
       return;
     }

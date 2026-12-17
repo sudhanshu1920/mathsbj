@@ -360,6 +360,29 @@ const playWrongFallback = () => {
   playTones([{ f: 220, d: 0.10, t: 'sawtooth', v: 0.5 }, { f: 165, d: 0.16, t: 'sawtooth', v: 0.5 }], 0.05);
 };
 
+const ensureAudioCue = (name: AudioCueName): HTMLAudioElement | null => {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  let audio = audioCues[name];
+  if (!audio) {
+    audio = new Audio(`${import.meta.env.BASE_URL}sounds/${name}.mp3`);
+    audio.preload = 'auto';
+    audioCues[name] = audio;
+  }
+  return audio;
+};
+
+/** Pre-create bundled quiz audio elements ahead of gameplay to avoid collision-frame stalls. */
+export const preloadQuizAudioCues = () => {
+  if (!enabled()) return;
+  try {
+    (['right-answer', 'wrong-answer', 'submit'] as const).forEach((name) => {
+      ensureAudioCue(name)?.load?.();
+    });
+  } catch {
+    // Audio preloading is non-critical.
+  }
+};
+
 /**
  * Reuse one media element per cue and avoid cutting off a sound that is still
  * playing. All clips are bundled locally so they work in the web app and APK.
@@ -372,11 +395,10 @@ const playAudioCue = (name: AudioCueName, fallback: () => void) => {
   }
 
   try {
-    let audio = audioCues[name];
+    const audio = ensureAudioCue(name);
     if (!audio) {
-      audio = new Audio(`${import.meta.env.BASE_URL}sounds/${name}.mp3`);
-      audio.preload = 'auto';
-      audioCues[name] = audio;
+      fallback();
+      return;
     }
     if (!audio.paused && !audio.ended) return;
 
