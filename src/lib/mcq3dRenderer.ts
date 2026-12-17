@@ -52,25 +52,23 @@ interface Mesh {
   vertexCount: number;
 }
 
-const LANE_ACCENTS: readonly Color[] = [
-  [0.18, 0.78, 1.0],
-  [0.68, 0.52, 1.0],
-  [1.0, 0.66, 0.28],
-  [0.20, 0.95, 0.74],
-];
-
 const NORMAL_TINT: Color = [1, 1, 1];
-const CAR_UNDERGLOW_TINT: Color = [0.32, 0.92, 1.0];
-const NITRO_FLAME_TINT: Color = [0.55, 0.95, 1.0];
-const SELECTED_TINT: Color = [1.18, 1.24, 1.32];
-const SELECTED_CORRECT_TINT: Color = [0.72, 1.32, 0.92];
-const SELECTED_WRONG_TINT: Color = [1.34, 0.64, 0.78];
+const CAR_UNDERGLOW_TINT: Color = [0.22, 0.86, 1.0];
+const CAR_CORRECT_UNDERGLOW_TINT: Color = [0.24, 1.0, 0.58];
+const CAR_WRONG_UNDERGLOW_TINT: Color = [1.0, 0.24, 0.34];
+const NITRO_FLAME_TINT: Color = [0.46, 0.92, 1.0];
+const COIN_IDLE_TINT: Color = [1.0, 0.98, 0.90];
+const SELECTED_TINT: Color = [1.18, 1.16, 0.92];
+const SELECTED_CORRECT_TINT: Color = [0.68, 1.38, 0.88];
+const SELECTED_WRONG_TINT: Color = [1.38, 0.58, 0.68];
 const FLOATS_PER_VERTEX = 9;
 const BYTES_PER_VERTEX = FLOATS_PER_VERTEX * Float32Array.BYTES_PER_ELEMENT;
 const MAX_RENDER_PIXEL_RATIO = 1.5;
 const MIN_ADAPTIVE_RENDER_SCALE = 0.72;
 const CAMERA_BASE_EYE: Point3 = [0, 3.45, 7.2];
 const CAMERA_BASE_TARGET: Point3 = [0, 0.92, -4.85];
+const COIN_CENTER_Y = 0.92;
+const COIN_RADIUS = 0.62;
 
 /**
  * Keep a stable 90-degree horizontal field of view across portrait, tablet,
@@ -80,7 +78,9 @@ const CAMERA_BASE_TARGET: Point3 = [0, 0.92, -4.85];
 const MIN_VERTICAL_FOV_DEGREES = 60;
 
 interface MCQ3DEnvironmentTheme {
-  sky: Color; ground: Color; road: Color; rail: Color; railGlow: Color; roadGlow: Color;
+  sky: Color; skyMid: Color; skyHorizon: Color;
+  ground: Color; road: Color; rail: Color; railGlow: Color; roadGlow: Color;
+  tunnelGlow: Color; curbPrimary: Color; curbSecondary: Color;
   mountainFar: Color; mountainNear: Color; celestial: Color; stars: Color; laneDash: Color;
   treeTrunk: Color; treeLow: Color; treeMid: Color; treeTop: Color;
   fog: Color; city: Color; cityGlow: Color;
@@ -88,54 +88,64 @@ interface MCQ3DEnvironmentTheme {
 
 const MCQ_3D_ENVIRONMENT_THEMES: readonly MCQ3DEnvironmentTheme[] = [
   {
-    // Midnight neon circuit remains the initial environment.
-    sky: [0.012, 0.022, 0.052], ground: [0.018, 0.075, 0.085], road: [0.055, 0.075, 0.112],
-    rail: [0.10, 0.16, 0.25], railGlow: [0.16, 0.85, 1.0], roadGlow: [0.22, 0.90, 1.0],
-    mountainFar: [0.030, 0.055, 0.130], mountainNear: [0.040, 0.085, 0.175],
-    celestial: [0.75, 0.90, 1.0], stars: [0.55, 0.80, 1.0], laneDash: [0.78, 0.88, 0.96],
-    treeTrunk: [0.24, 0.16, 0.12], treeLow: [0.035, 0.28, 0.26],
-    treeMid: [0.045, 0.40, 0.34], treeTop: [0.075, 0.54, 0.42],
-    fog: [0.025, 0.060, 0.130], city: [0.035, 0.070, 0.145], cityGlow: [0.18, 0.76, 1.0],
+    // Neon Nitro Highway — vibrant cobalt sky, electric blue rails, purple tunnel & yellow-black curbs.
+    sky: [0.055, 0.165, 0.420], skyMid: [0.110, 0.340, 0.690], skyHorizon: [0.340, 0.640, 0.940],
+    ground: [0.045, 0.195, 0.125], road: [0.095, 0.120, 0.175],
+    rail: [0.13, 0.22, 0.38], railGlow: [0.18, 0.78, 1.0], roadGlow: [0.20, 0.74, 1.0],
+    tunnelGlow: [0.62, 0.36, 1.0], curbPrimary: [1.0, 0.80, 0.08], curbSecondary: [0.07, 0.09, 0.14],
+    mountainFar: [0.140, 0.270, 0.520], mountainNear: [0.105, 0.215, 0.415],
+    celestial: [0.95, 0.97, 1.0], stars: [0.80, 0.92, 1.0], laneDash: [0.93, 0.96, 1.0],
+    treeTrunk: [0.26, 0.17, 0.11], treeLow: [0.050, 0.34, 0.17],
+    treeMid: [0.070, 0.46, 0.21], treeTop: [0.120, 0.58, 0.27],
+    fog: [0.165, 0.335, 0.600], city: [0.105, 0.185, 0.355], cityGlow: [0.36, 0.82, 1.0],
   },
   {
     // Neon sunset drive.
-    sky: [0.155, 0.038, 0.085], ground: [0.20, 0.070, 0.070], road: [0.105, 0.068, 0.105],
+    sky: [0.155, 0.038, 0.085], skyMid: [0.360, 0.110, 0.165], skyHorizon: [0.760, 0.320, 0.220],
+    ground: [0.20, 0.070, 0.070], road: [0.105, 0.068, 0.105],
     rail: [0.38, 0.15, 0.16], railGlow: [1.0, 0.50, 0.20], roadGlow: [1.0, 0.40, 0.22],
+    tunnelGlow: [1.0, 0.34, 0.58], curbPrimary: [1.0, 0.72, 0.16], curbSecondary: [0.14, 0.07, 0.11],
     mountainFar: [0.28, 0.070, 0.13], mountainNear: [0.44, 0.115, 0.15],
-    celestial: [1.0, 0.76, 0.36], stars: [1.0, 0.72, 0.48], laneDash: [0.96, 0.78, 0.64],
+    celestial: [1.0, 0.76, 0.36], stars: [1.0, 0.72, 0.48], laneDash: [0.96, 0.84, 0.72],
     treeTrunk: [0.34, 0.16, 0.09], treeLow: [0.36, 0.17, 0.10],
     treeMid: [0.52, 0.23, 0.10], treeTop: [0.68, 0.32, 0.12],
     fog: [0.32, 0.090, 0.150], city: [0.20, 0.060, 0.125], cityGlow: [1.0, 0.48, 0.26],
   },
   {
     // Arctic ice circuit.
-    sky: [0.020, 0.095, 0.205], ground: [0.030, 0.175, 0.255], road: [0.055, 0.115, 0.195],
+    sky: [0.030, 0.115, 0.265], skyMid: [0.080, 0.280, 0.520], skyHorizon: [0.380, 0.740, 0.960],
+    ground: [0.030, 0.175, 0.255], road: [0.055, 0.115, 0.195],
     rail: [0.14, 0.30, 0.43], railGlow: [0.34, 0.88, 1.0], roadGlow: [0.30, 0.94, 1.0],
+    tunnelGlow: [0.42, 0.82, 1.0], curbPrimary: [0.85, 0.96, 1.0], curbSecondary: [0.07, 0.18, 0.30],
     mountainFar: [0.072, 0.205, 0.365], mountainNear: [0.115, 0.33, 0.49],
-    celestial: [0.80, 0.95, 1.0], stars: [0.65, 0.89, 1.0], laneDash: [0.76, 0.92, 1.0],
+    celestial: [0.86, 0.96, 1.0], stars: [0.65, 0.89, 1.0], laneDash: [0.88, 0.95, 1.0],
     treeTrunk: [0.18, 0.27, 0.34], treeLow: [0.10, 0.35, 0.47],
     treeMid: [0.17, 0.52, 0.64], treeTop: [0.28, 0.69, 0.80],
-    fog: [0.045, 0.170, 0.300], city: [0.040, 0.130, 0.245], cityGlow: [0.38, 0.90, 1.0],
+    fog: [0.075, 0.220, 0.380], city: [0.040, 0.130, 0.245], cityGlow: [0.38, 0.90, 1.0],
   },
   {
     // Emerald forest circuit.
-    sky: [0.010, 0.070, 0.055], ground: [0.020, 0.145, 0.085], road: [0.045, 0.088, 0.070],
+    sky: [0.015, 0.085, 0.090], skyMid: [0.045, 0.220, 0.190], skyHorizon: [0.220, 0.620, 0.460],
+    ground: [0.020, 0.145, 0.085], road: [0.045, 0.088, 0.070],
     rail: [0.10, 0.24, 0.16], railGlow: [0.20, 0.82, 0.42], roadGlow: [0.20, 0.98, 0.52],
+    tunnelGlow: [0.20, 0.88, 0.72], curbPrimary: [0.98, 0.84, 0.20], curbSecondary: [0.04, 0.13, 0.09],
     mountainFar: [0.018, 0.115, 0.078], mountainNear: [0.028, 0.205, 0.120],
-    celestial: [0.64, 1.0, 0.74], stars: [0.36, 0.92, 0.62], laneDash: [0.66, 0.90, 0.72],
+    celestial: [0.64, 1.0, 0.74], stars: [0.36, 0.92, 0.62], laneDash: [0.76, 0.94, 0.82],
     treeTrunk: [0.22, 0.16, 0.09], treeLow: [0.020, 0.27, 0.13],
     treeMid: [0.025, 0.41, 0.17], treeTop: [0.045, 0.57, 0.24],
-    fog: [0.022, 0.115, 0.085], city: [0.020, 0.105, 0.090], cityGlow: [0.24, 0.95, 0.55],
+    fog: [0.042, 0.165, 0.135], city: [0.020, 0.105, 0.090], cityGlow: [0.24, 0.95, 0.55],
   },
   {
     // Violet cosmic highway.
-    sky: [0.050, 0.016, 0.115], ground: [0.13, 0.032, 0.17], road: [0.070, 0.055, 0.125],
+    sky: [0.050, 0.016, 0.125], skyMid: [0.170, 0.055, 0.340], skyHorizon: [0.440, 0.200, 0.700],
+    ground: [0.13, 0.032, 0.17], road: [0.070, 0.055, 0.125],
     rail: [0.21, 0.11, 0.33], railGlow: [0.72, 0.39, 0.98], roadGlow: [0.84, 0.38, 1.0],
+    tunnelGlow: [0.42, 0.78, 1.0], curbPrimary: [1.0, 0.78, 0.20], curbSecondary: [0.12, 0.06, 0.20],
     mountainFar: [0.115, 0.032, 0.24], mountainNear: [0.21, 0.055, 0.37],
-    celestial: [0.95, 0.80, 1.0], stars: [0.77, 0.57, 1.0], laneDash: [0.84, 0.77, 0.98],
+    celestial: [0.95, 0.80, 1.0], stars: [0.77, 0.57, 1.0], laneDash: [0.88, 0.82, 0.99],
     treeTrunk: [0.20, 0.12, 0.27], treeLow: [0.18, 0.075, 0.31],
     treeMid: [0.30, 0.11, 0.46], treeTop: [0.47, 0.19, 0.64],
-    fog: [0.105, 0.038, 0.215], city: [0.080, 0.030, 0.175], cityGlow: [0.78, 0.42, 1.0],
+    fog: [0.145, 0.065, 0.295], city: [0.080, 0.030, 0.175], cityGlow: [0.78, 0.42, 1.0],
   },
 ] as const satisfies readonly MCQ3DEnvironmentTheme[];
 
@@ -346,6 +356,56 @@ class MeshBuilder {
       this.triangle(a0, b1, b0, normal, color);
       this.triangle([x0, centerY, centerZ], b0, a0, [-1, 0, 0], color);
       this.triangle([x1, centerY, centerZ], a1, b1, [1, 0, 0], color);
+    }
+  }
+
+  /** Disc/cylinder aligned facing the camera along the Z axis (for coins & halos). */
+  addCylinderZ(
+    centerX: number,
+    centerY: number,
+    centerZ: number,
+    radius: number,
+    depth: number,
+    rimColor: Color,
+    faceColor: Color,
+    segments = 24,
+  ): void {
+    const z0 = centerZ - depth / 2;
+    const z1 = centerZ + depth / 2;
+    const backCenter: Point3 = [centerX, centerY, z0];
+    const frontCenter: Point3 = [centerX, centerY, z1];
+    for (let index = 0; index < segments; index += 1) {
+      const angleA = (index / segments) * Math.PI * 2;
+      const angleB = ((index + 1) / segments) * Math.PI * 2;
+      const aX = centerX + Math.cos(angleA) * radius;
+      const aY = centerY + Math.sin(angleA) * radius;
+      const bX = centerX + Math.cos(angleB) * radius;
+      const bY = centerY + Math.sin(angleB) * radius;
+      const middleAngle = (angleA + angleB) / 2;
+      const rimNormal = normalizeVector(Math.cos(middleAngle), Math.sin(middleAngle), 0);
+      this.triangle([aX, aY, z0], [aX, aY, z1], [bX, bY, z1], rimNormal, rimColor);
+      this.triangle([aX, aY, z0], [bX, bY, z1], [bX, bY, z0], rimNormal, rimColor);
+      this.triangle(frontCenter, [aX, aY, z1], [bX, bY, z1], [0, 0, 1], faceColor);
+      this.triangle(backCenter, [bX, bY, z0], [aX, aY, z0], [0, 0, -1], faceColor);
+    }
+  }
+
+  /** Flat horizontal glowing pad/disc placed directly on the road plane (Y up). */
+  addFlatDiscY(
+    centerX: number,
+    y: number,
+    centerZ: number,
+    radius: number,
+    color: Color,
+    segments = 20,
+  ): void {
+    const center: Point3 = [centerX, y, centerZ];
+    for (let index = 0; index < segments; index += 1) {
+      const angleA = (index / segments) * Math.PI * 2;
+      const angleB = ((index + 1) / segments) * Math.PI * 2;
+      const a: Point3 = [centerX + Math.cos(angleA) * radius, y, centerZ + Math.sin(angleA) * radius];
+      const b: Point3 = [centerX + Math.cos(angleB) * radius, y, centerZ + Math.sin(angleB) * radius];
+      this.triangle(center, b, a, [0, 1, 0], color);
     }
   }
 
@@ -611,64 +671,98 @@ function projectPointToScratch(
 
 function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
+  // Atmospheric sky gradient backdrop behind mountains and skyline.
+  builder.addBox(0, 18.0, -58, 160, 16.0, 0.2, theme.sky);
+  builder.addBox(0, 8.2, -57.5, 160, 8.0, 0.2, theme.skyMid);
+  builder.addBox(0, 2.8, -56.8, 160, 4.6, 0.2, theme.skyHorizon);
+
   // Wide ground/road planes reach well past the horizon so fog blends them into the sky.
   builder.addBox(0, -0.42, -16, 180, 0.18, 104, theme.ground);
-  builder.addBox(0, -0.18, -14, 9.6, 0.2, 76, theme.road);
-  builder.addBox(0, -0.184, -14, 8.5, 0.204, 76, [0.045, 0.062, 0.095]);
+  builder.addBox(0, -0.18, -14, 9.8, 0.2, 78, theme.road);
+  builder.addBox(0, -0.184, -14, 8.5, 0.204, 78, [0.072, 0.095, 0.145]);
 
-  builder.addBox(-4.76, -0.065, -14, 0.20, 0.06, 76, theme.rail);
-  builder.addBox(4.76, -0.065, -14, 0.20, 0.06, 76, theme.rail);
-  builder.addBox(-4.61, -0.055, -14, 0.065, 0.022, 76, theme.roadGlow);
-  builder.addBox(4.61, -0.055, -14, 0.065, 0.022, 76, theme.roadGlow);
+  builder.addBox(-4.82, -0.065, -14, 0.24, 0.06, 78, theme.rail);
+  builder.addBox(4.82, -0.065, -14, 0.24, 0.06, 78, theme.rail);
+  builder.addBox(-4.66, -0.052, -14, 0.08, 0.025, 78, theme.roadGlow);
+  builder.addBox(4.66, -0.052, -14, 0.08, 0.025, 78, theme.roadGlow);
 
   for (const side of [-1, 1]) {
-    builder.addBox(side * 5.08, 0.02, -14, 0.13, 0.42, 73, theme.rail);
-    builder.addBox(side * 5.08, 0.25, -14, 0.10, 0.055, 73, theme.railGlow);
-    builder.addBox(side * 5.08, -0.13, -14, 0.20, 0.09, 73, theme.ground);
-    // Continuous lower glow strip along the barrier reads as a neon guard rail.
-    builder.addBox(side * 5.18, 0.11, -14, 0.035, 0.045, 73, theme.railGlow);
+    builder.addBox(side * 5.14, 0.04, -14, 0.14, 0.48, 76, theme.rail);
+    builder.addBox(side * 5.14, 0.30, -14, 0.11, 0.06, 76, theme.railGlow);
+    builder.addBox(side * 5.14, -0.13, -14, 0.22, 0.09, 76, theme.ground);
+    // Continuous glowing neon guard rail strip.
+    builder.addBox(side * 5.24, 0.13, -14, 0.04, 0.055, 76, theme.railGlow);
   }
 
-  // Layered low-poly mountain ranges frame the far end of the circuit.
-  builder.addCone(-21.0, -0.18, -43, 9.4, 9.4, theme.mountainFar, 7);
-  builder.addCone(-12.8, -0.18, -45, 10.6, 11.2, theme.mountainFar, 7);
-  builder.addCone(-5.0, -0.18, -49, 8.0, 8.8, theme.mountainNear, 7);
-  builder.addCone(8.2, -0.18, -47, 9.2, 9.8, theme.mountainFar, 7);
-  builder.addCone(16.4, -0.18, -42, 10.2, 12.0, theme.mountainNear, 7);
-  builder.addCone(25.5, -0.18, -45, 11.0, 10.6, theme.mountainFar, 7);
+  // Futuristic illuminated neon arched tunnel portal framing the highway horizon.
+  const tunnelZPositions = [-17.5, -21.5, -25.5, -29.5] as const;
+  const archSegments = 14;
+  const archRadiusX = 5.45;
+  const archRadiusY = 4.65;
+  for (let ringIndex = 0; ringIndex < tunnelZPositions.length; ringIndex += 1) {
+    const z = tunnelZPositions[ringIndex]!;
+    const ringAccent = ringIndex % 2 === 0 ? theme.railGlow : theme.tunnelGlow;
+    for (let seg = 0; seg < archSegments; seg += 1) {
+      const a0 = (seg / archSegments) * Math.PI;
+      const a1 = ((seg + 1) / archSegments) * Math.PI;
+      const mid = (a0 + a1) / 2;
+      const px = -Math.cos(mid) * archRadiusX;
+      const py = 0.05 + Math.sin(mid) * archRadiusY;
+      const segW = Math.hypot(
+        (-Math.cos(a1) + Math.cos(a0)) * archRadiusX,
+        (Math.sin(a1) - Math.sin(a0)) * archRadiusY,
+      ) * 0.92;
+      builder.addBox(px, py, z, Math.max(0.45, segW * 0.65), 0.38, 1.35, theme.rail);
+      builder.addBox(px * 0.94, py * 0.96, z + 0.62, Math.max(0.32, segW * 0.55), 0.16, 0.16, ringAccent);
+    }
+  }
+  // Tunnel connecting roof spine glow.
+  builder.addBox(0, archRadiusY + 0.15, -23.5, 0.42, 0.16, 13.5, theme.tunnelGlow);
+  builder.addBox(-archRadiusX * 0.98, 1.6, -23.5, 0.24, 3.2, 13.5, theme.rail);
+  builder.addBox(archRadiusX * 0.98, 1.6, -23.5, 0.24, 3.2, 13.5, theme.rail);
+
+  // Layered low-poly mountain ranges frame the horizon.
+  builder.addCone(-22.5, -0.18, -44, 10.6, 10.2, theme.mountainFar, 7);
+  builder.addCone(-13.8, -0.18, -46, 11.4, 11.8, theme.mountainFar, 7);
+  builder.addCone(-5.2, -0.18, -50, 8.6, 9.2, theme.mountainNear, 7);
+  builder.addCone(8.4, -0.18, -48, 9.8, 10.2, theme.mountainFar, 7);
+  builder.addCone(16.8, -0.18, -42, 11.0, 12.6, theme.mountainNear, 7);
+  builder.addCone(26.2, -0.18, -45, 11.8, 11.2, theme.mountainFar, 7);
 
   // Futuristic skyline blocks add depth and neon accents beyond both barriers.
   const skyline: ReadonlyArray<readonly [number, number, number, number]> = [
-    [-8.4, -18, 1.8, 3.2], [-10.5, -23, 2.3, 5.4], [-8.8, -29, 2.0, 3.8],
-    [-11.6, -35, 2.8, 7.0], [-8.9, -40, 2.2, 4.6],
-    [8.5, -17, 1.9, 3.8], [10.2, -22, 2.6, 6.2], [8.2, -28, 2.2, 4.2],
-    [11.4, -34, 3.0, 7.6], [8.8, -39, 2.3, 5.0],
+    [-8.9, -18, 1.85, 3.8], [-11.0, -23, 2.35, 6.2], [-9.2, -29, 2.05, 4.4],
+    [-12.2, -35, 2.9, 8.0], [-9.4, -41, 2.25, 5.2], [-15.2, -31, 2.2, 6.4],
+    [9.0, -17, 1.95, 4.4], [10.8, -22, 2.65, 7.0], [8.8, -28, 2.25, 4.8],
+    [12.0, -34, 3.05, 8.4], [9.4, -40, 2.35, 5.6], [15.4, -30, 2.2, 6.0],
   ];
   for (const [x, z, width, height] of skyline) {
     const baseY = -0.18;
     builder.addBox(x, baseY + height / 2, z, width, height, 1.5, theme.city);
-    builder.addBox(x, baseY + height + 0.05, z, width * 0.94, 0.08, 1.58, theme.cityGlow);
-    // Lit window bands make each tower legible without textures.
-    const bandCount = Math.min(4, Math.max(2, Math.floor(height / 1.3)));
+    builder.addBox(x, baseY + height + 0.05, z, width * 0.94, 0.09, 1.58, theme.cityGlow);
+    const bandCount = Math.min(5, Math.max(2, Math.floor(height / 1.25)));
     for (let band = 0; band < bandCount; band += 1) {
-      const bandY = baseY + 0.55 + (height - 0.9) * (band / Math.max(1, bandCount - 1));
-      builder.addBox(x, bandY, z + 0.77, width * 0.66, 0.075, 0.03, band % 2 === 0 ? theme.cityGlow : theme.railGlow);
+      const bandY = baseY + 0.60 + (height - 1.0) * (band / Math.max(1, bandCount - 1));
+      builder.addBox(x, bandY, z + 0.77, width * 0.68, 0.08, 0.03, band % 2 === 0 ? theme.cityGlow : theme.tunnelGlow);
     }
   }
 
-  // A soft horizon haze strip sits between skyline and sky.
-  builder.addBox(0, 1.8, -54, 96, 2.2, 0.2, theme.fog);
-  builder.addBox(0, 0.15, -47.5, 62, 0.08, 0.12, theme.railGlow);
+  // Soft horizon haze strip sits between skyline and sky.
+  builder.addBox(0, 1.4, -53, 110, 2.2, 0.2, theme.fog);
+  builder.addBox(0, 0.15, -47.5, 68, 0.10, 0.12, theme.railGlow);
 
-  // Moon/celestial disc with a larger faint halo.
-  builder.addCone(13.2, 9.3, -40.5, 1.55, 0.04, theme.fog, 18);
-  builder.addCone(13.2, 9.4, -40.0, 0.86, 0.12, theme.celestial, 16);
+  // Subtle decorative hot-air balloon far left (reference image accent).
+  builder.addCylinderZ(-13.8, 7.4, -34.5, 0.72, 0.55, [0.95, 0.22, 0.28], [0.98, 0.96, 0.94], 12);
+  builder.addBox(-13.8, 6.42, -34.5, 0.22, 0.22, 0.22, [0.46, 0.28, 0.16]);
+
+  // Moon/sun glow disc on upper right.
+  builder.addCone(13.2, 9.5, -40.5, 1.65, 0.04, theme.skyHorizon, 18);
+  builder.addCone(13.2, 9.6, -40.0, 0.86, 0.12, theme.celestial, 16);
   for (const star of [
-    [-17, 10.4, -34], [-11, 12.4, -41], [-4, 9.5, -37], [2, 13.0, -43],
-    [7, 11.2, -34], [18, 12.8, -42], [22, 9.6, -36], [-22, 12.0, -45],
-    [15, 8.4, -33], [-8, 8.2, -31],
+    [-17, 10.6, -34], [-11, 12.6, -41], [-4, 9.8, -37], [2, 13.0, -43],
+    [7, 11.4, -34], [18, 12.8, -42], [22, 9.8, -36], [-22, 12.0, -45],
   ] as const) {
-    builder.addBox(star[0], star[1], star[2], 0.075, 0.075, 0.045, theme.stars);
+    builder.addBox(star[0], star[1], star[2], 0.07, 0.07, 0.045, theme.stars);
   }
   return builder;
 }
@@ -676,57 +770,48 @@ function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
 function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   const laneSeparators = [-2.30, 0, 2.30];
-  // Every pattern below repeats exactly every 8 world units so the scroll wrap is seamless.
+  // Every pattern below repeats cleanly modulo 8 world units so scroll wrap is seamless.
   for (let z = -36; z <= 20; z += 2.0) {
     const segmentIndex = Math.trunc((z + 36) / 2);
-    // Alternating curb blocks sharpen speed perception along the road edges.
-    const curbColor = segmentIndex % 2 === 0 ? theme.roadGlow : theme.celestial;
+    // Yellow-and-black alternating rumble curbs along both asphalt edges.
+    const curbColor = segmentIndex % 2 === 0 ? theme.curbPrimary : theme.curbSecondary;
     for (const side of [-1, 1]) {
-      builder.addBox(side * 4.32, -0.056, z, 0.22, 0.036, 1.72, curbColor);
+      builder.addBox(side * 4.44, -0.056, z, 0.30, 0.055, 1.88, curbColor);
     }
   }
 
   for (let z = -32; z <= 20; z += 4.0) {
     for (const x of laneSeparators) {
-      builder.addBox(x, -0.062, z, 0.055, 0.024, 1.62, theme.laneDash);
-      builder.addBox(x, -0.05, z, 0.13, 0.018, 0.42, theme.roadGlow);
+      builder.addBox(x, -0.060, z, 0.075, 0.024, 1.95, theme.laneDash);
+      builder.addBox(x, -0.048, z, 0.13, 0.018, 0.44, theme.roadGlow);
     }
 
-    // High-contrast shoulder reflectors improve road depth and edge awareness.
-    const reflectorColor = Math.trunc((z + 32) / 4) % 2 === 0 ? theme.roadGlow : theme.laneDash;
+    // Blue neon chevron barrier panels pointing forward along both sides.
     for (const side of [-1, 1]) {
-      builder.addBox(side * 4.52, -0.052, z + 1.0, 0.11, 0.028, 1.10, reflectorColor);
+      const panelX = side * 5.02;
+      builder.addBox(panelX, 0.44, z + 0.6, 0.08, 0.56, 1.15, theme.rail);
+      builder.addBox(panelX - side * 0.05, 0.52, z + 0.62, 0.04, 0.14, 0.64, theme.railGlow);
+      builder.addBox(panelX - side * 0.05, 0.34, z + 0.62, 0.04, 0.14, 0.64, theme.railGlow);
+      builder.addBox(side * 4.62, -0.048, z + 1.0, 0.12, 0.032, 1.25, theme.curbPrimary);
     }
   }
 
   for (let z = -30; z <= 18; z += 8) {
     for (const side of [-1, 1]) {
-      const x = side * 5.42;
-      builder.addBox(x, 1.48, z, 0.085, 2.95, 0.085, theme.rail);
-      builder.addBox(x, -0.08, z, 0.30, 0.10, 0.30, theme.ground);
-      builder.addBox(x - side * 0.30, 2.98, z, 0.78, 0.075, 0.075, theme.railGlow);
+      const x = side * 5.48;
+      builder.addBox(x, 1.48, z, 0.09, 2.95, 0.09, theme.rail);
+      builder.addBox(x, -0.08, z, 0.32, 0.10, 0.32, theme.ground);
+      builder.addBox(x - side * 0.30, 2.98, z, 0.80, 0.075, 0.075, theme.railGlow);
       builder.addBox(x - side * 0.58, 2.91, z, 0.28, 0.13, 0.20, theme.railGlow);
       builder.addBox(x - side * 0.58, 2.84, z, 0.32, 0.035, 0.22, theme.celestial);
-      builder.addBox(x - side * 0.16, 1.35, z + 0.05, 0.08, 0.72, 0.08, theme.railGlow);
+      builder.addBox(x - side * 0.16, 1.35, z + 0.05, 0.09, 0.72, 0.09, theme.railGlow);
 
-      // Stylized neon roadside trees keep the landscape alive between pylons.
-      const treeX = side * 7.15;
-      builder.addBox(treeX, 0.05, z + 1.0, 0.22, 0.44, 0.22, theme.treeTrunk);
-      builder.addCone(treeX, 0.20, z + 1.0, 0.66, 1.05, theme.treeLow);
-      builder.addCone(treeX, 0.72, z + 1.0, 0.49, 0.92, theme.treeMid);
-      builder.addCone(treeX, 1.18, z + 1.0, 0.31, 0.76, theme.treeTop);
-    }
-  }
-
-  // Roadside holographic billboard frames add parallax landmarks every 24 units (3 x 8).
-  for (let z = -26; z <= 18; z += 24) {
-    for (const side of [-1, 1]) {
-      const x = side * 9.2;
-      builder.addBox(x, 1.5, z, 0.14, 1.65, 0.14, theme.rail);
-      builder.addBox(x, 2.55, z, 1.9, 1.1, 0.12, theme.city);
-      builder.addBox(x, 3.12, z + 0.07, 1.96, 0.075, 0.08, theme.cityGlow);
-      builder.addBox(x, 2.02, z + 0.07, 1.96, 0.055, 0.08, theme.railGlow);
-      builder.addBox(x, 2.58, z + 0.08, 1.55, 0.54, 0.04, theme.mountainNear);
+      // Stylized roadside pine trees frame the track beyond the barriers.
+      const treeX = side * 7.25;
+      builder.addBox(treeX, 0.06, z + 1.0, 0.22, 0.48, 0.22, theme.treeTrunk);
+      builder.addCone(treeX, 0.22, z + 1.0, 0.72, 1.12, theme.treeLow);
+      builder.addCone(treeX, 0.76, z + 1.0, 0.54, 0.96, theme.treeMid);
+      builder.addCone(treeX, 1.24, z + 1.0, 0.34, 0.80, theme.treeTop);
     }
   }
   return builder;
@@ -734,51 +819,53 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
 
 function buildCarMesh(): MeshBuilder {
   const builder = new MeshBuilder();
-  const body: Color = [0.025, 0.39, 0.72];
-  const deepBody: Color = [0.018, 0.20, 0.38];
-  const brightBody: Color = [0.07, 0.78, 0.97];
-  const glass: Color = [0.020, 0.095, 0.17];
-  const glassShine: Color = [0.065, 0.23, 0.34];
-  const rubber: Color = [0.015, 0.022, 0.034];
-  const rim: Color = [0.42, 0.61, 0.72];
-  const tailLight: Color = [1.0, 0.055, 0.19];
-  const headLight: Color = [0.98, 0.90, 0.64];
-  const chrome: Color = [0.62, 0.76, 0.84];
+  const body: Color = [0.035, 0.44, 0.96];
+  const deepBody: Color = [0.015, 0.19, 0.54];
+  const brightBody: Color = [0.14, 0.72, 1.0];
+  const glass: Color = [0.025, 0.09, 0.19];
+  const glassShine: Color = [0.12, 0.34, 0.56];
+  const rubber: Color = [0.020, 0.026, 0.042];
+  const rim: Color = [0.58, 0.76, 0.92];
+  const tailLight: Color = [1.0, 0.08, 0.18];
+  const headLight: Color = [0.98, 0.94, 0.72];
+  const chrome: Color = [0.76, 0.88, 0.98];
 
-  // Low, wide rear body with sculpted shoulders and a tapered coupe cabin.
+  // Low, wide rear coupe body (exact outer bounds preserved for viewport framing tests).
   builder.addBox(0, 0.27, 0.02, 1.06, 0.30, 2.44, body);
   builder.addBox(0, 0.39, -0.55, 0.94, 0.11, 1.02, brightBody);
   builder.addBox(0, 0.44, -0.72, 0.88, 0.075, 0.66, brightBody);
   builder.addTaperedBox(0, 0.42, -0.12, 0.82, 0.68, 0.31, 0.96, body);
   builder.addTaperedBox(0, 0.48, -0.20, 0.66, 0.55, 0.22, 0.66, glass);
   builder.addBox(0, 0.722, -0.21, 0.58, 0.038, 0.64, brightBody);
-  builder.addBox(0, 0.746, -0.22, 0.10, 0.018, 0.58, [0.92, 0.98, 1.0]);
+  builder.addBox(0, 0.746, -0.22, 0.11, 0.018, 0.58, [0.92, 0.98, 1.0]);
   builder.addBox(0, 0.615, 0.285, 0.57, 0.12, 0.035, glassShine);
   builder.addBox(-0.405, 0.595, -0.18, 0.025, 0.15, 0.54, glass);
   builder.addBox(0.405, 0.595, -0.18, 0.025, 0.15, 0.54, glass);
   builder.addBox(0, 0.39, -1.18, 0.76, 0.09, 0.14, deepBody);
 
-  // Front lamps and rear light bar.
+  // Sharp front lamps and signature crimson rear LED taillight blades.
   builder.addBox(-0.34, 0.43, -1.205, 0.24, 0.065, 0.035, headLight);
   builder.addBox(0.34, 0.43, -1.205, 0.24, 0.065, 0.035, headLight);
-  builder.addBox(-0.35, 0.40, 1.218, 0.32, 0.075, 0.045, tailLight);
-  builder.addBox(0.35, 0.40, 1.218, 0.32, 0.075, 0.045, tailLight);
-  builder.addBox(0, 0.39, 1.22, 0.15, 0.04, 0.042, [1.0, 0.32, 0.40]);
+  builder.addBox(-0.35, 0.40, 1.218, 0.33, 0.08, 0.045, tailLight);
+  builder.addBox(0.35, 0.40, 1.218, 0.33, 0.08, 0.045, tailLight);
+  builder.addBox(-0.35, 0.40, 1.225, 0.22, 0.028, 0.04, [1.0, 0.70, 0.52]);
+  builder.addBox(0.35, 0.40, 1.225, 0.22, 0.028, 0.04, [1.0, 0.70, 0.52]);
+  builder.addBox(0, 0.39, 1.22, 0.16, 0.042, 0.042, [1.0, 0.32, 0.40]);
 
-  // Side skirts, mirrors, diffuser, exhausts and fender vents.
+  // Diffuser, skirts, mirrors, quad-look exhaust outlets and vents.
   builder.addBox(0, 0.155, 1.12, 0.94, 0.065, 0.19, rubber);
   builder.addBox(-0.52, 0.16, 0.05, 0.055, 0.085, 1.72, deepBody);
   builder.addBox(0.52, 0.16, 0.05, 0.055, 0.085, 1.72, deepBody);
   builder.addBox(-0.56, 0.53, -0.36, 0.13, 0.065, 0.12, body);
   builder.addBox(0.56, 0.53, -0.36, 0.13, 0.065, 0.12, body);
-  builder.addBox(-0.33, 0.19, 1.215, 0.10, 0.07, 0.05, chrome);
-  builder.addBox(0.33, 0.19, 1.215, 0.10, 0.07, 0.05, chrome);
-  builder.addBox(-0.505, 0.29, 0.25, 0.035, 0.12, 0.60, [0.025, 0.16, 0.25]);
-  builder.addBox(0.505, 0.29, 0.25, 0.035, 0.12, 0.60, [0.025, 0.16, 0.25]);
+  builder.addBox(-0.33, 0.19, 1.215, 0.11, 0.075, 0.05, chrome);
+  builder.addBox(0.33, 0.19, 1.215, 0.11, 0.075, 0.05, chrome);
+  builder.addBox(-0.505, 0.29, 0.25, 0.035, 0.12, 0.60, [0.025, 0.16, 0.32]);
+  builder.addBox(0.505, 0.29, 0.25, 0.035, 0.12, 0.60, [0.025, 0.16, 0.32]);
   builder.addBox(-0.505, 0.52, -0.62, 0.035, 0.065, 0.38, brightBody);
   builder.addBox(0.505, 0.52, -0.62, 0.035, 0.065, 0.38, brightBody);
 
-  // Raised rear wing, struts and end plates stay within the original car bounds.
+  // Raised GT rear wing, struts and end plates within the locked bounding box.
   builder.addBox(-0.40, 0.66, 1.03, 0.055, 0.18, 0.10, deepBody);
   builder.addBox(0.40, 0.66, 1.03, 0.055, 0.18, 0.10, deepBody);
   builder.addBox(0, 0.79, 1.11, 1.22, 0.065, 0.14, brightBody);
@@ -797,69 +884,63 @@ function buildCarMesh(): MeshBuilder {
 
 function buildCarUnderglowMesh(): MeshBuilder {
   const builder = new MeshBuilder();
-  const glow: Color = [0.35, 0.92, 1.0];
-  builder.addBox(0, -0.058, 0.10, 0.92, 0.014, 2.05, glow);
-  builder.addBox(0, -0.052, -0.92, 0.72, 0.014, 0.32, glow);
-  builder.addBox(0, -0.052, 1.08, 0.72, 0.014, 0.26, glow);
+  const glow: Color = [0.28, 0.88, 1.0];
+  builder.addBox(0, -0.058, 0.10, 0.98, 0.014, 2.12, glow);
+  builder.addBox(0, -0.052, -0.92, 0.76, 0.014, 0.34, glow);
+  builder.addBox(0, -0.052, 1.08, 0.78, 0.014, 0.28, glow);
   return builder;
 }
 
 function buildNitroFlameMesh(): MeshBuilder {
   const builder = new MeshBuilder();
-  const outer: Color = [1.0, 0.46, 0.12];
-  const inner: Color = [0.42, 0.93, 1.0];
+  const outer: Color = [0.16, 0.68, 1.0];
+  const inner: Color = [0.74, 0.97, 1.0];
   for (const side of [-1, 1]) {
     const x = side * 0.33;
-    builder.addBox(x, 0.19, 1.34, 0.10, 0.10, 0.28, outer);
-    builder.addBox(x, 0.19, 1.42, 0.06, 0.06, 0.30, inner);
-    builder.addBox(x, 0.19, 1.55, 0.035, 0.035, 0.22, outer);
+    builder.addBox(x, 0.14, 1.56, 0.16, 0.09, 0.76, outer);
+    builder.addBox(x, 0.15, 1.48, 0.09, 0.06, 0.56, inner);
+    builder.addBox(x, 0.02, 1.72, 0.24, 0.018, 0.96, outer);
   }
   return builder;
 }
 
 function buildGlowMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
-  // Thin additive bloom strips sell speed and neon depth without expensive post-processing.
-  builder.addBox(0, -0.03, -14, 0.07, 0.014, 76, theme.roadGlow);
-  builder.addBox(0, -0.035, -14, 0.07, 0.014, 76, theme.roadGlow);
-  builder.addBox(-4.66, -0.03, -14, 0.06, 0.012, 76, theme.roadGlow);
-  builder.addBox(4.66, -0.03, -14, 0.06, 0.012, 76, theme.roadGlow);
-  builder.addBox(-5.08, 0.29, -14, 0.05, 0.02, 73, theme.railGlow);
-  builder.addBox(5.08, 0.29, -14, 0.05, 0.02, 73, theme.railGlow);
-  builder.addBox(0, 0.12, -47.4, 62, 0.15, 0.06, theme.railGlow);
-  builder.addBox(0, 1.9, -53.8, 96, 0.6, 0.08, theme.cityGlow);
-  // Horizon light pillars near the vanishing point.
-  builder.addBox(-6.4, 2.5, -45, 0.18, 4.2, 0.12, theme.cityGlow);
-  builder.addBox(6.4, 2.5, -45, 0.18, 4.2, 0.12, theme.cityGlow);
-  builder.addBox(-9.4, 2.9, -46, 0.16, 5.0, 0.12, theme.railGlow);
-  builder.addBox(9.4, 2.9, -46, 0.16, 5.0, 0.12, theme.railGlow);
+  // Additive bloom strips along road shoulders, tunnel and horizon.
+  builder.addBox(0, -0.03, -14, 0.08, 0.014, 78, theme.roadGlow);
+  builder.addBox(-4.66, -0.03, -14, 0.09, 0.014, 78, theme.roadGlow);
+  builder.addBox(4.66, -0.03, -14, 0.09, 0.014, 78, theme.roadGlow);
+  builder.addBox(-5.14, 0.33, -14, 0.07, 0.025, 76, theme.railGlow);
+  builder.addBox(5.14, 0.33, -14, 0.07, 0.025, 76, theme.railGlow);
+  builder.addBox(0, 0.12, -47.4, 68, 0.18, 0.06, theme.railGlow);
+  builder.addBox(0, 2.2, -55.8, 120, 1.4, 0.08, theme.skyHorizon);
+  builder.addBox(-6.4, 2.5, -45, 0.20, 4.4, 0.12, theme.cityGlow);
+  builder.addBox(6.4, 2.5, -45, 0.20, 4.4, 0.12, theme.cityGlow);
+  builder.addBox(-9.4, 2.9, -46, 0.18, 5.2, 0.12, theme.tunnelGlow);
+  builder.addBox(9.4, 2.9, -46, 0.18, 5.2, 0.12, theme.tunnelGlow);
   return builder;
 }
 
-function buildGateMesh(accent: Color): MeshBuilder {
+function buildCoinMesh(): MeshBuilder {
   const builder = new MeshBuilder();
-  const panel: Color = [0.030, 0.058, 0.105];
-  const panelInner: Color = [0.055, 0.10, 0.17];
-  const darkEdge: Color = [0.07, 0.14, 0.22];
-  const whiteGlow: Color = [0.72, 0.95, 1.0];
+  const outerRimGold: Color = [1.0, 0.72, 0.08];
+  const deepGoldRim: Color = [0.78, 0.48, 0.04];
+  const coinFaceGold: Color = [1.0, 0.87, 0.28];
+  // Outer thick beveled metallic gold coin body.
+  builder.addCylinderZ(0, COIN_CENTER_Y, 0, COIN_RADIUS, 0.12, outerRimGold, deepGoldRim, 26);
+  // Inner raised radiant gold face.
+  builder.addCylinderZ(0, COIN_CENTER_Y, 0.02, COIN_RADIUS * 0.86, 0.10, deepGoldRim, coinFaceGold, 24);
+  // Subtle pedestal gleam under the floating coin.
+  builder.addBox(0, 0.16, 0, 0.20, 0.06, 0.20, outerRimGold);
+  return builder;
+}
 
-  // Sleek neon arch: slim glowing pillars, dark recessed answer board and base pad.
-  builder.addBox(0, 1.20, -0.075, 1.34, 0.80, 0.10, panel);
-  builder.addBox(0, 1.20, 0.01, 1.18, 0.66, 0.035, darkEdge);
-  builder.addBox(0, 1.20, 0.045, 1.08, 0.56, 0.03, panelInner);
-  builder.addBox(-0.685, 1.02, 0, 0.085, 1.76, 0.16, accent);
-  builder.addBox(0.685, 1.02, 0, 0.085, 1.76, 0.16, accent);
-  builder.addBox(-0.685, 1.02, 0.085, 0.035, 1.62, 0.035, whiteGlow);
-  builder.addBox(0.685, 1.02, 0.085, 0.035, 1.62, 0.035, whiteGlow);
-  builder.addBox(0, 1.89, 0, 1.50, 0.115, 0.17, accent);
-  builder.addBox(0, 1.965, 0.082, 1.26, 0.03, 0.035, whiteGlow);
-  builder.addBox(0, 0.13, 0.035, 1.56, 0.16, 0.34, [0.11, 0.17, 0.25]);
-  builder.addBox(0, 0.215, 0.035, 1.37, 0.045, 0.36, accent);
-  builder.addBox(0, 0.055, 0.16, 1.42, 0.022, 0.16, whiteGlow);
-  builder.addBox(-0.48, 1.98, 0.01, 0.11, 0.06, 0.20, whiteGlow);
-  builder.addBox(0.48, 1.98, 0.01, 0.11, 0.06, 0.20, whiteGlow);
-  builder.addBox(-0.73, 0.18, 0.02, 0.16, 0.22, 0.28, accent);
-  builder.addBox(0.73, 0.18, 0.02, 0.16, 0.22, 0.28, accent);
+function buildCoinHaloMesh(): MeshBuilder {
+  const builder = new MeshBuilder();
+  const glowOuter: Color = [1.0, 0.76, 0.12];
+  const glowInner: Color = [1.0, 0.92, 0.45];
+  builder.addFlatDiscY(0, -0.042, 0, 0.72, glowOuter, 22);
+  builder.addFlatDiscY(0, -0.036, 0, 0.44, glowInner, 18);
   return builder;
 }
 
@@ -904,9 +985,10 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
   const carMesh = uploadMesh(gl, buildCarMesh());
   const carUnderglowMesh = uploadMesh(gl, buildCarUnderglowMesh());
   const nitroFlameMesh = uploadMesh(gl, buildNitroFlameMesh());
-  const gateMeshes = LANE_ACCENTS.map((accent) => uploadMesh(gl, buildGateMesh(accent)));
+  const coinMesh = uploadMesh(gl, buildCoinMesh());
+  const coinHaloMesh = uploadMesh(gl, buildCoinHaloMesh());
   const allMeshes = [
-    worldMesh, glowMesh, scrollingMesh, carMesh, carUnderglowMesh, nitroFlameMesh, ...gateMeshes,
+    worldMesh, glowMesh, scrollingMesh, carMesh, carUnderglowMesh, nitroFlameMesh, coinMesh, coinHaloMesh,
   ];
 
   gl.useProgram(program);
@@ -1144,30 +1226,35 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
         const isActive = gateActive?.[index] !== false;
         if (!isActive) continue;
         const isSelected = selectedLane === index;
-        const gateScale = isSelected ? selectedPulse : 1;
-        let tint: Color = NORMAL_TINT;
-        let emissive = 0;
+        const coinScale = isSelected ? selectedPulse : 1;
+        const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
+        let tint: Color = COIN_IDLE_TINT;
+        let haloTint: Color = COIN_IDLE_TINT;
+        let emissive = 0.24;
         if (isSelected && feedback === "correct") {
           tint = SELECTED_CORRECT_TINT;
-          emissive = 0.38;
+          haloTint = CAR_CORRECT_UNDERGLOW_TINT;
+          emissive = 0.52;
         } else if (isSelected && feedback === "wrong") {
           tint = SELECTED_WRONG_TINT;
-          emissive = 0.38;
+          haloTint = CAR_WRONG_UNDERGLOW_TINT;
+          emissive = 0.48;
         } else if (isSelected) {
           tint = SELECTED_TINT;
-          emissive = 0.22;
+          emissive = 0.36;
         }
         setScaledTranslationMatrix(
           scaledModelMatrix,
           MCQ_GAME_LANE_X[index],
-          0,
+          coinBob,
           resolvedGateZ,
-          gateScale,
-          gateScale,
-          gateScale,
+          coinScale,
+          coinScale,
+          coinScale,
         );
         multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, mvpMatrix);
-        drawMesh(gateMeshes[index], mvpMatrix, tint, 1, emissive);
+        drawMesh(coinHaloMesh, mvpMatrix, haloTint, isSelected ? 0.8 : 0.48, 1, true, false);
+        drawMesh(coinMesh, mvpMatrix, tint, 1, emissive);
       }
 
       const carBounce = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0105) * 0.006;
@@ -1179,64 +1266,75 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
       multiplyMatrices(carTranslationMatrix, carRotationMatrix, modelMatrix);
       multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
 
-      const underglowPulse = reducedMotion ? 0.62 : 0.56 + Math.sin(activeElapsedMs * 0.009) * 0.08;
+      const activeUnderglowTint = feedback === "correct"
+        ? CAR_CORRECT_UNDERGLOW_TINT
+        : feedback === "wrong"
+          ? CAR_WRONG_UNDERGLOW_TINT
+          : CAR_UNDERGLOW_TINT;
+      const underglowPulse = reducedMotion ? 0.68 : 0.62 + Math.sin(activeElapsedMs * 0.009) * 0.10;
       drawMesh(
         carUnderglowMesh,
         mvpMatrix,
-        CAR_UNDERGLOW_TINT,
-        Math.max(0.35, underglowPulse),
+        activeUnderglowTint,
+        Math.max(0.4, underglowPulse + (feedback ? 0.18 : 0)),
         1,
         true,
         false,
       );
       drawMesh(carMesh, mvpMatrix, NORMAL_TINT);
 
-      if (boosting) {
-        const flamePulse = reducedMotion ? 1 : 0.88 + Math.sin(activeElapsedMs * 0.035) * 0.13;
-        const flameStretch = reducedMotion ? 1 : 0.92 + Math.sin(activeElapsedMs * 0.035) * 0.10;
-        setScaledTranslationMatrix(
-          scaledModelMatrix,
-          safeCarX,
-          carBounce,
-          MCQ_GAME_CAR_CENTER_Z,
-          1,
-          1,
-          flameStretch,
-        );
-        multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, secondMvpMatrix);
-        drawMesh(
-          nitroFlameMesh,
-          secondMvpMatrix,
-          NITRO_FLAME_TINT,
-          Math.max(0.55, flamePulse),
-          1,
-          true,
-          false,
-        );
-      }
+      // Always emit twin cyan nitro streaks behind the sports car; flare much longer on boost/correct!
+      const boostActive = boosting || feedback === "correct";
+      const flamePulse = reducedMotion
+        ? (boostActive ? 0.92 : 0.52)
+        : (boostActive ? 0.88 : 0.48) + Math.sin(activeElapsedMs * 0.036) * 0.12;
+      const flameStretch = reducedMotion
+        ? (boostActive ? 1.25 : 0.72)
+        : (boostActive ? 1.18 : 0.68) + Math.sin(activeElapsedMs * 0.036) * 0.14;
+      setScaledTranslationMatrix(
+        scaledModelMatrix,
+        safeCarX,
+        carBounce,
+        MCQ_GAME_CAR_CENTER_Z,
+        boostActive ? 1.14 : 0.88,
+        1,
+        flameStretch,
+      );
+      multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, secondMvpMatrix);
+      drawMesh(
+        nitroFlameMesh,
+        secondMvpMatrix,
+        feedback === "correct" ? CAR_CORRECT_UNDERGLOW_TINT : NITRO_FLAME_TINT,
+        Math.max(0.32, Math.min(1, flamePulse)),
+        1,
+        true,
+        false,
+      );
 
-      // Labels use each gate's exact mesh depth and the same tracking camera,
-      // keeping what the player sees consistent with the collision world.
+      // Labels mirror each circular golden coin's exact 3D center and uniform diameter.
       for (let index = 0; index < MCQ_GAME_LANE_X.length; index += 1) {
         const laneX = MCQ_GAME_LANE_X[index];
         const rawGateZ = gateZs?.[index];
         const gateZ = typeof rawGateZ === "number" && Number.isFinite(rawGateZ) ? rawGateZ : fallbackGateZ;
         const isGateActive = gateActive?.[index] !== false;
+        const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
+        const centerY = COIN_CENTER_Y + coinBob;
 
-        projectPointToScratch(viewProjectionMatrix, laneX, 1.20, gateZ, viewWidth, viewHeight, 0);
-        projectPointToScratch(viewProjectionMatrix, laneX - 0.65, 1.20, gateZ, viewWidth, viewHeight, 1);
-        projectPointToScratch(viewProjectionMatrix, laneX + 0.65, 1.20, gateZ, viewWidth, viewHeight, 2);
-        projectPointToScratch(viewProjectionMatrix, laneX, 1.58, gateZ, viewWidth, viewHeight, 3);
-        projectPointToScratch(viewProjectionMatrix, laneX, 0.82, gateZ, viewWidth, viewHeight, 4);
+        projectPointToScratch(viewProjectionMatrix, laneX, centerY, gateZ, viewWidth, viewHeight, 0);
+        projectPointToScratch(viewProjectionMatrix, laneX - COIN_RADIUS, centerY, gateZ, viewWidth, viewHeight, 1);
+        projectPointToScratch(viewProjectionMatrix, laneX + COIN_RADIUS, centerY, gateZ, viewWidth, viewHeight, 2);
+        projectPointToScratch(viewProjectionMatrix, laneX, centerY + COIN_RADIUS, gateZ, viewWidth, viewHeight, 3);
+        projectPointToScratch(viewProjectionMatrix, laneX, centerY - COIN_RADIUS, gateZ, viewWidth, viewHeight, 4);
 
-        const projectedWidth = Math.abs(projectionScratchX[2] - projectionScratchX[1]) * 0.91;
-        const projectedHeight = Math.abs(projectionScratchY[4] - projectionScratchY[3]) * 0.75;
+        const projectedWidth = Math.abs(projectionScratchX[2] - projectionScratchX[1]);
+        const projectedHeight = Math.abs(projectionScratchY[4] - projectionScratchY[3]);
+        const diameter = Math.min(116, Math.max(42, Math.min(projectedWidth, projectedHeight) * 1.06));
         const projection = projections[index];
         projection.x = projectionScratchX[0];
         projection.y = projectionScratchY[0];
-        projection.width = Math.min(150, Math.max(40, projectedWidth));
-        projection.height = Math.min(76, Math.max(28, projectedHeight));
-        projection.fontSize = Math.min(17, Math.max(10, projectedWidth * 0.20));
+        projection.width = diameter;
+        projection.height = diameter;
+        projection.fontSize = Math.min(34, Math.max(13, diameter * 0.36));
         projection.visible = isGateActive &&
           projectionScratchVisible[0] === 1 &&
           projectionScratchW[1] > 0 &&

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CarFront, Check, Gauge, Pause, Play, RotateCcw, Send, Timer, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, CarFront, Check, ChevronLeft, ChevronRight, Gauge, GraduationCap, Pause, Play, RotateCcw, Send, Timer, Volume2, VolumeX, X } from "lucide-react";
 import type { MCQGameValue } from "@/lib/mcqGame";
 import {
   hasActiveMCQDrivingPointer,
@@ -24,7 +24,7 @@ import {
   clampMCQGameLane,
   resolveMCQGameLaneIndex,
   createMCQGateMappings,
-  createMCQGateApproachStartZs,
+  createMCQCoinRowStartZs,
   detectSweptGateCollision,
   resolveMCQGameGateTravelDurationMs,
 } from "@/lib/mcqGamePhysics";
@@ -34,8 +34,23 @@ import {
 } from "@/lib/mcq3dRenderer";
 import { setGameImmersiveMode } from "@/lib/gameImmersiveMode";
 import { getSettings, setSound } from "@/lib/settings";
-import { createRacingAudioController, playClick, playSwipe, type RacingAudioController } from "@/lib/sound";
+import { createRacingAudioController, playCarBoost, playClick, playCoinCollect, type RacingAudioController } from "@/lib/sound";
 import "./mcq-game.css";
+
+const COIN_DOM_BASE_SIZE = 104;
+const SWIPE_THRESHOLD_PX = 28;
+
+function isLowTimerLabel(timerLabel: string): boolean {
+  if (timerLabel.startsWith("00:") || timerLabel === "0s") return true;
+  const secondsMatch = /^(\d+)s$/.exec(timerLabel.trim());
+  if (!secondsMatch) return false;
+  return Number(secondsMatch[1]) <= 5;
+}
+
+function getOptionTextLength(label: ReactNode, fallbackValue: MCQGameValue): number {
+  if (typeof label === "string" || typeof label === "number") return String(label).length;
+  return String(fallbackValue).length;
+}
 
 export interface MCQWithGameOption {
   value: MCQGameValue;
@@ -139,15 +154,16 @@ const MCQWithGame = ({
   // never alters another active speed or steering button.
   const activePointersRef = useRef<Map<number, MCQSteeringPointer>>(new Map());
   const pointerActivationOrderRef = useRef(0);
+  const swipePointerRef = useRef<{ pointerId: number; startX: number; startY: number; handled: boolean } | null>(null);
   const speedDisplayRef = useRef<HTMLSpanElement | null>(null);
   const speedLinesRef = useRef<HTMLDivElement | null>(null);
 
   const collisionPassConsumedRef = useRef(false);
   const questionPanelBottomRef = useRef(0);
   const scrollOffsetRef = useRef(0);
-  // The row clock is retained for diagnostics; each answer gate owns its depth and pass state.
+  // Side-by-side golden coin wave: all four coins spawn together at start Z and move as one row.
   const gateZRef = useRef<number>(MCQ_GAME_GATE_START_Z);
-  const gateStartZsRef = useRef(createMCQGateApproachStartZs(questionKey, Math.min(4, options.length)));
+  const gateStartZsRef = useRef(createMCQCoinRowStartZs(Math.min(4, options.length)));
   const gateZsRef = useRef<number[]>([...gateStartZsRef.current]);
   const nextGateZsRef = useRef<number[]>([...gateStartZsRef.current]);
   const crossingFractionsRef = useRef<Array<number | null>>([null, null, null, null]);
@@ -243,12 +259,14 @@ const MCQWithGame = ({
 
   const clearActiveControls = useCallback(() => {
     activePointersRef.current.clear();
+    swipePointerRef.current = null;
     syncBoostState();
     syncSteeringState();
   }, [syncBoostState, syncSteeringState]);
 
   // Answer transitions clear question-local steering but preserve a physically held throttle.
   const clearSteeringControls = useCallback(() => {
+    swipePointerRef.current = null;
     for (const [pointerId, pointer] of activePointersRef.current) {
       if (pointer.control === "steering") activePointersRef.current.delete(pointerId);
     }
@@ -288,6 +306,9 @@ const MCQWithGame = ({
     };
     activePointersRef.current.set(pointerId, press);
     racingAudioRef.current?.unlock();
+    if (control === "speed" && !boostingRef.current) {
+      playCarBoost();
+    }
     try {
       event.currentTarget.setPointerCapture(pointerId);
     } catch {
@@ -401,7 +422,7 @@ const MCQWithGame = ({
     };
 
     racingAudioRef.current?.unlock();
-    playSwipe();
+    playCoinCollect();
     try {
       const accepted = onSelectOptionRef.current(mapping.laneIndex, mapping.optionValue, mapping.gateId, contactTimestampMs);
       if (accepted === false) {
@@ -413,18 +434,51 @@ const MCQWithGame = ({
       throw error;
     }
 
-    // Accepted touch or collision selection: commit the answer immediately and let
-    // the car glide smoothly toward that lane while the continuous race keeps moving.
+    // Accepted coin collision: commit the answer immediately and glide into that lane.
     setOptimisticSelection(mapping.laneIndex);
     targetCarXRef.current = MCQ_GAME_LANE_X[mapping.laneIndex];
     laneRef.current = mapping.laneIndex;
     setLane(mapping.laneIndex);
   }, [clearSteeringControls]);
 
-  const submitLaneAnswerFromTap = useCallback((mappingIndex: number) => {
-    if (phaseRef.current === "PAUSED" || document.hidden) return;
-    selectLaneAnswer(mappingIndex);
-  }, [selectLaneAnswer]);
+  const handleStagePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (
+      (typeof event.button === "number" && event.button !== 0) ||
+      !Number.isFinite(event.pointerId) ||
+      disabledRef.current ||
+      phaseRef.current !== "RUNNING" ||
+      submittedRef.current ||
+      feedbackRef.current
+    ) return;
+    swipePointerRef.current = {
+      pointerId: event.pointerId,
+      startX: Number.isFinite(event.clientX) ? event.clientX : 0,
+      startY: Number.isFinite(event.clientY) ? event.clientY : 0,
+      handled: false,
+    };
+  }, []);
+
+  const handleStagePointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const swipe = swipePointerRef.current;
+    if (!swipe || swipe.handled || swipe.pointerId !== event.pointerId) return;
+    if (disabledRef.current || phaseRef.current !== "RUNNING" || submittedRef.current || feedbackRef.current) {
+      swipePointerRef.current = null;
+      return;
+    }
+    const dx = event.clientX - swipe.startX;
+    const dy = event.clientY - swipe.startY;
+    if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      swipe.handled = true;
+      racingAudioRef.current?.unlock();
+      changeLane(dx < 0 ? -1 : 1);
+    }
+  }, [changeLane]);
+
+  const handleStagePointerEnd = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (swipePointerRef.current?.pointerId === event.pointerId) {
+      swipePointerRef.current = null;
+    }
+  }, []);
 
   const submitWholeTest = useCallback(() => {
     const current = latestPropsRef.current;
@@ -627,50 +681,46 @@ const MCQWithGame = ({
 
       const panelBottom = questionPanelBottomRef.current;
       const controlBounds = controlButtonBoundsRef.current;
+      const currentOptions = latestPropsRef.current.options;
       for (let index = 0; index < projections.length; index += 1) {
         const projection = projections[index];
         const element = gateLabelRefs.current[index];
         if (!projection || !element) continue;
-        const gateLeft = projection.x - projection.width / 2;
-        const gateRight = projection.x + projection.width / 2;
-        const gateTop = projection.y - projection.height / 2;
-        const gateBottom = projection.y + projection.height / 2;
-        let overlapsDrivingControl = false;
+        let centerBehindControl = false;
         for (let boundIndex = 0; boundIndex < controlBounds.length; boundIndex += 1) {
           const bounds = controlBounds[boundIndex]!;
           if (
-            gateRight > bounds.left &&
-            gateLeft < bounds.right &&
-            gateBottom > bounds.top &&
-            gateTop < bounds.bottom
+            projection.x >= bounds.left &&
+            projection.x <= bounds.right &&
+            projection.y >= bounds.top &&
+            projection.y <= bounds.bottom
           ) {
-            overlapsDrivingControl = true;
+            centerBehindControl = true;
             break;
           }
         }
-        const belowHud = gateTop > panelBottom;
-        const shouldShow = projection.visible && belowHud && !overlapsDrivingControl;
+        const coinDiameter = Math.min(projection.width, projection.height);
+        const coinRadius = coinDiameter / 2;
+        const belowHud = (projection.y - coinRadius) > panelBottom;
+        const shouldShow = projection.visible && belowHud && !centerBehindControl;
 
-        // GPU-composited motion only: transform/opacity updates never trigger
-        // layout or paint of the DOM answer labels during the race loop.
+        // GPU-composited motion only with uniform scaling so every coin remains a true circle.
+        const coinScale = coinDiameter / COIN_DOM_BASE_SIZE;
         const transform =
           "translate3d(" + projection.x.toFixed(2) + "px," + projection.y.toFixed(2) + "px,0) " +
           "translate(-50%,-50%) " +
-          "scale(" + (projection.width / 150).toFixed(4) + "," + (projection.height / 72).toFixed(4) + ")";
+          "scale(" + coinScale.toFixed(4) + "," + coinScale.toFixed(4) + ")";
         if (element.style.transform !== transform) element.style.transform = transform;
         const opacity = shouldShow ? "1" : "0";
         if (element.style.opacity !== opacity) element.style.opacity = opacity;
         const visibility = shouldShow ? "visible" : "hidden";
         if (element.style.visibility !== visibility) element.style.visibility = visibility;
-        const pointerEvents = shouldShow ? "auto" : "none";
-        if (element.style.pointerEvents !== pointerEvents) element.style.pointerEvents = pointerEvents;
 
         const answer = gateAnswerRefs.current[index];
         if (answer) {
-          const baseScaleX = projection.width / 150;
-          const targetFontPx = projection.fontSize * 1.06;
-          const fontScale = Math.max(0.2, targetFontPx / (12 * Math.max(0.01, baseScaleX)));
-          const answerTransform = "scale(" + fontScale.toFixed(3) + ")";
+          const textLength = getOptionTextLength(currentOptions[index]?.label, gateMappingsRef.current[index]?.optionValue ?? "");
+          const answerScale = textLength <= 2 ? 1.04 : textLength === 3 ? 0.92 : textLength <= 5 ? 0.76 : textLength <= 8 ? 0.62 : 0.46;
+          const answerTransform = "scale(" + answerScale.toFixed(3) + ")";
           if (answer.style.transform !== answerTransform) answer.style.transform = answerTransform;
         }
       }
@@ -913,15 +963,16 @@ const MCQWithGame = ({
     if (!questionChanged && !sessionChanged) return;
 
     activeQuestionKeyRef.current = nextKey;
-    // Each question/session receives a fresh depth-staggered wave and collision state.
+    // Each question/session spawns a fresh side-by-side wave of four golden answer coins.
     gateZRef.current = MCQ_GAME_GATE_START_Z;
-    gateStartZsRef.current = createMCQGateApproachStartZs(nextKey, gateMappingsRef.current.length);
+    gateStartZsRef.current = createMCQCoinRowStartZs(gateMappingsRef.current.length);
     gateZsRef.current = [...gateStartZsRef.current];
     nextGateZsRef.current = [...gateStartZsRef.current];
     crossingFractionsRef.current.fill(null);
     gateActiveRef.current = Array.from({ length: 4 }, (_, index) => index < gateMappingsRef.current.length);
     gatePassedRef.current = [false, false, false, false];
     gateElapsedMsRef.current = 0;
+    swipePointerRef.current = null;
     setOptimisticSelection(null);
     if (sessionChanged) {
       activeSessionKeyRef.current = nextSessionKey;
@@ -1029,25 +1080,36 @@ const MCQWithGame = ({
               ? "Speed boost active"
               : "Racing";
 
+  const stageClassName = [
+    "mcq-game-stage",
+    feedback === "correct" ? "mcq-game-stage--correct" : "",
+    feedback === "wrong" ? "mcq-game-stage--wrong" : "",
+    boosting ? "mcq-game-stage--boost" : "",
+  ].filter(Boolean).join(" ");
+
   return (
     <section className="mcq-game-shell" aria-label="Full-screen 3D car racing quiz" data-testid="mcq-game-fullscreen">
       <div
         ref={stageRef}
-        className="mcq-game-stage"
+        className={stageClassName}
         role="group"
-        aria-label="Four answer lanes; use Speed on the left and Left or Right steering controls on the right"
+        aria-label="Four answer coin lanes; steer Left or Right into the matching golden coin and hold Speed to boost"
         tabIndex={0}
         data-swipe-ignore-app-section="true"
         data-swipe-ignore-back="true"
         onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={handleStagePointerEnd}
+        onPointerCancel={handleStagePointerEnd}
         onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") {
+          if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
             event.preventDefault();
             changeLane(-1);
-          } else if (event.key === "ArrowRight") {
+          } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
             event.preventDefault();
             changeLane(1);
-          } else if (event.key === "Escape") {
+          } else if (event.key === "Escape" || event.key === "p" || event.key === "P") {
             event.preventDefault();
             setPausedState(phaseRef.current !== "PAUSED");
           }
@@ -1101,7 +1163,7 @@ const MCQWithGame = ({
               <strong>GRID READY</strong>
             </div>
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
-            <div className="mcq-game-gate-overlay" role="list" aria-label="Four answer targets">
+            <div className="mcq-game-gate-overlay" role="list" aria-label="Four collectible answer coins">
               {gateMappings.map((mapping, index) => {
                 const isSelected = displaySelectedOption === index;
                 const isCorrect = feedback !== null && correctLane === index;
@@ -1120,27 +1182,12 @@ const MCQWithGame = ({
                     ref={(element) => { gateLabelRefs.current[index] = element; }}
                     className={className}
                     role="listitem"
-                    tabIndex={0}
                     data-coin-token="true"
                     data-answer-target="true"
                     data-gate-id={mapping.gateId}
                     data-option-id={mapping.optionId}
                     data-lane-id={mapping.laneId}
-                    aria-label={"Answer " + String(mapping.optionValue)}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      submitLaneAnswerFromTap(index);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter" && event.key !== " ") return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      submitLaneAnswerFromTap(index);
-                    }}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onPointerUp={(event) => event.stopPropagation()}
-                    onPointerCancel={(event) => event.stopPropagation()}
+                    aria-label={"Answer coin " + String(mapping.optionValue)}
                   >
                     <span className="mcq-game-coin-shine" aria-hidden="true" />
                     <span ref={(element) => { gateAnswerRefs.current[index] = element; }} className="mcq-game-gate-answer">
@@ -1155,6 +1202,11 @@ const MCQWithGame = ({
                 );
               })}
             </div>
+            {feedback === "correct" && (
+              <div key={"score-pop-" + String(questionKey)} className="mcq-game-score-pop" data-testid="mcq-game-score-pop" aria-hidden="true">
+                +1
+              </div>
+            )}
           </>
         )}
 
@@ -1203,7 +1255,7 @@ const MCQWithGame = ({
             <>
               <span className="mcq-game-topbar-divider mcq-game-topbar-divider--timer" aria-hidden="true" />
               <div
-                className={["mcq-game-topbar-stat", "mcq-game-topbar-stat--timer", timerLabel.startsWith("00:") || timerLabel === "0s" ? "is-low-time" : ""].filter(Boolean).join(" ")}
+                className={["mcq-game-topbar-stat", "mcq-game-topbar-stat--timer", isLowTimerLabel(timerLabel) ? "is-low-time" : ""].filter(Boolean).join(" ")}
                 aria-label={"Time remaining " + timerLabel}
               >
                 <Timer size={20} strokeWidth={2.6} aria-hidden="true" />
@@ -1257,7 +1309,7 @@ const MCQWithGame = ({
           onPointerCancel={(event) => event.stopPropagation()}
         >
           <div className="mcq-game-question-heading" aria-hidden="true">
-            <CarFront size={15} strokeWidth={2.6} />
+            <GraduationCap size={15} strokeWidth={2.6} />
             <span>NEON NITRO</span>
             <span className="mcq-game-question-heading-divider">/</span>
             <span className="mcq-game-question-heading-caption">MATH RACING</span>
@@ -1283,37 +1335,37 @@ const MCQWithGame = ({
         <div ref={controlsRef} className="mcq-game-controls" role="group" aria-label="Driving controls" data-testid="mcq-game-controls">
           <button
             type="button"
-            className={["mcq-game-control", "mcq-game-control--speed", boosting ? "is-active" : ""].filter(Boolean).join(" ")}
-            aria-label="Accelerate (hold)"
-            aria-pressed={boosting}
-            data-testid="mcq-game-accelerate"
-            disabled={speedControlDisabled}
-            onPointerDown={(event) => startControlPointer(event, "speed", 1)}
+            className={["mcq-game-control", "mcq-game-control--steer", "mcq-game-control--left", steeringDirection === -1 ? "is-active" : ""].filter(Boolean).join(" ")}
+            aria-label="Steer left"
+            aria-pressed={steeringDirection === -1}
+            data-testid="mcq-game-steer-left"
+            disabled={disabled || finalSubmitReady || !!feedback || phase !== "RUNNING" || submittedRef.current || !!rendererError}
+            onPointerDown={(event) => startControlPointer(event, "steering", -1)}
             onPointerUp={endControlPointer}
             onPointerCancel={endControlPointer}
             onLostPointerCapture={endControlPointer}
             onContextMenu={(event) => event.preventDefault()}
           >
-            <Gauge size={24} strokeWidth={2.4} aria-hidden="true" />
-            <span>SPEED</span>
-            <small>HOLD</small>
+            <ChevronLeft size={34} strokeWidth={3.2} aria-hidden="true" />
+            <span>LEFT</span>
           </button>
-          <div className="mcq-game-steering-controls" role="group" aria-label="Steering direction">
+          <div className="mcq-game-controls-right">
             <button
               type="button"
-              className={["mcq-game-control", "mcq-game-control--steer", "mcq-game-control--left", steeringDirection === -1 ? "is-active" : ""].filter(Boolean).join(" ")}
-              aria-label="Steer left"
-              aria-pressed={steeringDirection === -1}
-              data-testid="mcq-game-steer-left"
-              disabled={disabled || finalSubmitReady || !!feedback || phase !== "RUNNING" || submittedRef.current || !!rendererError}
-              onPointerDown={(event) => startControlPointer(event, "steering", -1)}
+              className={["mcq-game-control", "mcq-game-control--speed", boosting ? "is-active" : ""].filter(Boolean).join(" ")}
+              aria-label="Accelerate (hold)"
+              aria-pressed={boosting}
+              data-testid="mcq-game-accelerate"
+              disabled={speedControlDisabled}
+              onPointerDown={(event) => startControlPointer(event, "speed", 1)}
               onPointerUp={endControlPointer}
               onPointerCancel={endControlPointer}
               onLostPointerCapture={endControlPointer}
               onContextMenu={(event) => event.preventDefault()}
             >
-              <ArrowLeft size={25} strokeWidth={2.8} aria-hidden="true" />
-              <span>LEFT</span>
+              <Gauge size={18} strokeWidth={2.6} aria-hidden="true" />
+              <span>SPEED</span>
+              <small>HOLD</small>
             </button>
             <button
               type="button"
@@ -1328,7 +1380,7 @@ const MCQWithGame = ({
               onLostPointerCapture={endControlPointer}
               onContextMenu={(event) => event.preventDefault()}
             >
-              <ArrowRight size={25} strokeWidth={2.8} aria-hidden="true" />
+              <ChevronRight size={34} strokeWidth={3.2} aria-hidden="true" />
               <span>RIGHT</span>
             </button>
           </div>

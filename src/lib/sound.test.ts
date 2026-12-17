@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRacingAudioController, playRightAnswer, playWrong, playSubmit, playJump, playLanding } from './sound';
+import { createRacingAudioController, playCoinCollect, playRightAnswer, playWrong, playSubmit, playJump, playLanding } from './sound';
 import { MCQ_GAME_BASE_SPEED_MULTIPLIER, MCQ_GAME_MAX_SPEED_MULTIPLIER } from './mcqGamePhysics';
 
 const settingsState = vi.hoisted(() => ({ sound: true }));
@@ -221,11 +221,14 @@ it('creates one speed-responsive engine/wind loop, respects Sound OFF, pauses, a
     const baseOscillatorCount = priorOscillatorCounts.get(cueContext) ?? 0;
     playLanding();
     expect(cueContext.oscillators).toHaveLength(baseOscillatorCount + 4);
+    playCoinCollect();
+    expect(cueContext.oscillators).toHaveLength(baseOscillatorCount + 6);
 
     settingsState.sound = false;
     const mutedOscillatorCount = cueContext.oscillators.length;
     playJump();
     playLanding();
+    playCoinCollect();
     expect(cueContext.oscillators).toHaveLength(mutedOscillatorCount);
   } finally {
     controller.dispose();

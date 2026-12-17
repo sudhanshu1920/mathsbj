@@ -16,13 +16,26 @@ export const MCQ_GAME_COLLISION_Z = 0.75;
 export const MCQ_GAME_GATE_START_Z = -9.0;
 // Staggered answer gates create several contact windows before question timeout.
 export const MCQ_GAME_GATE_APPROACH_FRACTIONS = [0.52, 0.63, 0.74, 0.85] as const;
+// Side-by-side collectible coin row travels 80% of the nominal road span so all
+// four coins spawn clearly legible and reach the car cleanly before timeout.
+export const MCQ_GAME_COIN_ROW_APPROACH_FRACTION = 0.80;
 // A gate stays slightly beyond the contact plane before the next wave respawns.
 export const MCQ_GAME_GATE_CLEARANCE_Z = 0.45;
 export const MCQ_GAME_GATE_HALF_WIDTH = 0.6;
 export const MCQ_GAME_TRAVEL_DISTANCE = MCQ_GAME_COLLISION_Z - MCQ_GAME_GATE_START_Z;
+export const MCQ_GAME_COIN_ROW_START_Z = MCQ_GAME_COLLISION_Z - MCQ_GAME_TRAVEL_DISTANCE * MCQ_GAME_COIN_ROW_APPROACH_FRACTION;
 export const MCQ_GAME_DEFAULT_GATE_TRAVEL_DURATION_MS = 10_000;
 // Allows at most one short rendering-scheduler boundary when collision and timer expiry coincide.
 export const MCQ_GAME_COLLISION_DEADLINE_TOLERANCE_MS = 50;
+
+/**
+ * Spawns all four collectible answer coins side-by-side at the same starting
+ * road depth so every number stays comparable together throughout the approach.
+ */
+export function createMCQCoinRowStartZs(gateCount = 4): number[] {
+  const count = Number.isFinite(gateCount) ? Math.min(4, Math.max(0, Math.trunc(gateCount))) : 4;
+  return Array.from({ length: count }, () => MCQ_GAME_COIN_ROW_START_Z);
+}
 
 /**
  * Creates a stable per-question permutation of gate depths. All gates move at

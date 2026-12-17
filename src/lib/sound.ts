@@ -305,6 +305,13 @@ export const playCarBoost = () => {
     { f: 720, d: 0.08, t: 'sine', v: 0.32 },
   ], 0.036);
 };
+export const playCoinCollect = () => {
+  if (!enabled()) return;
+  playTones([
+    { f: 988, d: 0.055, t: 'sine', v: 0.55 },
+    { f: 1319, d: 0.09, t: 'triangle', v: 0.5 },
+  ], 0.042);
+};
 export const playSlice = () => { if (!enabled()) return; playTones([{ f: 1040, d: 0.035, t: 'sawtooth', v: 0.55 }, { f: 690, d: 0.07, t: 'triangle', v: 0.62 }], 0.045); };
 
 // Space Shooter cues are synthesized locally, reuse the app AudioContext, and respect Settings → Sound.
