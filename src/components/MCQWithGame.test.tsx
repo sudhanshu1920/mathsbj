@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MCQWithGame from "@/components/MCQWithGame";
 import {
   createMCQGateMappings,
-  createMCQGateApproachStartZs,
+  createMCQCoinRowStartZs,
+  MCQ_GAME_COIN_ROW_APPROACH_FRACTION,
   MCQ_GAME_COLLISION_Z,
   MCQ_GAME_GATE_START_Z,
   MCQ_GAME_TRAVEL_DISTANCE,
 } from "@/lib/mcqGamePhysics";
 import { createMCQ3DScene } from "@/lib/mcq3dRenderer";
-import { createRacingAudioController, playClick, playSwipe } from "@/lib/sound";
+import { createRacingAudioController, playCarBoost, playClick, playCoinCollect } from "@/lib/sound";
 import { getSettings, setSound } from "@/lib/settings";
 
 const racingAudioMocks = vi.hoisted(() => ({
@@ -19,8 +20,9 @@ const racingAudioMocks = vi.hoisted(() => ({
   pause: vi.fn(),
   resume: vi.fn(),
   dispose: vi.fn(),
+  playCarBoost: vi.fn(),
   playClick: vi.fn(),
-  playSwipe: vi.fn(),
+  playCoinCollect: vi.fn(),
 }));
 
 vi.mock("@/lib/sound", () => ({
@@ -31,8 +33,9 @@ vi.mock("@/lib/sound", () => ({
     resume: racingAudioMocks.resume,
     dispose: racingAudioMocks.dispose,
   })),
+  playCarBoost: racingAudioMocks.playCarBoost,
   playClick: racingAudioMocks.playClick,
-  playSwipe: racingAudioMocks.playSwipe,
+  playCoinCollect: racingAudioMocks.playCoinCollect,
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
@@ -184,7 +187,7 @@ function gameProps(overrides: Partial<ComponentProps<typeof MCQWithGame>> = {}) 
 describe("Full-screen continuous MCQ racing", () => {
   it("renders dedicated Speed, Left and Right controls in a fixed screen-space layout", () => {
     const view = render(<MCQWithGame {...gameProps()} />);
-    const stage = screen.getByRole("group", { name: /four answer lanes/i });
+    const stage = screen.getByRole("group", { name: /four answer coin lanes/i });
 
     expect(view.container.querySelectorAll(".mcq-game-controls")).toHaveLength(1);
     expect(screen.getByTestId("mcq-game-accelerate")).toHaveAttribute("aria-pressed", "false");
@@ -195,6 +198,7 @@ describe("Full-screen continuous MCQ racing", () => {
     expect(screen.getByRole("button", { name: "Steer right" })).toBeEnabled();
     expect(view.container.querySelector(".mcq-game-question-panel")).toBeInTheDocument();
     expect(view.container.querySelector(".mcq-game-question-heading")).toHaveTextContent("NEON NITRO");
+    expect(view.container.querySelector(".mcq-game-question-heading")).toHaveTextContent("MATH RACING");
     expect(view.container.querySelector(".mcq-game-ready-banner")).toHaveTextContent("GRID READY");
     expect(screen.getByText("14 × 2 = ?")).toBeInTheDocument();
     expect(stage).toHaveAttribute("data-swipe-ignore-back", "true");
@@ -277,83 +281,68 @@ describe("Full-screen continuous MCQ racing", () => {
     expect(view.container.querySelectorAll(".mcq-game-gate-label")).toHaveLength(4);
   });
 
-  it("submits once when an answer target is tapped and activates no driving control", () => {
+  it("never submits answer coins directly on tap, click, or key press (collision-only)", () => {
     const onSelectOption = vi.fn((_laneIndex: number, _optionValue: string | number, _gateId: string, _contactTimestampMs?: number) => true);
-    const mappings = createMCQGateMappings("q-1", options.map((option) => option.value));
     const view = render(<MCQWithGame {...gameProps({ onSelectOption })} />);
-    const gates = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label");
-    const gate = gates[1]!;
-    const stage = screen.getByRole("group", { name: /four answer lanes/i });
-    const laneReadout = view.container.querySelector("[data-testid='mcq-game-lane-readout']");
+    const coins = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label");
+    const coin = coins[1]!;
 
     expect(createRacingAudioController).toHaveBeenCalledTimes(1);
-    expect(gate).toHaveAttribute("role", "listitem");
-    fireEvent.pointerDown(gate, { pointerId: 5, button: 0, clientX: 80, clientY: 280 });
-    fireEvent.pointerUp(gate, { pointerId: 5, button: 0, clientX: 80, clientY: 280 });
+    expect(coin).toHaveAttribute("role", "listitem");
+    expect(coin).not.toHaveAttribute("tabindex");
+
+    fireEvent.pointerDown(coin, { pointerId: 5, button: 0, clientX: 80, clientY: 280 });
+    fireEvent.pointerUp(coin, { pointerId: 5, button: 0, clientX: 80, clientY: 280 });
+    fireEvent.click(coin);
+    fireEvent.keyDown(coin, { key: "Enter" });
+    fireEvent.keyDown(coin, { key: " " });
+
     expect(onSelectOption).not.toHaveBeenCalled();
+    expect(playCoinCollect).not.toHaveBeenCalled();
     expect(screen.getByTestId("mcq-game-accelerate")).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByTestId("mcq-game-steer-left")).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByTestId("mcq-game-steer-right")).toHaveAttribute("aria-pressed", "false");
+  });
 
-    fireEvent.click(gate);
-    fireEvent.click(gate);
+  it("supports swipe left/right and A/D/P keyboard controls within road boundaries", () => {
+    const onPauseChange = vi.fn();
+    const view = render(<MCQWithGame {...gameProps({ onPauseChange })} />);
+    const stage = screen.getByRole("group", { name: /four answer coin lanes/i });
+    const laneReadout = screen.getByTestId("mcq-game-lane-readout");
 
-    expect(onSelectOption).toHaveBeenCalledTimes(1);
-    expect(onSelectOption.mock.calls[0]?.slice(0, 3)).toEqual([1, "28", mappings[1]!.gateId]);
-    expect(onSelectOption.mock.calls[0]?.[3]).toBeUndefined();
-    expect(gate).toHaveClass("mcq-game-gate--selected");
     expect(laneReadout).toHaveTextContent("Lane 2");
-    expect(playSwipe).toHaveBeenCalledTimes(1);
-    expect(racingAudioMocks.unlock).toHaveBeenCalledTimes(1);
-    expect(stage).toBeInTheDocument();
+    fireEvent.pointerDown(stage, { pointerId: 91, button: 0, clientX: 200, clientY: 400 });
+    fireEvent.pointerMove(stage, { pointerId: 91, clientX: 120, clientY: 404 });
+    fireEvent.pointerUp(stage, { pointerId: 91, clientX: 120, clientY: 404 });
+    expect(laneReadout).toHaveTextContent("Lane 1");
+
+    // Clamps against the left edge.
+    fireEvent.keyDown(stage, { key: "a" });
+    expect(laneReadout).toHaveTextContent("Lane 1");
+
+    // Steps cleanly right with D key.
+    fireEvent.keyDown(stage, { key: "D" });
+    expect(laneReadout).toHaveTextContent("Lane 2");
+
+    // P toggles pause/resume.
+    fireEvent.keyDown(stage, { key: "p" });
+    expect(onPauseChange).toHaveBeenNthCalledWith(1, true);
+    fireEvent.keyDown(stage, { key: "P" });
+    expect(onPauseChange).toHaveBeenNthCalledWith(2, false);
+    view.unmount();
   });
 
-  it("glides the car toward the tapped lane while the race keeps moving", () => {
-    const raf = installAnimationFrameQueue();
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    const onSelectOption = vi.fn((_laneIndex: number, _optionValue: string | number, _gateId: string, _contactTimestampMs?: number) => true);
-    const view = render(<MCQWithGame {...gameProps({ durationMs: 30_000, onSelectOption })} />);
-    const scene = vi.mocked(createMCQ3DScene).mock.results[0]?.value;
-    const renderer = scene!.render as unknown as ReturnType<typeof vi.fn>;
-    const gate = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label")[3]!;
+  it("highlights low countdown seconds and displays a floating +1 pop on correct feedback", () => {
+    const view = render(<MCQWithGame {...gameProps({ timerLabel: "5s", feedback: "correct", selectedOption: 1 })} />);
+    expect(view.container.querySelector(".mcq-game-topbar-stat--timer")).toHaveClass("is-low-time");
+    expect(screen.getByTestId("mcq-game-score-pop")).toHaveTextContent("+1");
 
-    try {
-      raf.advance(0);
-      const startingCarX = (renderer.mock.calls.at(-1)?.[0] as { carX: number }).carX;
-      expect(startingCarX).toBeCloseTo(-1.15, 2);
-      fireEvent.click(gate);
-      expect(onSelectOption).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId("mcq-game-lane-readout")).toHaveTextContent("Lane 4");
-
-      raf.advance(50);
-      const earlyCarX = (renderer.mock.calls.at(-1)?.[0] as { carX: number }).carX;
-      expect(earlyCarX).toBeGreaterThan(startingCarX);
-      expect(earlyCarX).toBeLessThan(3.45);
-      for (let timestamp = 100; timestamp <= 500; timestamp += 50) raf.advance(timestamp);
-      const settledCarX = (renderer.mock.calls.at(-1)?.[0] as { carX: number }).carX;
-      expect(settledCarX).toBeCloseTo(3.45, 1);
-      expect(onSelectOption).toHaveBeenCalledTimes(1);
-    } finally {
-      view.unmount();
-      raf.restore();
-    }
+    view.rerender(<MCQWithGame {...gameProps({ timerLabel: "9s", feedback: null, selectedOption: null })} />);
+    expect(view.container.querySelector(".mcq-game-topbar-stat--timer")).not.toHaveClass("is-low-time");
+    expect(screen.queryByTestId("mcq-game-score-pop")).not.toBeInTheDocument();
   });
 
-  it("supports keyboard activation on answer targets without double submission", () => {
-    const onSelectOption = vi.fn((_laneIndex: number, _optionValue: string | number, _gateId: string, _contactTimestampMs?: number) => true);
-    const mappings = createMCQGateMappings("q-1", options.map((option) => option.value));
-    const view = render(<MCQWithGame {...gameProps({ onSelectOption })} />);
-    const gate = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label")[0]!;
-
-    fireEvent.keyDown(gate, { key: "Enter" });
-    fireEvent.keyDown(gate, { key: " " });
-    fireEvent.click(gate);
-
-    expect(onSelectOption).toHaveBeenCalledTimes(1);
-    expect(onSelectOption.mock.calls[0]?.slice(0, 3)).toEqual([0, "26", mappings[0]!.gateId]);
-  });
-
-  it("keeps answer-target taps separate from the whole-test Submit action", () => {
+  it("keeps coin clicks separate from the whole-test Submit action", () => {
     const onSelectOption = vi.fn((_laneIndex: number, _optionValue: string | number, _gateId: string, _contactTimestampMs?: number) => true);
     const onFinalSubmit = vi.fn();
     const view = render(<MCQWithGame {...gameProps({ onSelectOption, onFinalSubmit })} />);
@@ -364,10 +353,9 @@ describe("Full-screen continuous MCQ racing", () => {
     expect(onSelectOption).not.toHaveBeenCalled();
     expect(onFinalSubmit).not.toHaveBeenCalled();
 
-    const gate = view.container.querySelector('[data-option-id]') as HTMLElement;
-    fireEvent.click(gate);
-    fireEvent.click(gate);
-    expect(onSelectOption).toHaveBeenCalledTimes(1);
+    const coin = view.container.querySelector('[data-option-id]') as HTMLElement;
+    fireEvent.click(coin);
+    expect(onSelectOption).not.toHaveBeenCalled();
     expect(onFinalSubmit).not.toHaveBeenCalled();
     expect(submit).toBeDisabled();
   });
@@ -399,26 +387,6 @@ describe("Full-screen continuous MCQ racing", () => {
     expect(onFinalSubmit).not.toHaveBeenCalled();
   });
 
-  it("releases the tap submission lock when the quiz engine rejects a selection", () => {
-    let accept = false;
-    const onSelectOption = vi.fn((_laneIndex: number, _optionValue: string | number, _gateId: string, _contactTimestampMs?: number) => accept);
-    const view = render(<MCQWithGame {...gameProps({ onSelectOption })} />);
-    const gate = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label")[1]!;
-
-    fireEvent.click(gate);
-    fireEvent.click(gate);
-    expect(onSelectOption).toHaveBeenCalledTimes(2);
-    expect(gate).not.toHaveClass("mcq-game-gate--selected");
-    expect(screen.getByTestId("mcq-game-lane-readout")).toHaveTextContent("Lane 2");
-    expect(screen.getByTestId("mcq-game-steer-left")).toBeEnabled();
-
-    accept = true;
-    fireEvent.click(gate);
-    fireEvent.click(gate);
-    expect(onSelectOption).toHaveBeenCalledTimes(3);
-    expect(gate).toHaveClass("mcq-game-gate--selected");
-  });
-
   it("restores automatic collision handling after the quiz engine rejects a selection", () => {
     const raf = installAnimationFrameQueue();
     let now = 0;
@@ -437,29 +405,27 @@ describe("Full-screen continuous MCQ racing", () => {
       return true;
     });
     const mappings = createMCQGateMappings("q-1", options.map((option) => option.value));
-    const view = render(<MCQWithGame {...gameProps({ onSelectOption })} />);
+    const view = render(<MCQWithGame {...gameProps({ durationMs: 1_500, onSelectOption })} />);
     const left = screen.getByTestId("mcq-game-steer-left");
     const right = screen.getByTestId("mcq-game-steer-right");
 
     try {
-      // Hold LEFT until the first real gate collision is rejected.
+      // Hold LEFT until the first real coin collision (1.2s) is rejected.
       fireEvent.pointerDown(left, { pointerId: 31, pointerType: "touch", button: 0 });
       now = 40;
-      for (let timestamp = 0; timestamp <= 1_100; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 0; timestamp <= 1_250; timestamp += 50) raf.advance(timestamp);
 
       expect(onSelectOption).toHaveBeenCalledTimes(1);
       expect(onSelectOption.mock.calls[0].slice(0, 3)).toEqual([0, "26", mappings[0].gateId]);
       expect(onSelectOption.mock.calls[0][3]).toEqual(expect.any(Number));
+      expect(playCoinCollect).toHaveBeenCalledTimes(1);
 
-      // The rejected commit releases that control. Steering RIGHT must still work
-      // and a fresh contact on the next target must be accepted.
+      // Steer right into Lane 2 and wait for the recycled coin row to arrive.
       fireEvent.pointerDown(right, { pointerId: 32, pointerType: "touch", button: 0 });
       now = 80;
-      // Steer back toward the intended gate, then release so the car does not
-      // continue through adjacent lanes while the next target approaches.
-      for (let timestamp = 1_150; timestamp <= 1_500; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 1_300; timestamp <= 1_700; timestamp += 50) raf.advance(timestamp);
       fireEvent.pointerUp(right, { pointerId: 32, pointerType: "touch" });
-      for (let timestamp = 1_550; timestamp <= 4_650; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 1_750; timestamp <= 2_600; timestamp += 50) raf.advance(timestamp);
 
       expect(onSelectOption).toHaveBeenCalledTimes(2);
       expect(onSelectOption.mock.calls[1].slice(0, 3)).toEqual([1, "28", mappings[1].gateId]);
@@ -486,6 +452,7 @@ describe("Full-screen continuous MCQ racing", () => {
       fireEvent.pointerDown(right, { pointerId: 2, pointerType: "touch", button: 0 });
       expect(speed).toHaveAttribute("aria-pressed", "true");
       expect(right).toHaveAttribute("aria-pressed", "true");
+      expect(playCarBoost).toHaveBeenCalledTimes(1);
 
       for (let timestamp = 0; timestamp <= 400; timestamp += 50) raf.advance(timestamp);
       const bothActiveFrame = renderer.mock.calls.at(-1)?.[0] as { carX: number };
@@ -673,23 +640,23 @@ describe("Full-screen continuous MCQ racing", () => {
     }
   });
 
-  it("submits the exact fixed gate entered by the car and reuses the existing 3D scene", () => {
+  it("submits the exact coin collided by the car and reuses the existing 3D scene", () => {
     const raf = installAnimationFrameQueue();
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const onSelectOption = vi.fn();
     const firstMappings = createMCQGateMappings("q-1", options.map((option) => option.value));
-    const view = render(<MCQWithGame {...gameProps({ onSelectOption })} />);
+    const view = render(<MCQWithGame {...gameProps({ durationMs: 1_500, onSelectOption })} />);
     const left = screen.getByTestId("mcq-game-steer-left");
 
     try {
       const labels = Array.from(view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label"));
       const initialPositions = labels.map((element) => element.style.transform);
 
-      // Hold LEFT through the lane-0 gate's actual contact plane.
+      // Hold LEFT through the lane-0 coin's actual contact plane (1.2s).
       fireEvent.pointerDown(left, { pointerId: 4, pointerType: "touch", button: 0 });
       now = 40;
-      for (let timestamp = 0; timestamp <= 1_150; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 0; timestamp <= 1_250; timestamp += 50) raf.advance(timestamp);
 
       const approachingPositions = labels.map((element) => element.style.transform);
       expect(approachingPositions).not.toEqual(initialPositions);
@@ -710,6 +677,7 @@ describe("Full-screen continuous MCQ racing", () => {
         questionLabel: <p>18 + 9 = ?</p>,
         options: secondOptions,
         correctAnswer: "27",
+        durationMs: 1_500,
         onSelectOption,
       })} />);
 
@@ -721,21 +689,18 @@ describe("Full-screen continuous MCQ racing", () => {
       const renderSpy = scene!.render as unknown as ReturnType<typeof vi.fn>;
       const secondWaveFrame = renderSpy.mock.calls[renderSpy.mock.calls.length - 1]?.[0] as { gateZs: number[] };
       expect(secondWaveFrame).toBeDefined();
-      expect(new Set(secondWaveFrame.gateZs).size).toBe(4);
+      expect(secondWaveFrame.gateZs).toEqual(createMCQCoinRowStartZs(4));
       expect(Array.from(view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label"))
         .every((node) => (node.dataset.gateId || "").includes(encodeURIComponent("q-2")))).toBe(true);
       expect(createMCQ3DScene).toHaveBeenCalledTimes(1);
 
-      // Question change invalidates the old pointer/collision identity. A new RIGHT
-      // hold steers to lane 2 for the second question through the same WebGL scene.
+      // Question change resets the coin wave. Steer RIGHT from Lane 0 into Lane 1 and collide at 1.2s.
       const right = screen.getByTestId("mcq-game-steer-right");
       fireEvent.pointerDown(right, { pointerId: 5, pointerType: "touch", button: 0 });
       now = 80;
-      // Starting at the left boundary, use a short held correction into lane 2,
-      // then release so continuous steering does not carry the car past the target.
-      for (let timestamp = 1_200; timestamp <= 1_550; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 1_300; timestamp <= 1_700; timestamp += 50) raf.advance(timestamp);
       fireEvent.pointerUp(right, { pointerId: 5, pointerType: "touch" });
-      for (let timestamp = 1_600; timestamp <= 3_900; timestamp += 50) raf.advance(timestamp);
+      for (let timestamp = 1_750; timestamp <= 2_550; timestamp += 50) raf.advance(timestamp);
       const nextMapping = createMCQGateMappings("q-2", secondOptions.map((option) => option.value))[1];
       expect(onSelectOption).toHaveBeenCalledTimes(2);
       expect(onSelectOption.mock.calls[1].slice(0, 3)).toEqual([1, "27", nextMapping.gateId]);
@@ -749,7 +714,7 @@ describe("Full-screen continuous MCQ racing", () => {
     }
   });
 
-  it("stages answer targets at different depths and consumes missed gates without submitting", () => {
+  it("spawns all four golden answer coins side-by-side and clears missed coins after passing", () => {
     const raf = installAnimationFrameQueue();
     const onSelectOption = vi.fn();
     const view = render(<MCQWithGame {...gameProps({
@@ -764,17 +729,24 @@ describe("Full-screen continuous MCQ racing", () => {
         gateZs: number[];
         gateActive: boolean[];
       };
-      expect(initialFrame.gateZs).toEqual(createMCQGateApproachStartZs("q-depth-wave"));
-      expect(new Set(initialFrame.gateZs).size).toBe(4);
+      expect(initialFrame.gateZs).toEqual(createMCQCoinRowStartZs(4));
+      expect(new Set(initialFrame.gateZs).size).toBe(1);
       expect(initialFrame.gateActive).toEqual([true, true, true, true]);
 
-      for (let timestamp = 0; timestamp <= 700; timestamp += 50) raf.advance(timestamp);
-      const laterFrame = renderer.mock.calls[renderer.mock.calls.length - 1]?.[0] as {
+      for (let timestamp = 0; timestamp <= 500; timestamp += 50) raf.advance(timestamp);
+      const midFrame = renderer.mock.calls[renderer.mock.calls.length - 1]?.[0] as {
         gateZs: number[];
         gateActive: boolean[];
       };
-      expect(laterFrame.gateZs).not.toEqual(initialFrame.gateZs);
-      expect(laterFrame.gateActive.filter(Boolean)).toHaveLength(3);
+      expect(midFrame.gateZs[0]).toBeGreaterThan(initialFrame.gateZs[0]);
+      expect(new Set(midFrame.gateZs).size).toBe(1);
+      expect(midFrame.gateActive).toEqual([true, true, true, true]);
+
+      for (let timestamp = 550; timestamp <= 1_000; timestamp += 50) raf.advance(timestamp);
+      const laterFrame = renderer.mock.calls[renderer.mock.calls.length - 1]?.[0] as {
+        gateActive: boolean[];
+      };
+      expect(laterFrame.gateActive.filter(Boolean)).toHaveLength(0);
       expect(onSelectOption).not.toHaveBeenCalled();
     } finally {
       view.unmount();
@@ -829,13 +801,12 @@ describe("Full-screen continuous MCQ racing", () => {
     }
   });
 
-  it("submits each gate at its own configured physical contact time", () => {
+  it("submits each coin at its configured physical contact time", () => {
     const raf = installAnimationFrameQueue();
     const onSelectOption = vi.fn();
     const questionKey = "q-timed";
     const durationMs = 1_500;
-    const gateStartZ = createMCQGateApproachStartZs(questionKey)[1];
-    const expectedContactMs = (MCQ_GAME_COLLISION_Z - gateStartZ) / MCQ_GAME_TRAVEL_DISTANCE * durationMs;
+    const expectedContactMs = MCQ_GAME_COIN_ROW_APPROACH_FRACTION * durationMs;
     const view = render(<MCQWithGame {...gameProps({ questionKey, durationMs, onSelectOption })} />);
     const scene = vi.mocked(createMCQ3DScene).mock.results[0]?.value;
     const renderer = scene!.render as unknown as ReturnType<typeof vi.fn>;
@@ -870,8 +841,7 @@ describe("Full-screen continuous MCQ racing", () => {
     const questionKey = "q-dropped-frame";
     const durationMs = 1_000;
     const mappings = createMCQGateMappings(questionKey, options.map((option) => option.value));
-    const targetStartZ = createMCQGateApproachStartZs(questionKey)[1];
-    const expectedContactMs = (MCQ_GAME_COLLISION_Z - targetStartZ) / MCQ_GAME_TRAVEL_DISTANCE * durationMs;
+    const expectedContactMs = MCQ_GAME_COIN_ROW_APPROACH_FRACTION * durationMs;
     const view = render(<MCQWithGame {...gameProps({ questionKey, durationMs, onSelectOption })} />);
     const scene = vi.mocked(createMCQ3DScene).mock.results[0]?.value;
     const renderer = scene!.render as unknown as ReturnType<typeof vi.fn>;

@@ -8,6 +8,8 @@ import {
   MCQ_GAME_TRAVEL_DISTANCE,
   MCQ_GAME_GATE_APPROACH_FRACTIONS,
   MCQ_GAME_DEFAULT_GATE_TRAVEL_DURATION_MS,
+  MCQ_GAME_COIN_ROW_START_Z,
+  MCQ_GAME_COIN_ROW_APPROACH_FRACTION,
   resolveMCQGameGateTravelDurationMs,
   isMCQGameCollisionWithinDeadline,
   MCQ_GAME_GATE_HALF_WIDTH,
@@ -17,6 +19,7 @@ import {
   classifySteeringGesture,
   createMCQGateMappings,
   createMCQGateApproachStartZs,
+  createMCQCoinRowStartZs,
   detectSweptGateCollision,
   getSweptLaneGateContactFraction,
   advanceMCQGameSpeed,
@@ -258,5 +261,18 @@ describe("3D MCQ racing steering and collision physics", () => {
       gateX: MCQ_GAME_LANE_X[1], carHalfWidth: MCQ_GAME_CAR_HALF_WIDTH,
       gateHalfWidth: MCQ_GAME_GATE_HALF_WIDTH,
     })).toBe(false);
+  });
+
+  it("spawns side-by-side golden coins together at the configured approach depth", () => {
+    const row = createMCQCoinRowStartZs(4);
+    expect(row).toHaveLength(4);
+    expect(row.every((z) => z === MCQ_GAME_COIN_ROW_START_Z)).toBe(true);
+    expect((MCQ_GAME_COLLISION_Z - MCQ_GAME_COIN_ROW_START_Z) / MCQ_GAME_TRAVEL_DISTANCE)
+      .toBeCloseTo(MCQ_GAME_COIN_ROW_APPROACH_FRACTION, 8);
+    expect(createMCQCoinRowStartZs(2)).toHaveLength(2);
+    expect(createMCQCoinRowStartZs(9)).toHaveLength(4);
+    expect(createMCQCoinRowStartZs(-3)).toHaveLength(0);
+    expect(MCQ_GAME_COIN_ROW_START_Z).toBeGreaterThan(MCQ_GAME_GATE_START_Z);
+    expect(MCQ_GAME_COIN_ROW_START_Z).toBeLessThan(MCQ_GAME_COLLISION_Z);
   });
 });

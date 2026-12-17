@@ -264,14 +264,23 @@ describe("Quiz Arena MCQ with Game mode", () => {
       const laneReadout = view.container.querySelector("[data-testid='mcq-game-lane-readout']");
       expect(laneReadout).toHaveTextContent("Lane 2");
 
+      // Pure coin-collection mode: tapping/clicking a coin never submits directly.
       fireEvent.pointerDown(initialTargets[3], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
       fireEvent.pointerUp(initialTargets[3], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
+      fireEvent.click(initialTargets[3]);
+      fireEvent.click(initialTargets[3]);
       expect(getProcessedAnswers(view.container)).toBe(0);
-      fireEvent.click(initialTargets[3]);
-      fireEvent.click(initialTargets[3]);
 
-      expect(getProcessedAnswers(view.container)).toBe(1);
+      // Drive the car right into Lane 4 and let the side-by-side coin row collide.
+      const right = screen.getByTestId("mcq-game-steer-right");
+      fireEvent.pointerDown(right, { pointerId: 9, pointerType: "touch", button: 0 });
+      raf.advanceBy(950, 50);
+      fireEvent.pointerUp(right, { pointerId: 9, pointerType: "touch" });
       expect(laneReadout).toHaveTextContent("Lane 4");
+      expect(getProcessedAnswers(view.container)).toBe(0);
+
+      raf.advanceBy(3_150, 50);
+      expect(getProcessedAnswers(view.container)).toBe(1);
       expect(initialTargets[3]!.className).toMatch(/mcq-game-gate--(selected|correct|wrong)/);
       expect(view.container.querySelector(".mcq-game-feedback")).toBeInTheDocument();
       expect(rendererMocks.createMCQ3DScene).toHaveBeenCalledTimes(1);
@@ -281,8 +290,6 @@ describe("Quiz Arena MCQ with Game mode", () => {
       const framesBeforeFeedback = renderer.mock.calls.length;
       raf.advanceBy(120, 40);
       expect(renderer.mock.calls.length).toBeGreaterThan(framesBeforeFeedback);
-      const glideFrame = renderer.mock.calls.at(-1)?.[0] as { carX: number };
-      expect(glideFrame.carX).toBeGreaterThan(-1.15);
 
       const submit = screen.getByTestId("mcq-game-submit");
       expect(submit).toBeDisabled();
@@ -374,7 +381,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
     } finally { view.unmount(); }
   });
 
-  it("automatically submits once after the final tapped car answer is recorded", async () => {
+  it("automatically submits once after the final collided car answer is recorded", async () => {
     const raf = installAnimationFrameQueue();
     vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const onQuizFinish = vi.fn();
@@ -390,8 +397,8 @@ describe("Quiz Arena MCQ with Game mode", () => {
         expect(screen.getByTestId("mcq-game-submit")).toBeDisabled();
         const before = getProcessedAnswers(view.container);
 
-        fireEvent.click(targets[1]!);
-        fireEvent.click(targets[1]!);
+        // Advance until the side-by-side golden coin wave hits the player's lane (~4s on a 5s timer).
+        raf.advanceBy(4_150, 50);
         expect(getProcessedAnswers(view.container)).toBe(before + 1);
 
         if (question < 10) {
@@ -404,8 +411,8 @@ describe("Quiz Arena MCQ with Game mode", () => {
             expect(screen.getByRole("button", { name: "Play Again" })).toBeInTheDocument();
           });
           expect(view.container.querySelector(".quiz-screen--results")).toBeInTheDocument();
-          expect(screen.getByTestId("car-game-results-grid")).toBeInTheDocument();
           expect(view.container.querySelector(".quiz-results-card--car")).toBeInTheDocument();
+          expect(screen.getByTestId("car-game-results-grid")).toBeInTheDocument();
           expect(view.container.querySelector(".car-results-kicker")).toHaveTextContent("RACE COMPLETE");
           expect(onQuizFinish).toHaveBeenCalledTimes(1);
         }
