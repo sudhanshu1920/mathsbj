@@ -1,5 +1,6 @@
 import {
   MCQ_GAME_CAR_CENTER_Z,
+  MCQ_GAME_COIN_ROW_START_Z,
   MCQ_GAME_GATE_START_Z,
   MCQ_GAME_LANE_X,
   MCQ_GAME_MAX_SPEED_MULTIPLIER,
@@ -751,9 +752,24 @@ function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   builder.addBox(0, 1.4, -53, 110, 2.2, 0.2, theme.fog);
   builder.addBox(0, 0.15, -47.5, 68, 0.10, 0.12, theme.railGlow);
 
-  // Subtle decorative hot-air balloon far left (reference image accent).
-  builder.addCylinderZ(-13.8, 7.4, -34.5, 0.72, 0.55, [0.95, 0.22, 0.28], [0.98, 0.96, 0.94], 12);
-  builder.addBox(-13.8, 6.42, -34.5, 0.22, 0.22, 0.22, [0.46, 0.28, 0.16]);
+  // Subtle wet-highway reflection sheen strips under the lanes (zero extra draw calls).
+  builder.addBox(-3.45, -0.072, -14, 1.35, 0.012, 76, [0.11, 0.20, 0.34]);
+  builder.addBox(-1.15, -0.072, -14, 1.35, 0.012, 76, [0.10, 0.16, 0.28]);
+  builder.addBox(1.15, -0.072, -14, 1.35, 0.012, 76, [0.10, 0.16, 0.28]);
+  builder.addBox(3.45, -0.072, -14, 1.35, 0.012, 76, [0.11, 0.20, 0.34]);
+
+  // Decorative hot-air balloon with striped body and basket cords (far left horizon).
+  builder.addCylinderZ(-13.8, 7.55, -34.5, 0.80, 0.58, [0.96, 0.22, 0.28], [0.99, 0.96, 0.94], 12);
+  builder.addCylinderZ(-13.8, 7.55, -34.2, 0.44, 0.10, [0.95, 0.18, 0.24], [0.96, 0.24, 0.30], 10);
+  builder.addBox(-13.94, 6.68, -34.5, 0.04, 0.36, 0.04, [0.68, 0.54, 0.36]);
+  builder.addBox(-13.66, 6.68, -34.5, 0.04, 0.36, 0.04, [0.68, 0.54, 0.36]);
+  builder.addBox(-13.8, 6.38, -34.5, 0.28, 0.24, 0.24, [0.46, 0.28, 0.16]);
+
+  // Stylized rocky cliff waterfall on the right horizon matching the Neon Nitro backdrop.
+  builder.addBox(18.6, 2.35, -32.0, 4.6, 5.1, 4.0, [0.13, 0.22, 0.36]);
+  builder.addBox(16.9, 2.15, -29.8, 1.35, 4.4, 0.28, [0.34, 0.78, 1.0]);
+  builder.addBox(16.9, 2.0, -29.66, 0.55, 4.2, 0.12, [0.82, 0.96, 1.0]);
+  builder.addBox(16.9, 0.02, -29.0, 2.6, 0.32, 1.6, [0.74, 0.93, 1.0]);
 
   // Moon/sun glow disc on upper right.
   builder.addCone(13.2, 9.5, -40.5, 1.65, 0.04, theme.skyHorizon, 18);
@@ -1006,7 +1022,8 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
   let cssWidth = 0;
   let cssHeight = 0;
   let disposed = false;
-  let adaptiveRenderScale = 1;
+  // Cap initial resolution slightly on high-DPR tablets so WebGL stays locked at 60fps.
+  let adaptiveRenderScale = typeof window !== "undefined" && (window.devicePixelRatio || 1) >= 2 ? 0.85 : 1;
   let lastRenderTimestamp = 0;
   let smoothedFrameMs = 16.7;
   let lastQualityAdjustmentAt = 0;
@@ -1226,7 +1243,11 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
         const isActive = gateActive?.[index] !== false;
         if (!isActive) continue;
         const isSelected = selectedLane === index;
-        const coinScale = isSelected ? selectedPulse : 1;
+        const emergeProgress = reducedMotion
+          ? 1
+          : Math.min(1, Math.max(0, (resolvedGateZ - MCQ_GAME_COIN_ROW_START_Z) / 1.4));
+        const spawnScale = 0.72 + emergeProgress * 0.28;
+        const coinScale = (isSelected ? selectedPulse : 1) * spawnScale;
         const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
         let tint: Color = COIN_IDLE_TINT;
         let haloTint: Color = COIN_IDLE_TINT;

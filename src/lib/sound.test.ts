@@ -94,6 +94,23 @@ describe('correct-answer sound', () => {
     playSubmit();
     expect(audio.play).toHaveBeenCalledTimes(1);
   });
+
+  it('preloads bundled quiz audio cues safely when sound is enabled', async () => {
+    vi.resetModules();
+    const loadSpy = vi.fn();
+    class LoadableMockAudio extends MockAudio {
+      load = loadSpy;
+    }
+    vi.stubGlobal('Audio', LoadableMockAudio);
+    const freshSound = await import('./sound');
+    freshSound.preloadQuizAudioCues();
+    expect(loadSpy).toHaveBeenCalledTimes(3);
+
+    loadSpy.mockClear();
+    settingsState.sound = false;
+    freshSound.preloadQuizAudioCues();
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
 });
 
 class MockAudioParam {

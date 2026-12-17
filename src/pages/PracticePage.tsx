@@ -1616,63 +1616,77 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
 
       setFeedback(isCorrect ? 'correct' : 'wrong');
       markInteraction();
-      // Sound + vibration micro-feedback
+      const isCarGame = config.mode === 'game' && selectedGameVariant === 'car';
+      const newStreakCount = isCorrect ? score.correct + 1 : 0;
+      const bonus = isCorrect && newStreakCount > 0 && newStreakCount % 5 === 0 ? 1 : 0;
+      const topicId = config.topics.length === 1 ? config.topics[0].id : 'mixed';
+      // Audio runs synchronously on preloaded cues; avoid stalling the car collision frame
+      // with binder vibration IPC, localStorage writes, or background stats listeners.
       try {
-        const settings = getSettings();
-        if (settings.vibration && 'vibrate' in navigator) {
-          // light=correct, medium=wrong, pulse=streak milestone
-          const willMilestone = isCorrect && (score.correct + 1) % 5 === 0;
-          if (willMilestone) navigator.vibrate([15, 40, 15, 40, 25]);
-          else navigator.vibrate(isCorrect ? 18 : [12, 50, 12]);
-        }
         if (isCorrect) {
           playRightAnswer();
         } else {
           playWrong();
         }
       } catch {
-        // Audio/vibration feedback is non-critical.
+        // Audio feedback is non-critical.
       }
-      // Save result for all topics
-      const topicId = config.topics.length === 1 ? config.topics[0].id : 'mixed';
-      saveResult(topicId, isCorrect, { notify: false });
-      // Streak bonus: +1 every 5 in a row correct
-      const newStreakCount = isCorrect ? score.correct + 1 : 0;
-      const bonus = isCorrect && newStreakCount > 0 && newStreakCount % 5 === 0 ? 1 : 0;
-      try {
-        recordAnswer(isCorrect, bonus, { notify: false });
-      } finally {
-        // Refresh readers once both independent local records have been attempted.
-        window.dispatchEvent(new CustomEvent('analytics-updated'));
-      }
-
-      // XP system
-      if (isCorrect) {
-        const gain = awardCorrectXP(newStreakCount);
-        xpPopId.current += 1;
-        setXpPop({ id: xpPopId.current, amount: gain.total, bonus: gain.bonus });
-        setSessionXP((p) => p + gain.total);
-        if (gain.leveledUp) {
-          setLevelUp(gain.newLevel);
-          try {
-            playLevelUp();
-            const settings = getSettings();
-            if (settings.vibration && 'vibrate' in navigator) navigator.vibrate([20, 30, 20, 30, 60]);
-          } catch {
-            // Audio/vibration feedback is non-critical.
+      const commitAnswerSideEffects = () => {
+        try {
+          const settings = getSettings();
+          if (settings.vibration && 'vibrate' in navigator) {
+            const willMilestone = isCorrect && (score.correct + 1) % 5 === 0;
+            if (willMilestone) navigator.vibrate([15, 40, 15, 40, 25]);
+            else navigator.vibrate(isCorrect ? 18 : [12, 50, 12]);
           }
-          if (levelUpTimerRef.current) clearTimeout(levelUpTimerRef.current);
-          levelUpTimerRef.current = setTimeout(() => {
-            levelUpTimerRef.current = undefined;
-            setLevelUp(null);
-            acknowledgeLevel();
-          }, 1400);
+        } catch {
+          // Vibration feedback is non-critical.
         }
-        if (xpPopTimerRef.current) clearTimeout(xpPopTimerRef.current);
-        xpPopTimerRef.current = setTimeout(() => {
-          xpPopTimerRef.current = undefined;
-          setXpPop((p) => (p && p.id === xpPopId.current ? null : p));
-        }, 700);
+        saveResult(topicId, isCorrect, { notify: false });
+        try {
+          recordAnswer(isCorrect, bonus, { notify: false });
+        } finally {
+          // Refresh readers once both independent local records have been attempted.
+          window.dispatchEvent(new CustomEvent('analytics-updated'));
+        }
+        if (isCorrect) {
+          const gain = awardCorrectXP(newStreakCount);
+          setSessionXP((p) => p + gain.total);
+          if (!isCarGame) {
+            xpPopId.current += 1;
+            setXpPop({ id: xpPopId.current, amount: gain.total, bonus: gain.bonus });
+            if (xpPopTimerRef.current) clearTimeout(xpPopTimerRef.current);
+            xpPopTimerRef.current = setTimeout(() => {
+              xpPopTimerRef.current = undefined;
+              setXpPop((p) => (p && p.id === xpPopId.current ? null : p));
+            }, 700);
+          }
+          if (gain.leveledUp) {
+            if (isCarGame) {
+              acknowledgeLevel();
+            } else {
+              setLevelUp(gain.newLevel);
+              try {
+                playLevelUp();
+                const settings = getSettings();
+                if (settings.vibration && 'vibrate' in navigator) navigator.vibrate([20, 30, 20, 30, 60]);
+              } catch {
+                // Audio/vibration feedback is non-critical.
+              }
+              if (levelUpTimerRef.current) clearTimeout(levelUpTimerRef.current);
+              levelUpTimerRef.current = setTimeout(() => {
+                levelUpTimerRef.current = undefined;
+                setLevelUp(null);
+                acknowledgeLevel();
+              }, 1400);
+            }
+          }
+        }
+      };
+      if (isCarGame) {
+        setTimeout(commitAnswerSideEffects, 0);
+      } else {
+        commitAnswerSideEffects();
       }
 
       const newScore = {
@@ -2530,9 +2544,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
         </AnimatePresence>
         )}
 
-        {/* Floating XP popup */}
+        {/* Floating XP popup (suppressed over active 3D car racing to avoid WebView compositing lag) */}
         <AnimatePresence>
-          {xpPop && (
+          {xpPop && !(config.mode === 'game' && selectedGameVariant === 'car') && (
             <motion.div
               key={xpPop.id}
               initial={{ opacity: 0, y: 10, scale: 0.6 }}
@@ -2550,9 +2564,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
           )}
         </AnimatePresence>
 
-        {/* Level up overlay */}
+        {/* Level up overlay (suppressed over active 3D car racing to keep WebGL lag-free) */}
         <AnimatePresence>
-          {levelUp !== null && (
+          {levelUp !== null && !(config.mode === 'game' && selectedGameVariant === 'car') && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
