@@ -1,4 +1,17 @@
+/* NEON NITRO — full-screen 3D racing quiz experience. */
 .mcq-game-shell {
+  --race-bg: #060b16;
+  --race-surface: #0d1729;
+  --race-elevated: #142238;
+  --race-line: rgb(120 200 255 / 0.22);
+  --race-cyan: #35d9ff;
+  --race-blue: #3478ff;
+  --race-purple: #9470ff;
+  --race-orange: #ffab4a;
+  --race-green: #39e39a;
+  --race-coral: #ff5b73;
+  --race-text: #f4f8ff;
+  --race-muted: #a9b8d1;
   position: fixed;
   z-index: 10000;
   inset: 0;
@@ -11,8 +24,8 @@
   overflow: hidden;
   border: 0;
   border-radius: 0;
-  color: #f8fbff;
-  background: #081321;
+  color: var(--race-text);
+  background: var(--race-bg);
   box-shadow: none;
   isolation: isolate;
 }
@@ -25,8 +38,9 @@
   height: 100%;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 17%, rgb(31 76 113 / 0.68), transparent 54%),
-    linear-gradient(180deg, #10253b 0%, #111d2c 50%, #08131f 100%);
+    radial-gradient(ellipse at 50% 16%, rgb(52 120 255 / 0.28), transparent 50%),
+    radial-gradient(ellipse at 50% 66%, rgb(53 217 255 / 0.08), transparent 54%),
+    linear-gradient(180deg, #101c32 0%, #0a1324 48%, #060b16 100%);
   outline: none;
   touch-action: none;
   user-select: none;
@@ -42,6 +56,16 @@
   width: 100%;
   height: 100%;
   outline: none;
+}
+
+.mcq-game-vignette {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 52%, rgb(2 5 14 / 0.48) 100%),
+    linear-gradient(180deg, rgb(2 6 16 / 0.36) 0%, transparent 18%, transparent 76%, rgb(2 5 14 / 0.42) 100%);
 }
 
 .mcq-game-gate-overlay {
@@ -65,41 +89,91 @@
 
 .mcq-game-speed-lines::before,
 .mcq-game-speed-lines::after {
+  --mcq-game-streak-skew: -12deg;
   position: absolute;
-  top: -18%;
-  bottom: -18%;
+  top: -180px;
+  bottom: -180px;
   width: 27%;
   content: "";
   background-image: repeating-linear-gradient(
     177deg,
     transparent 0 20px,
-    rgb(150 226 255 / 0.0) 20px 23px,
-    rgb(150 226 255 / 0.36) 24px 25px,
+    rgb(150 226 255 / 0) 20px 23px,
+    rgb(170 236 255 / 0.4) 24px 25px,
     transparent 27px 52px
   );
   background-size: 100% 180px;
+  will-change: transform;
   animation: mcq-game-speed-streak-scroll var(--mcq-game-speed-streak-duration, 1s) linear infinite;
-  filter: drop-shadow(0 0 5px rgb(58 183 255 / 0.42));
+  filter: drop-shadow(0 0 5px rgb(58 183 255 / 0.45));
+  transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, -180px, 0);
 }
 
 .mcq-game-speed-lines::before {
   left: -3%;
   mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
-  transform: skewX(-12deg);
 }
 
 .mcq-game-speed-lines::after {
+  --mcq-game-streak-skew: 12deg;
   right: -3%;
   mask-image: linear-gradient(270deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
-  transform: skewX(12deg);
 }
 
 @keyframes mcq-game-speed-streak-scroll {
-  from { background-position: 0 0; }
-  to { background-position: 0 180px; }
+  from { transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, -180px, 0); }
+  to { transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, 0, 0); }
 }
 
-/* Independent screen-space controls stay fixed while the 3D world/camera moves. */
+/* Non-blocking branded intro stamp that fades away while the race is already live. */
+.mcq-game-ready-banner {
+  position: absolute;
+  z-index: 4;
+  top: 44%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.55rem 1.35rem 0.65rem;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgb(53 217 255 / 0.65);
+  border-radius: 0.95rem;
+  color: var(--race-text);
+  background: linear-gradient(120deg, rgb(7 16 32 / 0.88), rgb(16 32 58 / 0.82));
+  box-shadow: 0 0 28px rgb(53 217 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  pointer-events: none;
+  text-align: center;
+  animation: mcq-game-ready-fade 1.25s ease-out forwards;
+  will-change: opacity, transform;
+}
+
+.mcq-game-ready-banner span {
+  color: var(--race-cyan);
+  font-size: 0.62rem;
+  font-weight: 950;
+  letter-spacing: 0.28em;
+  line-height: 1;
+}
+
+.mcq-game-ready-banner strong {
+  font-size: clamp(1.05rem, 3.4vw, 1.55rem);
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+@keyframes mcq-game-ready-fade {
+  0% { opacity: 0; transform: translate(-50%, -42%) scale(0.94); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  68% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(1.03); }
+}
+
+/* ---------------------------------------------------------------------------
+   Driving controls: compact translucent neon glass pads, always visible.
+   SPEED lives bottom-left (hold to boost); LEFT/RIGHT stay grouped bottom-right.
+   --------------------------------------------------------------------------- */
 .mcq-game-controls {
   position: absolute;
   z-index: 14;
@@ -110,244 +184,301 @@
   gap: 0.5rem;
   padding:
     0
-    max(env(safe-area-inset-right), clamp(0.55rem, 2vw, 1.6rem))
-    max(env(safe-area-inset-bottom), clamp(0.75rem, 2.2vh, 1.35rem))
-    max(env(safe-area-inset-left), clamp(0.55rem, 2vw, 1.6rem));
+    max(env(safe-area-inset-right), clamp(0.55rem, 2vw, 1.5rem))
+    max(env(safe-area-inset-bottom), clamp(0.6rem, 1.9vh, 1.15rem))
+    max(env(safe-area-inset-left), clamp(0.55rem, 2vw, 1.5rem));
   pointer-events: none;
 }
 
 .mcq-game-steering-controls {
   display: flex;
   align-items: flex-end;
-  gap: clamp(0.35rem, 1.1vw, 0.65rem);
+  gap: clamp(0.32rem, 1vw, 0.58rem);
   pointer-events: none;
 }
 
 .mcq-game-control {
-  /* Large hit area; keep the control fully invisible in every interaction state. */
-  opacity: 0;
-  color: transparent;
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  outline: none;
-  transition: none;
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.12rem;
-  min-width: 3.4rem;
-  min-height: 3.85rem;
-  border: 1px solid rgb(129 221 255 / 0.74);
-  border-radius: 0.92rem;
-  padding: 0.42rem 0.48rem;
+  gap: 0.14rem;
+  min-width: 3.15rem;
+  min-height: 3.05rem;
+  overflow: hidden;
+  border: 1px solid rgb(116 206 255 / 0.62);
+  border-radius: 0.95rem;
+  padding: 0.34rem 0.4rem;
   color: #f4fbff;
-  background: linear-gradient(155deg, rgb(9 35 61 / 0.96), rgb(5 17 34 / 0.95));
-  box-shadow: 0 5px 18px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.14);
-  font-size: clamp(0.66rem, 2vw, 0.82rem);
+  background:
+    linear-gradient(155deg, rgb(24 58 98 / 0.72), rgb(6 18 36 / 0.78));
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 0.34),
+    0 0 14px rgb(52 120 255 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -1px 0 rgb(0 0 0 / 0.28);
+  font-size: clamp(0.64rem, 1.9vw, 0.78rem);
   font-weight: 950;
   line-height: 1;
-  letter-spacing: 0.055em;
+  letter-spacing: 0.06em;
   text-align: center;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   pointer-events: auto;
-  transition: border-color 100ms ease, background 100ms ease, box-shadow 100ms ease, filter 100ms ease, transform 100ms ease;
+  transition: border-color 110ms ease, box-shadow 110ms ease, filter 110ms ease, transform 110ms ease, opacity 140ms ease;
+}
+
+.mcq-game-control::before {
+  position: absolute;
+  top: 0;
+  right: 12%;
+  left: 12%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.52), transparent);
+  pointer-events: none;
 }
 
 .mcq-game-control:disabled {
   cursor: default;
-  opacity: 0 !important;
-  filter: none;
+  opacity: 0.56;
+  filter: saturate(0.62) brightness(0.86);
 }
 
 .mcq-game-control:not(:disabled):active,
 .mcq-game-control.is-active {
-  transform: translateY(1px);
-  filter: brightness(1.16);
+  transform: translateY(1px) scale(0.985);
+  filter: brightness(1.2);
   border-color: #f2fcff;
-  box-shadow: 0 0 16px rgb(56 189 248 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.2);
 }
 
 .mcq-game-control:focus-visible {
-  outline: none;
+  outline: 2px solid #e4f8ff;
+  outline-offset: 3px;
 }
 
 .mcq-game-control--speed {
-  width: clamp(5.6rem, 25vw, 7.5rem);
-  min-height: clamp(5.05rem, 10vh, 6.55rem);
-  border-color: rgb(45 212 191 / 0.85);
-  color: #e6fff9;
-  background: linear-gradient(155deg, rgb(7 94 89 / 0.97), rgb(4 35 48 / 0.97));
+  width: clamp(5.1rem, 23vw, 6.6rem);
+  min-height: clamp(3.35rem, 8.6vh, 4.35rem);
+  border-color: rgb(61 231 205 / 0.72);
+  color: #e8fffb;
+  background:
+    radial-gradient(circle at 50% 0%, rgb(73 255 228 / 0.18), transparent 62%),
+    linear-gradient(155deg, rgb(8 82 82 / 0.8), rgb(4 25 42 / 0.84));
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 0.36),
+    0 0 18px rgb(45 212 191 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
 .mcq-game-control--speed.is-active,
 .mcq-game-control--speed:not(:disabled):active {
-  border-color: #a7fff0;
-  background: linear-gradient(155deg, rgb(13 148 136 / 0.98), rgb(3 68 81 / 0.98));
-  box-shadow: 0 0 20px rgb(45 212 191 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  border-color: #b8fff4;
+  background:
+    radial-gradient(circle at 50% 0%, rgb(128 255 240 / 0.32), transparent 64%),
+    linear-gradient(155deg, rgb(11 143 132 / 0.88), rgb(4 51 72 / 0.9));
+  box-shadow:
+    0 0 24px rgb(45 227 205 / 0.62),
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 0 18px rgb(131 255 242 / 0.2);
 }
 
 .mcq-game-control--speed svg {
-  width: clamp(1.3rem, 4.6vw, 1.65rem);
-  height: clamp(1.3rem, 4.6vw, 1.65rem);
+  width: clamp(1.2rem, 4vw, 1.55rem);
+  height: clamp(1.2rem, 4vw, 1.55rem);
+}
+
+.mcq-game-control--speed span {
+  color: #ecfffc;
 }
 
 .mcq-game-control--speed small {
-  color: #8bf5e5;
+  color: #8ff3e5;
   font-size: 0.62em;
   font-weight: 850;
   letter-spacing: 0.16em;
 }
 
 .mcq-game-control--steer {
-  width: clamp(4.1rem, 18vw, 5.6rem);
-  min-height: clamp(4.8rem, 9.2vh, 5.95rem);
-  border-color: rgb(112 191 255 / 0.82);
-  background: linear-gradient(155deg, rgb(21 70 126 / 0.97), rgb(7 24 55 / 0.97));
+  width: clamp(3.55rem, 15vw, 4.65rem);
+  min-height: clamp(3.35rem, 8.6vh, 4.35rem);
+  border-color: rgb(112 191 255 / 0.64);
+  background:
+    radial-gradient(circle at 50% 0%, rgb(88 175 255 / 0.16), transparent 62%),
+    linear-gradient(155deg, rgb(23 68 122 / 0.78), rgb(7 22 46 / 0.84));
 }
 
 .mcq-game-control--steer.is-active {
   border-color: #f6fcff;
-  background: linear-gradient(155deg, rgb(37 125 227 / 0.99), rgb(14 57 126 / 0.99));
-  box-shadow: 0 0 17px rgb(59 130 246 / 0.52), inset 0 1px 0 rgb(255 255 255 / 0.24);
+  background:
+    radial-gradient(circle at 50% 0%, rgb(150 214 255 / 0.34), transparent 64%),
+    linear-gradient(155deg, rgb(44 132 238 / 0.9), rgb(14 53 118 / 0.9));
+  box-shadow:
+    0 0 22px rgb(59 130 246 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 0 18px rgb(125 199 255 / 0.18);
+}
+
+.mcq-game-control--steer svg {
+  width: clamp(1.25rem, 4.2vw, 1.65rem);
+  height: clamp(1.25rem, 4.2vw, 1.65rem);
 }
 
 .mcq-game-control--steer span {
   font-size: 0.92em;
 }
 
-@media (max-width: 480px) {
-  .mcq-game-controls {
-    gap: 0.35rem;
-    padding-right: max(env(safe-area-inset-right), 0.5rem);
-    padding-left: max(env(safe-area-inset-left), 0.5rem);
-    padding-bottom: max(env(safe-area-inset-bottom), 0.65rem);
-  }
-
-  .mcq-game-steering-controls {
-    gap: 0.32rem;
-  }
-
-  .mcq-game-control {
-    border-radius: 0.78rem;
-    padding: 0.35rem 0.3rem;
-    font-size: clamp(0.62rem, 2.9vw, 0.78rem);
-  }
-
-  .mcq-game-control--speed {
-    width: clamp(5.4rem, 25vw, 6.5rem);
-    min-height: clamp(4.95rem, 10vh, 5.8rem);
-  }
-
-  .mcq-game-control--steer {
-    width: clamp(3.9rem, 18vw, 4.9rem);
-    min-height: clamp(4.6rem, 9.2vh, 5.3rem);
-  }
-}
-
-@media (max-height: 520px) {
-  .mcq-game-controls {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.45rem);
-  }
-
-  .mcq-game-control--speed {
-    min-height: 3.4rem;
-  }
-
-  .mcq-game-control--steer {
-    min-height: 3.25rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mcq-game-control {
-    transition: none;
-  }
-}
-
-/* Collectible coin-style MCQ answer tokens gliding down the 3D racing lanes */
+/* ---------------------------------------------------------------------------
+   Projected 3D answer gates. Base size is 150 × 72 CSS px; the race loop drives
+   them exclusively via GPU transform/opacity (never left/top/width/height).
+   --------------------------------------------------------------------------- */
 .mcq-game-gate-label {
   position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
+  width: 150px;
+  height: 72px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0;
   overflow: hidden;
+  padding: 0 14px 0 18px;
   transform: translate3d(-50%, -50%, 0);
-  border: 2.5px solid #fbbf24;
-  border-radius: 999px;
-  padding: 0.14rem 0.34rem;
-  color: #fffdf5;
+  transform-origin: 50% 50%;
+  border: 2px solid rgb(53 217 255 / 0.72);
+  border-radius: 16px;
+  color: #f7fcff;
   background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.34), transparent 44%),
-    linear-gradient(160deg, #f59e0b 0%, #b45309 55%, #78350f 100%);
+    linear-gradient(155deg, rgb(16 34 62 / 0.94), rgb(6 12 25 / 0.96));
   box-shadow:
-    0 3px 0 rgb(120 53 15 / 0.92),
-    0 6px 16px rgb(0 0 0 / 0.38),
-    0 0 14px rgb(251 191 36 / 0.42),
-    inset 0 0 0 2px rgb(254 240 138 / 0.42);
+    0 5px 16px rgb(0 0 0 / 0.42),
+    0 0 16px rgb(53 217 255 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.035);
   font-weight: 900;
-  line-height: 1.08;
+  line-height: 1.05;
   text-align: center;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
   pointer-events: auto;
-  will-change: left, top, width, height;
+  visibility: hidden;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.mcq-game-gate-label::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 6px;
+  width: 4px;
+  content: "";
+  border-radius: 999px;
+  background: var(--gate-accent, var(--race-cyan));
+  box-shadow: 0 0 10px var(--gate-accent, var(--race-cyan));
+  pointer-events: none;
+}
+
+.mcq-game-gate-label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(115deg, transparent 36%, rgb(255 255 255 / 0.2) 50%, transparent 64%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mcq-game-gate-label[data-lane-id="lane-1"] {
+  --gate-accent: #35d9ff;
+  border-color: rgb(53 217 255 / 0.78);
+  background:
+    linear-gradient(155deg, rgb(13 47 78 / 0.95), rgb(5 15 30 / 0.97));
+  box-shadow: 0 5px 16px rgb(0 0 0 / 0.42), 0 0 18px rgb(53 217 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.mcq-game-gate-label[data-lane-id="lane-2"] {
+  --gate-accent: #9470ff;
+  border-color: rgb(148 112 255 / 0.78);
+  background:
+    linear-gradient(155deg, rgb(39 29 84 / 0.95), rgb(11 9 32 / 0.97));
+  box-shadow: 0 5px 16px rgb(0 0 0 / 0.42), 0 0 18px rgb(148 112 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.mcq-game-gate-label[data-lane-id="lane-3"] {
+  --gate-accent: #ffab4a;
+  border-color: rgb(255 171 74 / 0.8);
+  background:
+    linear-gradient(155deg, rgb(76 45 18 / 0.95), rgb(28 14 6 / 0.97));
+  box-shadow: 0 5px 16px rgb(0 0 0 / 0.42), 0 0 18px rgb(255 156 66 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.mcq-game-gate-label[data-lane-id="lane-4"] {
+  --gate-accent: #39e39a;
+  border-color: rgb(57 227 154 / 0.78);
+  background:
+    linear-gradient(155deg, rgb(10 64 54 / 0.95), rgb(5 23 23 / 0.97));
+  box-shadow: 0 5px 16px rgb(0 0 0 / 0.42), 0 0 18px rgb(57 217 138 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.mcq-game-gate-label:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
 }
 
 .mcq-game-coin-shine {
   position: absolute;
-  inset: 1px;
-  border-radius: 999px;
-  border: 1px dashed rgb(254 249 195 / 0.5);
+  inset: 5px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 11px;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .mcq-game-coin::after {
-    content: "";
-    position: absolute;
-    inset: -20% -60%;
-    background: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.38) 50%, transparent 58%);
-    transform: translateX(-100%);
-    animation: mcq-coin-glint 3.4s ease-in-out infinite;
-    pointer-events: none;
+    animation: mcq-coin-glint 3.2s ease-in-out infinite;
   }
-  .mcq-game-coin[data-lane-id="lane-2"]::after { animation-delay: 0.45s; }
-  .mcq-game-coin[data-lane-id="lane-3"]::after { animation-delay: 0.9s; }
-  .mcq-game-coin[data-lane-id="lane-4"]::after { animation-delay: 1.35s; }
+  .mcq-game-coin[data-lane-id="lane-2"]::after { animation-delay: 0.42s; }
+  .mcq-game-coin[data-lane-id="lane-3"]::after { animation-delay: 0.84s; }
+  .mcq-game-coin[data-lane-id="lane-4"]::after { animation-delay: 1.26s; }
 }
 
 @keyframes mcq-coin-glint {
-  0%, 72%, 100% { transform: translateX(-100%); opacity: 0; }
+  0%, 72%, 100% { opacity: 0; transform: translateX(-70%); }
   82% { opacity: 1; }
-  94% { transform: translateX(100%); opacity: 0; }
+  94% { opacity: 0; transform: translateX(70%); }
 }
 
+/* Base font-size must stay 12px: the race loop scales this span so the final
+   rendered glyph size matches the projected gate fontSize. */
 .mcq-game-gate-answer {
   position: relative;
   z-index: 1;
   display: flex;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  max-height: 100%;
+  width: 118px;
+  max-height: 62px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   overflow-wrap: anywhere;
-  color: #fff;
-  font-size: 1em;
+  color: #ffffff;
+  font-size: 12px;
   font-weight: 950;
   line-height: 1.05;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .mcq-game-gate-answer > * {
@@ -355,100 +486,96 @@
   overflow-wrap: anywhere;
 }
 
+.mcq-game-gate-answer * {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
 .mcq-game-coin-badge {
   position: absolute;
-  top: 2px;
-  right: 4px;
+  top: 5px;
+  right: 5px;
   z-index: 2;
   display: inline-flex;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
   border-radius: 999px;
   color: #ffffff;
 }
 
-.mcq-game-coin-badge--correct { background: #16a34a; border: 1px solid #bbf7d0; }
-.mcq-game-coin-badge--wrong { background: #e11d48; border: 1px solid #fecdd3; }
-
-/* Golden bezel with lane-tinted enamel center matching mcq3dRenderer LANE_ACCENTS */
-.mcq-game-gate-label[data-lane-id="lane-1"] {
-  border-color: #fde047;
-  background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.34), transparent 44%),
-    linear-gradient(155deg, #0284c7 0%, #0369a1 58%, #0c4a6e 100%);
-  box-shadow: 0 3px 0 #78350f, 0 0 15px rgb(56 189 248 / 0.45), inset 0 0 0 2px rgb(253 224 71 / 0.45);
+.mcq-game-coin-badge svg {
+  width: 14px;
+  height: 14px;
 }
 
-.mcq-game-gate-label[data-lane-id="lane-2"] {
-  border-color: #fde047;
-  background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.34), transparent 44%),
-    linear-gradient(155deg, #9333ea 0%, #7e22ce 58%, #4c1d95 100%);
-  box-shadow: 0 3px 0 #78350f, 0 0 15px rgb(192 38 255 / 0.42), inset 0 0 0 2px rgb(253 224 71 / 0.45);
+.mcq-game-coin-badge--correct {
+  border: 1px solid #c6ffe1;
+  background: #16a34a;
+  box-shadow: 0 0 10px rgb(57 227 154 / 0.55);
 }
 
-.mcq-game-gate-label[data-lane-id="lane-3"] {
-  border-color: #fef08a;
-  background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.38), transparent 44%),
-    linear-gradient(155deg, #f59e0b 0%, #d97706 58%, #92400e 100%);
-  box-shadow: 0 3px 0 #78350f, 0 0 15px rgb(255 178 31 / 0.45), inset 0 0 0 2px rgb(254 240 138 / 0.52);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-4"] {
-  border-color: #fde047;
-  background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.34), transparent 44%),
-    linear-gradient(155deg, #0d9488 0%, #0f766e 58%, #115e59 100%);
-  box-shadow: 0 3px 0 #78350f, 0 0 15px rgb(24 225 192 / 0.45), inset 0 0 0 2px rgb(253 224 71 / 0.45);
+.mcq-game-coin-badge--wrong {
+  border: 1px solid #ffd1d9;
+  background: #e11d48;
+  box-shadow: 0 0 10px rgb(255 91 115 / 0.55);
 }
 
 .mcq-game-gate--selected {
   border-color: #f7fcff !important;
-  outline: 2px solid rgb(100 220 255 / 0.92);
-  outline-offset: 1px;
-  box-shadow: 0 0 18px rgb(56 189 248 / 0.62), inset 0 0 0 2px rgb(255 255 255 / 0.32) !important;
+  box-shadow:
+    0 0 22px rgb(53 217 255 / 0.62),
+    0 5px 16px rgb(0 0 0 / 0.44),
+    inset 0 0 0 2px rgb(255 255 255 / 0.28) !important;
 }
 
 .mcq-game-gate--correct {
-  border-color: #86efac !important;
+  border-color: #8dffc4 !important;
   background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.4), transparent 46%),
-    linear-gradient(160deg, #16a34a 0%, #15803d 60%, #14532d 100%) !important;
-  box-shadow: 0 3px 0 #14532d, 0 0 22px rgb(74 222 128 / 0.68), inset 0 0 0 2px rgb(254 240 138 / 0.45) !important;
+    linear-gradient(155deg, rgb(20 124 78 / 0.97), rgb(8 58 42 / 0.98)) !important;
+  box-shadow:
+    0 0 24px rgb(74 222 128 / 0.68),
+    0 5px 16px rgb(0 0 0 / 0.42),
+    inset 0 0 0 2px rgb(214 255 234 / 0.28) !important;
 }
 
 .mcq-game-gate--wrong {
-  border-color: #fda4af !important;
+  border-color: #ffb3c0 !important;
   background:
-    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.22), transparent 46%),
-    linear-gradient(160deg, #e11d48 0%, #be123c 60%, #881337 100%) !important;
-  box-shadow: 0 3px 0 #4c0519, 0 0 20px rgb(251 113 133 / 0.58) !important;
+    linear-gradient(155deg, rgb(159 24 54 / 0.97), rgb(79 11 29 / 0.98)) !important;
+  box-shadow:
+    0 0 22px rgb(255 91 115 / 0.58),
+    0 5px 16px rgb(0 0 0 / 0.42) !important;
 }
 
+/* ---------------------------------------------------------------------------
+   Top HUD bar
+   --------------------------------------------------------------------------- */
 .mcq-game-topbar {
   position: absolute;
   z-index: 12;
-  top: max(env(safe-area-inset-top), 0.55rem);
+  top: max(env(safe-area-inset-top), 0.5rem);
   left: 50%;
   display: flex;
-  width: min(92vw, 1180px);
+  width: min(94vw, 1180px);
   min-width: 0;
-  min-height: clamp(3.15rem, 6.8vh, 4.6rem);
+  min-height: clamp(2.95rem, 6.2vh, 4.15rem);
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: clamp(0.3rem, 1.8vw, 1.25rem);
-  row-gap: clamp(0.25rem, 0.8vh, 0.45rem);
-  padding: 0.42rem clamp(0.42rem, 1vw, 0.65rem) 0.42rem clamp(0.7rem, 2vw, 1.4rem);
+  gap: clamp(0.28rem, 1.5vw, 1.05rem);
+  row-gap: clamp(0.2rem, 0.65vh, 0.38rem);
+  padding: 0.36rem clamp(0.38rem, 0.95vw, 0.6rem) 0.36rem clamp(0.55rem, 1.7vw, 1.15rem);
   transform: translateX(-50%);
-  border: 1px solid rgb(82 183 255 / 0.34);
+  border: 1px solid rgb(53 217 255 / 0.34);
   border-radius: 1.05rem;
-  color: #f6f9ff;
-  background: linear-gradient(100deg, rgb(3 16 33 / 0.96), rgb(4 22 43 / 0.94));
-  box-shadow: 0 5px 22px rgb(0 0 0 / 0.27), inset 0 1px 0 rgb(255 255 255 / 0.055);
+  color: var(--race-text);
+  background: linear-gradient(105deg, rgb(6 12 25 / 0.97), rgb(16 25 43 / 0.95));
+  box-shadow:
+    0 8px 28px rgb(0 0 0 / 0.34),
+    0 0 20px rgb(52 120 255 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
   font-variant-numeric: tabular-nums;
 }
 
@@ -458,47 +585,55 @@
   flex: 0 1 auto;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.22rem, 0.85vw, 0.55rem);
+  gap: clamp(0.2rem, 0.75vw, 0.48rem);
   color: #f7faff;
-  font-size: clamp(0.76rem, 2.2vw, 1.3rem);
+  font-size: clamp(0.72rem, 2vw, 1.18rem);
   font-weight: 850;
   line-height: 1.1;
   white-space: nowrap;
 }
 
-.mcq-game-topbar-stat--correct { color: #31efb0; }
-.mcq-game-topbar-stat--wrong { color: #ff4058; }
+.mcq-game-topbar-stat svg {
+  flex: 0 0 auto;
+}
+
+.mcq-game-topbar-stat--correct { color: var(--race-green); }
+.mcq-game-topbar-stat--wrong { color: var(--race-coral); }
 .mcq-game-topbar-stat--progress { letter-spacing: 0.025em; }
 .mcq-game-topbar-stat--timer { color: #f7faff; }
 .mcq-game-topbar-stat--speed { color: #75e8ff; letter-spacing: 0.01em; }
-.mcq-game-topbar-stat--speed span:first-child { color: #a7bfd5; font-size: 0.72em; font-weight: 900; }
-.mcq-game-topbar-stat--timer.is-low-time { color: #ff879e; }
+.mcq-game-topbar-stat--speed span:first-child { color: #9eb5cf; font-size: 0.7em; font-weight: 900; }
+.mcq-game-topbar-stat--timer.is-low-time { color: #ff8aa0; }
 
 .mcq-game-topbar-divider {
   display: block;
   width: 1px;
-  height: clamp(1.25rem, 2.7vh, 1.9rem);
+  height: clamp(1.15rem, 2.4vh, 1.7rem);
   flex: 0 0 1px;
-  background: rgb(181 211 244 / 0.24);
+  background: rgb(160 196 232 / 0.22);
 }
 
 .mcq-game-submit {
   display: inline-flex;
   min-width: 0;
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
+  min-height: clamp(2.35rem, 5.2vh, 3.35rem);
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.35rem, 0.9vw, 0.65rem);
+  gap: clamp(0.3rem, 0.8vw, 0.55rem);
   margin-left: auto;
-  border: 1.5px solid #21c9ff;
-  border-radius: 0.85rem;
-  padding: 0 clamp(0.75rem, 2.4vw, 2rem);
-  color: #fff;
-  background: linear-gradient(105deg, #0878ff 0%, #075af7 55%, #1267ff 100%);
-  box-shadow: 0 0 12px rgb(0 153 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.18);
-  font-size: clamp(0.82rem, 2.25vw, 1.28rem);
-  font-weight: 850;
+  border: 1.5px solid rgb(53 217 255 / 0.85);
+  border-radius: 0.8rem;
+  padding: 0 clamp(0.62rem, 2vw, 1.55rem);
+  color: #ffffff;
+  background: linear-gradient(110deg, #3478ff 0%, #2259dc 58%, #1b4cc0 100%);
+  box-shadow:
+    0 0 16px rgb(52 120 255 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+  font-size: clamp(0.72rem, 2vw, 1.05rem);
+  font-weight: 900;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -510,111 +645,100 @@
   filter: brightness(1.12);
 }
 
-.mcq-game-submit:focus-visible {
-  outline: 2px solid #e0f4ff;
+.mcq-game-submit:focus-visible,
+.mcq-game-pause:focus-visible,
+.mcq-game-paused-action:focus-visible,
+.mcq-game-select-to-picker:focus-visible {
+  outline: 2px solid var(--race-cyan);
   outline-offset: 3px;
 }
 
 .mcq-game-submit:disabled {
   cursor: not-allowed;
-  opacity: 0.7;
-  filter: saturate(0.72);
+  opacity: 0.55;
+  filter: saturate(0.62);
 }
 
 .mcq-game-pause {
   display: inline-flex;
-  width: clamp(2.45rem, 5.8vh, 4.15rem);
-  min-width: clamp(2.45rem, 5.8vh, 4.15rem);
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
+  width: clamp(2.35rem, 5.2vh, 3.35rem);
+  min-width: clamp(2.35rem, 5.2vh, 3.35rem);
+  min-height: clamp(2.35rem, 5.2vh, 3.35rem);
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(148 219 255 / 0.58);
-  border-radius: 0.8rem;
+  border: 1px solid rgb(53 217 255 / 0.5);
+  border-radius: 0.78rem;
   color: #f4faff;
-  background: linear-gradient(145deg, rgb(18 47 77 / 0.98), rgb(6 24 45 / 0.98));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  background: linear-gradient(145deg, #17243a, #0b1221);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
+  cursor: pointer;
   touch-action: manipulation;
   transition: filter 120ms ease, transform 120ms ease, opacity 120ms ease;
 }
 
-.mcq-game-pause:not(:disabled):active { transform: scale(0.96); filter: brightness(1.12); }
-.mcq-game-pause:focus-visible { outline: 2px solid #e0f4ff; outline-offset: 3px; }
-.mcq-game-pause:disabled { cursor: not-allowed; opacity: 0.52; }
+.mcq-game-pause:not(:disabled):active { transform: scale(0.96); filter: brightness(1.14); }
+.mcq-game-pause:disabled { cursor: not-allowed; opacity: 0.48; }
 
-.mcq-game-paused-overlay {
-  position: absolute;
-  z-index: 30;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  background: rgb(3 9 23 / 0.76);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+.mcq-game-sound-toggle {
+  color: #c7e8ff;
+  border-color: rgb(112 198 255 / 0.58);
 }
 
-.mcq-game-paused-card {
-  display: grid;
-  width: min(100%, 26rem);
-  justify-items: center;
-  gap: 0.8rem;
-  padding: clamp(1.35rem, 4vw, 2rem);
-  border: 1px solid rgb(109 205 255 / 0.45);
-  border-radius: 1.4rem;
-  color: #f7fbff;
-  background: linear-gradient(150deg, rgb(9 31 59 / 0.99), rgb(4 15 31 / 0.99));
-  box-shadow: 0 20px 65px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
-  text-align: center;
+.mcq-game-sound-toggle[aria-pressed="false"] {
+  color: #9eabc0;
+  background: linear-gradient(145deg, #1a2335, #0a1321);
 }
 
-.mcq-game-paused-card > svg { color: #65d8ff; }
-.mcq-game-paused-card > strong { font-size: clamp(1.3rem, 4vw, 1.7rem); font-weight: 950; }
-.mcq-game-paused-card > span { color: #c4d8eb; font-size: 0.95rem; line-height: 1.45; }
-
-.mcq-game-paused-action {
+.mcq-game-select-to-picker {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
-  width: 100%;
-  min-height: 2.9rem;
+  min-width: 0;
+  min-height: clamp(2.35rem, 5.2vh, 3.35rem);
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border: 1px solid #24bfff;
-  border-radius: 0.85rem;
-  padding: 0.65rem 1rem;
-  color: #fff;
-  background: linear-gradient(100deg, #0878ff, #075af7 58%, #1267ff);
-  font-size: 0.92rem;
+  gap: 0.3rem;
+  border: 1px solid rgb(148 219 255 / 0.5);
+  border-radius: 0.78rem;
+  padding: 0 clamp(0.44rem, 1.1vw, 0.78rem);
+  color: #f7fbff;
+  background: rgb(10 24 45 / 0.88);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.22);
+  font-size: clamp(0.68rem, 1.5vw, 0.8rem);
   font-weight: 850;
+  white-space: nowrap;
+  cursor: pointer;
   touch-action: manipulation;
 }
 
-.mcq-game-paused-action--secondary {
-  border-color: rgb(148 219 255 / 0.35);
-  color: #d9edff;
-  background: rgb(12 34 58 / 0.96);
-}
+.mcq-game-select-to-picker:disabled { cursor: not-allowed; opacity: 0.45; }
 
-.mcq-game-paused-action:focus-visible { outline: 2px solid #e0f4ff; outline-offset: 3px; }
-
+/* ---------------------------------------------------------------------------
+   Floating question card + non-blocking feedback cue
+   --------------------------------------------------------------------------- */
 .mcq-game-question-panel {
   position: absolute;
   z-index: 10;
-  top: var(--mcq-game-question-top, calc(clamp(6.15rem, 14.5vh, 10.5rem) + 0.22rem));
+  top: var(--mcq-game-question-top, calc(clamp(5.8rem, 13.5vh, 9.8rem) + 0.2rem));
   left: 50%;
   width: min(76vw, 600px);
   max-width: calc(100vw - 1.25rem);
-  max-height: min(25vh, 220px);
+  max-height: min(27vh, 228px);
   overflow: visible;
-  padding: clamp(0.75rem, 1.5vh, 1.1rem) clamp(0.85rem, 2vw, 1.5rem);
+  padding: clamp(0.66rem, 1.35vh, 1rem) clamp(0.8rem, 1.9vw, 1.4rem);
   transform: translateX(-50%);
-  border: 2px solid #168eff;
-  border-radius: 1.1rem;
-  color: #f8fbff;
-  background: linear-gradient(150deg, rgb(3 18 39 / 0.97), rgb(5 28 58 / 0.96));
-  box-shadow: 0 0 9px rgb(0 150 255 / 0.95), 0 0 24px rgb(0 105 255 / 0.42),
-    inset 0 0 0 1px rgb(114 218 255 / 0.24), inset 0 0 22px rgb(0 104 255 / 0.12);
+  border: 1.5px solid var(--race-cyan);
+  border-radius: 1.08rem;
+  color: var(--race-text);
+  background:
+    linear-gradient(150deg, rgb(16 25 43 / 0.98), rgb(8 13 25 / 0.97));
+  box-shadow:
+    0 0 10px rgb(53 217 255 / 0.36),
+    0 0 26px rgb(52 120 255 / 0.18),
+    0 8px 26px rgb(0 0 0 / 0.24),
+    inset 0 0 0 1px rgb(53 217 255 / 0.1);
   text-align: center;
   touch-action: pan-y;
   overflow-wrap: anywhere;
@@ -622,42 +746,60 @@
 
 .mcq-game-question-panel::after {
   position: absolute;
-  bottom: -1.15rem;
-  left: calc(50% - 0.8rem);
-  width: 1.55rem;
-  height: 1.1rem;
+  bottom: -1.08rem;
+  left: calc(50% - 0.75rem);
+  width: 1.5rem;
+  height: 1.05rem;
   content: "";
-  background: #138cff;
+  background: var(--race-cyan);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
-  filter: drop-shadow(0 3px 5px rgb(0 130 255 / 0.9));
+  filter: drop-shadow(0 3px 5px rgb(53 217 255 / 0.45));
 }
 
 .mcq-game-question-panel::before {
   position: absolute;
   z-index: 1;
-  bottom: -0.94rem;
-  left: calc(50% - 0.62rem);
-  width: 1.22rem;
-  height: 0.87rem;
+  bottom: -0.88rem;
+  left: calc(50% - 0.58rem);
+  width: 1.16rem;
+  height: 0.82rem;
   content: "";
-  background: #071c39;
+  background: #10192b;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
+
+.mcq-game-question-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  margin: 0 0 0.38rem;
+  color: var(--race-cyan);
+  font-size: clamp(0.56rem, 1.4vw, 0.7rem);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  line-height: 1.1;
+}
+
+.mcq-game-question-heading svg { flex: 0 0 auto; }
+.mcq-game-question-heading-divider,
+.mcq-game-question-heading-caption { color: var(--race-muted); }
 
 .mcq-game-question-content {
   min-width: 0;
   max-width: 100%;
-  color: #f8fbff;
-  font-size: calc(clamp(1.5rem, 5.4vw, 3.2rem) * 1.06);
+  color: var(--race-text);
+  font-size: calc(clamp(1.42rem, 5.1vw, 3rem) * 1.04);
   font-weight: 950;
   line-height: 1.12;
   overflow-wrap: anywhere;
   text-wrap: balance;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.28);
 }
 
 .mcq-game-question-content p {
   margin: 0;
-  color: #f8fbff;
+  color: var(--race-text);
   font-size: inherit !important;
   line-height: inherit;
 }
@@ -670,7 +812,7 @@
 }
 
 .mcq-game-question-content .text-lg {
-  font-size: calc(clamp(0.85rem, 3vw, 1.05rem) * 1.06) !important;
+  font-size: calc(clamp(0.82rem, 2.8vw, 1rem) * 1.04) !important;
 }
 
 .mcq-game-question-content .text-muted-foreground {
@@ -678,11 +820,138 @@
 }
 
 .mcq-game-question-panel--boost {
-  border-color: #36d4ff;
-  box-shadow: 0 0 14px rgb(0 191 255 / 0.98), 0 0 30px rgb(0 100 255 / 0.45),
-    inset 0 0 0 1px rgb(114 218 255 / 0.24);
+  border-color: #6ce6ff;
+  box-shadow:
+    0 0 15px rgb(53 217 255 / 0.5),
+    0 0 30px rgb(0 140 255 / 0.28),
+    inset 0 0 0 1px rgb(140 234 255 / 0.2);
 }
 
+/* Floating cue chip: positioned out of flow so feedback never resizes the card. */
+.mcq-game-feedback {
+  position: absolute;
+  top: calc(100% + 0.32rem);
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.34rem;
+  max-width: min(88vw, 520px);
+  padding: 0.28rem 0.68rem;
+  transform: translateX(-50%);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--race-green);
+  background: rgb(6 14 28 / 0.9);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.32);
+  font-size: clamp(0.6rem, 1.5vw, 0.72rem);
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mcq-game-feedback-in 160ms ease-out both;
+}
+
+.mcq-game-feedback svg { flex: 0 0 auto; }
+.mcq-game-feedback--correct { color: var(--race-green); }
+.mcq-game-feedback--wrong { color: var(--race-coral); }
+.mcq-game-feedback--timeout { color: #ffc857; }
+
+@keyframes mcq-game-feedback-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* ---------------------------------------------------------------------------
+   Pause / restart / exit dialogs
+   --------------------------------------------------------------------------- */
+.mcq-game-paused-overlay {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgb(3 8 19 / 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mcq-game-paused-card {
+  position: relative;
+  display: grid;
+  width: min(100%, 26rem);
+  justify-items: center;
+  gap: 0.75rem;
+  overflow: hidden;
+  padding: clamp(1.35rem, 4vw, 2rem);
+  border: 1px solid rgb(53 217 255 / 0.48);
+  border-radius: 1.4rem;
+  color: var(--race-text);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(53 217 255 / 0.14), transparent 55%),
+    linear-gradient(150deg, rgb(16 25 43 / 0.99), rgb(8 13 25 / 0.99));
+  box-shadow:
+    0 22px 70px rgb(0 0 0 / 0.52),
+    0 0 34px rgb(53 217 255 / 0.12),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  text-align: center;
+}
+
+.mcq-game-paused-card > svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--race-cyan);
+  filter: drop-shadow(0 0 10px rgb(53 217 255 / 0.42));
+}
+
+.mcq-game-paused-card > strong {
+  font-size: clamp(1.28rem, 4vw, 1.7rem);
+  font-weight: 950;
+  letter-spacing: -0.01em;
+}
+
+.mcq-game-paused-card > span {
+  color: #c1d3e8;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.mcq-game-paused-action {
+  display: inline-flex;
+  width: 100%;
+  min-height: 2.85rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid rgb(53 217 255 / 0.85);
+  border-radius: 0.85rem;
+  padding: 0.65rem 1rem;
+  color: #ffffff;
+  background: linear-gradient(110deg, #3478ff, #2259dc 58%, #1b4cc0);
+  box-shadow: 0 0 16px rgb(52 120 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  font-size: 0.92rem;
+  font-weight: 850;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.mcq-game-paused-action:not(:disabled):active { transform: scale(0.985); filter: brightness(1.12); }
+
+.mcq-game-paused-action--secondary {
+  border-color: rgb(160 192 226 / 0.26);
+  color: #c3d5ea;
+  background: rgb(21 34 56 / 0.94);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* ---------------------------------------------------------------------------
+   WebGL fallback
+   --------------------------------------------------------------------------- */
 .mcq-game-renderer-fallback {
   position: absolute;
   z-index: 4;
@@ -691,29 +960,28 @@
   flex-direction: column;
   justify-content: flex-start;
   gap: 1rem;
-  padding: clamp(175px, 28vh, 250px) max(0.7rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-bottom));
-  color: #f8fbff;
+  padding: clamp(170px, 27vh, 240px) max(0.75rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-right));
   background:
-    radial-gradient(ellipse at 50% 20%, rgb(30 79 116 / 0.6), transparent 62%),
-    linear-gradient(180deg, #10253b, #0b1523);
+    radial-gradient(ellipse at 50% 18%, rgb(52 120 255 / 0.17), transparent 62%),
+    linear-gradient(180deg, #10192b, #080d19);
 }
 
 .mcq-game-fallback-message {
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
-  border: 1px solid rgb(125 211 252 / 0.25);
-  border-radius: 0.8rem;
-  padding: 0.7rem;
+  border: 1px solid rgb(53 217 255 / 0.28);
+  border-radius: 0.85rem;
+  padding: 0.75rem;
   color: #dbeafe;
-  background: rgb(15 34 54 / 0.8);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  background: rgb(13 23 41 / 0.86);
+  font-size: 0.78rem;
+  line-height: 1.42;
 }
 
 .mcq-game-fallback-message svg {
   flex: 0 0 auto;
-  color: #7dd3fc;
+  color: var(--race-cyan);
 }
 
 .mcq-game-fallback-options {
@@ -729,11 +997,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  border: 1px solid rgb(125 211 252 / 0.52);
-  border-radius: 0.8rem;
+  border: 1px solid rgb(53 217 255 / 0.36);
+  border-radius: 0.88rem;
   padding: 0.5rem;
   color: #f8fbff;
-  background: linear-gradient(155deg, rgb(24 48 72 / 0.98), rgb(10 27 45 / 0.98));
+  background: linear-gradient(155deg, #17243a, #10192b);
   font-size: 0.95rem;
   font-weight: 900;
   overflow-wrap: anywhere;
@@ -741,10 +1009,12 @@
 }
 
 .mcq-game-fallback-option .mcq-game-gate-answer {
+  width: auto;
   max-height: none;
   overflow: visible;
   font-size: inherit;
   text-shadow: none;
+  transform: none;
 }
 
 .mcq-game-fallback-option.is-correct,
@@ -759,15 +1029,10 @@
 }
 
 .mcq-game-fallback-option.is-selected {
-  outline: 2px solid #67ddff;
-  outline-offset: 1px;
   border-color: #f7fcff;
-  box-shadow: 0 0 16px rgb(56 189 248 / 0.45);
-}
-
-.mcq-game-fallback-option:disabled {
-  cursor: not-allowed;
-  opacity: 0.85;
+  outline: 2px solid rgb(53 217 255 / 0.8);
+  outline-offset: 1px;
+  box-shadow: 0 0 16px rgb(53 217 255 / 0.42);
 }
 
 .mcq-game-status.sr-only,
@@ -783,60 +1048,96 @@
   border: 0 !important;
 }
 
+/* ---------------------------------------------------------------------------
+   Responsive tuning (portrait phones, short landscape, safe areas)
+   --------------------------------------------------------------------------- */
 @media (max-width: 480px) {
   .mcq-game-topbar {
-    width: calc(100vw - max(0.55rem, env(safe-area-inset-left)) - max(0.55rem, env(safe-area-inset-right)));
-    gap: 0.28rem;
-    padding: 0.34rem 0.35rem 0.34rem 0.48rem;
+    width: calc(100vw - max(0.5rem, env(safe-area-inset-left)) - max(0.5rem, env(safe-area-inset-right)));
+    gap: 0.25rem;
+    padding: 0.3rem 0.32rem 0.3rem 0.42rem;
     border-radius: 0.85rem;
   }
 
   .mcq-game-topbar-stat {
-    gap: 0.22rem;
-    font-size: clamp(0.72rem, 3.25vw, 0.94rem);
+    gap: 0.2rem;
+    font-size: clamp(0.68rem, 3.05vw, 0.9rem);
   }
 
-  .mcq-game-topbar-stat svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
-
-  .mcq-game-topbar-divider {
-    height: 1.15rem;
-  }
+  .mcq-game-topbar-stat svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .mcq-game-topbar-divider { height: 1.1rem; }
 
   .mcq-game-submit {
-    min-height: 2.5rem;
-    gap: 0.25rem;
-    padding-inline: 0.55rem;
-    border-radius: 0.72rem;
-    font-size: clamp(0.72rem, 3.1vw, 0.9rem);
+    min-height: 2.35rem;
+    gap: 0.22rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.7rem;
+    font-size: clamp(0.68rem, 2.9vw, 0.86rem);
   }
 
-  .mcq-game-submit svg {
-    width: 15px;
-    height: 15px;
-  }
+  .mcq-game-submit svg { width: 15px; height: 15px; }
 
   .mcq-game-pause {
-    width: 2.5rem;
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-    border-radius: 0.72rem;
+    width: 2.35rem;
+    min-width: 2.35rem;
+    min-height: 2.35rem;
+    border-radius: 0.7rem;
   }
 
-  .mcq-game-pause svg { width: 16px; height: 16px; }
+  .mcq-game-pause svg { width: 15px; height: 15px; }
+
+  .mcq-game-select-to-picker {
+    min-height: 2.35rem;
+    padding-inline: 0.45rem;
+    font-size: 0.68rem;
+  }
 
   .mcq-game-question-panel {
-    top: var(--mcq-game-question-top, calc(clamp(5.6rem, 13.2vh, 7.5rem) + 0.18rem));
+    top: var(--mcq-game-question-top, calc(clamp(5.4rem, 13vh, 7.4rem) + 0.18rem));
     width: min(88vw, 600px);
-    padding: 0.75rem 0.7rem 0.8rem;
+    padding: 0.65rem 0.68rem 0.72rem;
     border-radius: 0.9rem;
   }
 
+  .mcq-game-question-heading {
+    gap: 0.24rem;
+    margin-bottom: 0.32rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+  }
+
   .mcq-game-question-content {
-    font-size: calc(clamp(1.3rem, 6.2vw, 2rem) * 1.06);
+    font-size: calc(clamp(1.26rem, 6vw, 1.95rem) * 1.04);
+  }
+
+  .mcq-game-feedback {
+    gap: 0.28rem;
+    padding: 0.24rem 0.5rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.06em;
+  }
+
+  .mcq-game-controls {
+    gap: 0.32rem;
+    padding-right: max(env(safe-area-inset-right), 0.48rem);
+    padding-left: max(env(safe-area-inset-left), 0.48rem);
+    padding-bottom: max(env(safe-area-inset-bottom), 0.6rem);
+  }
+
+  .mcq-game-steering-controls { gap: 0.3rem; }
+
+  .mcq-game-control {
+    border-radius: 0.8rem;
+    padding: 0.3rem 0.26rem;
+    font-size: clamp(0.59rem, 2.7vw, 0.74rem);
+  }
+
+  .mcq-game-control--speed {
+    width: clamp(4.9rem, 24vw, 6rem);
+  }
+
+  .mcq-game-control--steer {
+    width: clamp(3.4rem, 16.5vw, 4.35rem);
   }
 
   .mcq-game-renderer-fallback {
@@ -851,288 +1152,103 @@
   }
 }
 
-@media (max-height: 520px) {
-  .mcq-game-topbar {
-    min-height: 2.7rem;
-    padding-block: 0.3rem;
-  }
-
-  .mcq-game-topbar-stat {
-    font-size: clamp(0.72rem, 1.9vw, 1rem);
-  }
-
-  .mcq-game-submit {
-    min-height: 2.1rem;
-    padding-inline: 0.8rem;
-    font-size: 0.82rem;
-  }
-
-  .mcq-game-pause {
-    width: 2.15rem;
-    min-width: 2.15rem;
-    min-height: 2.15rem;
-  }
-
-  .mcq-game-question-panel {
-    top: var(--mcq-game-question-top, 5.28rem);
-    max-height: 29vh;
-    padding-block: 0.55rem;
-  }
-
-  .mcq-game-question-content {
-    font-size: calc(clamp(1.15rem, 3.5vw, 1.8rem) * 1.06);
-  }
-
-  .mcq-game-renderer-fallback {
-    padding-top: 35vh;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mcq-game-gate-label { will-change: auto; }
-}
-
-
-.mcq-game-select-to-picker {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  min-width: 0;
-  min-height: clamp(2.45rem, 5.8vh, 4.15rem);
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  border: 1px solid rgb(148 219 255 / 0.6);
-  border-radius: 0.8rem;
-  padding: 0 clamp(0.48rem, 1.2vw, 0.85rem);
-  color: #f7fbff;
-  background: rgb(5 22 42 / 0.88);
-  box-shadow: 0 3px 10px rgb(0 0 0 / 0.2);
-  font-size: clamp(0.7rem, 1.6vw, 0.82rem);
-  font-weight: 850;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.mcq-game-select-to-picker:disabled { opacity: 0.45; cursor: not-allowed; }
-.mcq-game-select-to-picker:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-@media (max-width: 480px) {
-  .mcq-game-select-to-picker {
-    min-height: 2.5rem;
-    padding-inline: 0.5rem;
-    font-size: 0.7rem;
-  }
-}
-
-
-/* NEON NITRO design system: restrained neon on midnight surfaces. */
-.mcq-game-shell {
-  --race-bg: #080d19;
-  --race-surface: #10192b;
-  --race-elevated: #17243a;
-  --race-cyan: #35d9ff;
-  --race-blue: #3478ff;
-  --race-purple: #9470ff;
-  --race-orange: #ff9c42;
-  --race-green: #39d98a;
-  --race-coral: #ff5b6e;
-  --race-text: #f4f7ff;
-  --race-muted: #aab8d0;
-  color: var(--race-text);
-  background: var(--race-bg);
-}
-
-.mcq-game-stage {
-  background:
-    radial-gradient(ellipse at 50% 15%, rgb(52 120 255 / 0.23), transparent 47%),
-    radial-gradient(ellipse at 50% 62%, rgb(53 217 255 / 0.07), transparent 52%),
-    linear-gradient(180deg, #10192b 0%, #0b1221 48%, #080d19 100%);
-}
-
-.mcq-game-gate-label {
-  border-width: 1.5px;
-  border-radius: 0.62rem;
-  background: linear-gradient(155deg, rgb(13 28 49 / 0.96), rgb(8 13 25 / 0.98));
-  box-shadow: 0 0 12px rgb(53 217 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.035);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-1"] {
-  border-color: var(--race-cyan);
-  box-shadow: 0 0 12px rgb(53 217 255 / 0.24), inset 0 0 0 1px rgb(53 217 255 / 0.1);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-2"] {
-  border-color: var(--race-purple);
-  box-shadow: 0 0 12px rgb(148 112 255 / 0.2), inset 0 0 0 1px rgb(148 112 255 / 0.09);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-3"] {
-  border-color: var(--race-orange);
-  box-shadow: 0 0 12px rgb(255 156 66 / 0.2), inset 0 0 0 1px rgb(255 156 66 / 0.08);
-}
-
-.mcq-game-gate-label[data-lane-id="lane-4"] {
-  border-color: var(--race-green);
-  box-shadow: 0 0 12px rgb(57 217 138 / 0.2), inset 0 0 0 1px rgb(57 217 138 / 0.08);
-}
-
-.mcq-game-topbar {
-  border-color: rgb(53 217 255 / 0.3);
-  background: linear-gradient(105deg, rgb(8 13 25 / 0.97), rgb(16 25 43 / 0.96));
-  box-shadow: 0 8px 26px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
-}
-
-.mcq-game-submit {
-  border-color: rgb(53 217 255 / 0.85);
-  background: linear-gradient(110deg, #3478ff 0%, #2259dc 58%, #1b4cc0 100%);
-  box-shadow: 0 0 14px rgb(52 120 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.2);
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
-}
-
-.mcq-game-submit:focus-visible,
-.mcq-game-pause:focus-visible,
-.mcq-game-paused-action:focus-visible {
-  outline-color: var(--race-cyan);
-}
-
-.mcq-game-pause {
-  border-color: rgb(53 217 255 / 0.5);
-  background: linear-gradient(145deg, #17243a, #0b1221);
-}
-
-.mcq-game-question-panel {
-  border-color: var(--race-cyan);
-  background: linear-gradient(150deg, rgb(16 25 43 / 0.98), rgb(8 13 25 / 0.97));
-  box-shadow: 0 0 10px rgb(53 217 255 / 0.36), 0 0 25px rgb(52 120 255 / 0.18),
-    inset 0 0 0 1px rgb(53 217 255 / 0.11);
-}
-
-.mcq-game-question-panel::after {
-  background: var(--race-cyan);
-  filter: drop-shadow(0 3px 5px rgb(53 217 255 / 0.45));
-}
-
-.mcq-game-question-panel::before {
-  background: #10192b;
-}
-
-.mcq-game-question-heading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.38rem;
-  margin: 0 0 0.45rem;
-  color: var(--race-cyan);
-  font-size: clamp(0.58rem, 1.5vw, 0.72rem);
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  line-height: 1.1;
-}
-
-.mcq-game-question-heading svg {
-  flex: 0 0 auto;
-}
-
-.mcq-game-question-heading-divider,
-.mcq-game-question-heading-caption {
-  color: var(--race-muted);
-}
-
-.mcq-game-question-content {
-  color: var(--race-text);
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
-}
-
-.mcq-game-feedback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.38rem;
-  margin-top: 0.7rem;
-  font-size: clamp(0.62rem, 1.55vw, 0.74rem);
-  font-weight: 900;
-  letter-spacing: 0.11em;
-  line-height: 1.25;
-}
-
-.mcq-game-feedback svg {
-  flex: 0 0 auto;
-}
-
-.mcq-game-feedback--correct { color: var(--race-green); }
-.mcq-game-feedback--wrong { color: var(--race-coral); }
-.mcq-game-feedback--timeout { color: #ffc857; }
-
-.mcq-game-paused-card {
-  border-color: rgb(53 217 255 / 0.42);
-  background: linear-gradient(150deg, rgb(16 25 43 / 0.99), rgb(8 13 25 / 0.99));
-}
-
-.mcq-game-paused-card > svg {
-  color: var(--race-cyan);
-}
-
-.mcq-game-paused-action--secondary {
-  border-color: rgb(170 184 208 / 0.24);
-  color: var(--race-muted);
-  background: rgb(23 36 58 / 0.94);
-}
-
-.mcq-game-renderer-fallback {
-  background:
-    radial-gradient(ellipse at 50% 18%, rgb(52 120 255 / 0.17), transparent 62%),
-    linear-gradient(180deg, #10192b, #080d19);
-}
-
-.mcq-game-fallback-option {
-  border-color: rgb(53 217 255 / 0.36);
-  background: linear-gradient(155deg, #17243a, #10192b);
-}
-
-@media (max-width: 480px) {
-  .mcq-game-question-heading {
-    gap: 0.26rem;
-    font-size: 0.58rem;
-    letter-spacing: 0.12em;
-  }
-
-  .mcq-game-feedback {
-    margin-top: 0.55rem;
-    font-size: 0.62rem;
-    letter-spacing: 0.08em;
-  }
-}
-
-@media (max-width: 380px) {
+@media (max-width: 370px) {
   .mcq-game-submit {
     gap: 0.15rem;
     padding-inline: 0.32rem;
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     letter-spacing: 0;
+  }
+
+  .mcq-game-topbar-stat--speed span:first-child { display: none; }
+
+  .mcq-game-select-to-picker span { display: none; }
+
+  .mcq-game-select-to-picker { padding-inline: 0.42rem; }
+}
+
+@media (max-height: 540px) {
+  .mcq-game-topbar {
+    min-height: 2.55rem;
+    padding-block: 0.26rem;
+  }
+
+  .mcq-game-topbar-stat { font-size: clamp(0.68rem, 1.8vw, 0.96rem); }
+
+  .mcq-game-submit {
+    min-height: 2.05rem;
+    padding-inline: 0.72rem;
+    font-size: 0.78rem;
+  }
+
+  .mcq-game-pause {
+    width: 2.1rem;
+    min-width: 2.1rem;
+    min-height: 2.1rem;
+  }
+
+  .mcq-game-select-to-picker {
+    min-height: 2.1rem;
+    font-size: 0.7rem;
+  }
+
+  .mcq-game-question-panel {
+    top: var(--mcq-game-question-top, 4.9rem);
+    max-height: 30vh;
+    padding-block: 0.48rem;
+  }
+
+  .mcq-game-question-heading { margin-bottom: 0.24rem; }
+
+  .mcq-game-question-content {
+    font-size: calc(clamp(1.08rem, 3.3vw, 1.7rem) * 1.04);
+  }
+
+  .mcq-game-controls {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.4rem);
+  }
+
+  .mcq-game-control--speed,
+  .mcq-game-control--steer {
+    min-height: 3rem;
+  }
+
+  .mcq-game-renderer-fallback {
+    padding-top: 32vh;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mcq-game-speed-lines::before,
+  .mcq-game-speed-lines::after,
+  .mcq-game-ready-banner,
+  .mcq-game-coin::after,
+  .mcq-game-feedback {
+    animation: none !important;
+  }
+
+  .mcq-game-ready-banner {
+    display: none;
+  }
+
+  .mcq-game-gate-label {
+    will-change: auto;
+  }
+
+  .mcq-game-gate-answer {
+    will-change: auto;
+  }
+
   .mcq-game-shell *,
   .mcq-game-shell *::before,
   .mcq-game-shell *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-
-/* Raise the projected racing scene and its matching gate labels together.
-   This increases question-to-target spacing without changing lane/depth collision physics. */
+/* Keep the projected scene and its DOM answer chips raised together. */
 .mcq-game-canvas,
 .mcq-game-gate-overlay {
   translate: 0 -0.18rem;
 }
-
-
-/* In-game sound setting uses the same thumb-sized, accessible HUD control as Pause. */
-.mcq-game-sound-toggle { color: #c7e8ff; border-color: rgb(112 198 255 / 0.58); }
-.mcq-game-sound-toggle[aria-pressed="false"] { color: #aab7c9; background: linear-gradient(145deg, rgb(26 35 53 / 0.98), rgb(10 19 33 / 0.98)); }

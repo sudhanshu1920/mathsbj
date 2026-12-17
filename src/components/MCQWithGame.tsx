@@ -103,6 +103,7 @@ const MCQWithGame = ({
   const [boosting, setBoosting] = useState(false);
   const [steeringDirection, setSteeringDirection] = useState<MCQSteeringDirection | null>(null);
   const [rendererError, setRendererError] = useState<string | null>(null);
+  const [optimisticSelection, setOptimisticSelection] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -111,6 +112,7 @@ const MCQWithGame = ({
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const controlButtonBoundsRef = useRef<Array<{ left: number; right: number; top: number; bottom: number }>>([]);
   const gateLabelRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const gateAnswerRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const sceneRef = useRef<MCQ3DScene | null>(null);
   const racingAudioRef = useRef<RacingAudioController | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -147,6 +149,8 @@ const MCQWithGame = ({
   const gateZRef = useRef<number>(MCQ_GAME_GATE_START_Z);
   const gateStartZsRef = useRef(createMCQGateApproachStartZs(questionKey, Math.min(4, options.length)));
   const gateZsRef = useRef<number[]>([...gateStartZsRef.current]);
+  const nextGateZsRef = useRef<number[]>([...gateStartZsRef.current]);
+  const crossingFractionsRef = useRef<Array<number | null>>([null, null, null, null]);
   const gateActiveRef = useRef<boolean[]>(Array.from({ length: 4 }, (_, index) => index < options.length));
   const gatePassedRef = useRef<boolean[]>([false, false, false, false]);
   const steerAngleRef = useRef(0);
@@ -368,8 +372,9 @@ const MCQWithGame = ({
 
     if (selectedOptionRef.current === mapping.laneIndex) return;
 
-    // Stop every gameplay pointer on answer commit so a held finger cannot
-    // keep accelerating while the Quiz Engine transitions to feedback.
+    // Clear active steering on answer commit so a held steering finger cannot
+    // pull the car away from the lane it is gliding toward. A physically held
+    // Speed/Nitro throttle is intentionally preserved across the transition.
     clearSteeringControls();
 
     // A gate selection is the per-question commit event. Lock synchronously
@@ -386,11 +391,12 @@ const MCQWithGame = ({
     const releaseRejectedSelection = () => {
       if (activeQuestionKeyRef.current !== questionKeyAtSelection || feedbackRef.current) return;
       // A rejected engine commit must release both locks. Otherwise one stale
-      // collision permanently disables automatic option contact for this question.
+      // tap or collision permanently disables answering for this question.
       collisionPassConsumedRef.current = false;
       submittedRef.current = false;
       selectedOptionRef.current = latestPropsRef.current.selectedOption;
       phaseRef.current = previousPhase;
+      setOptimisticSelection(null);
       setPhase(previousPhase);
     };
 
@@ -398,12 +404,27 @@ const MCQWithGame = ({
     playSwipe();
     try {
       const accepted = onSelectOptionRef.current(mapping.laneIndex, mapping.optionValue, mapping.gateId, contactTimestampMs);
-      if (accepted === false) releaseRejectedSelection();
+      if (accepted === false) {
+        releaseRejectedSelection();
+        return;
+      }
     } catch (error) {
       releaseRejectedSelection();
       throw error;
     }
+
+    // Accepted touch or collision selection: commit the answer immediately and let
+    // the car glide smoothly toward that lane while the continuous race keeps moving.
+    setOptimisticSelection(mapping.laneIndex);
+    targetCarXRef.current = MCQ_GAME_LANE_X[mapping.laneIndex];
+    laneRef.current = mapping.laneIndex;
+    setLane(mapping.laneIndex);
   }, [clearSteeringControls]);
+
+  const submitLaneAnswerFromTap = useCallback((mappingIndex: number) => {
+    if (phaseRef.current === "PAUSED" || document.hidden) return;
+    selectLaneAnswer(mappingIndex);
+  }, [selectLaneAnswer]);
 
   const submitWholeTest = useCallback(() => {
     const current = latestPropsRef.current;
@@ -557,7 +578,7 @@ const MCQWithGame = ({
     } catch {
       phaseRef.current = "ERROR";
       setPhase("ERROR");
-      setRendererError("3D graphics are unavailable. Answer targets cannot be submitted without real car contact.");
+      setRendererError("3D graphics are unavailable. Reload the game to drive through the answer gates.");
       return;
     }
 
@@ -597,49 +618,75 @@ const MCQWithGame = ({
         gateZs: gateZsRef.current,
         gateActive: gateActiveRef.current,
         activeElapsedMs: activeRaceElapsedMsRef.current,
+        speedMultiplier: actualSpeed,
+        boosting: boostingRef.current,
+        selectedLane: selectedOptionRef.current,
+        feedback: feedbackRef.current,
+        reducedMotion: prefersReducedMotion,
       });
 
       const panelBottom = questionPanelBottomRef.current;
-      projections.forEach((projection, index) => {
+      const controlBounds = controlButtonBoundsRef.current;
+      for (let index = 0; index < projections.length; index += 1) {
+        const projection = projections[index];
         const element = gateLabelRefs.current[index];
-        if (!element) return;
+        if (!projection || !element) continue;
         const gateLeft = projection.x - projection.width / 2;
         const gateRight = projection.x + projection.width / 2;
         const gateTop = projection.y - projection.height / 2;
         const gateBottom = projection.y + projection.height / 2;
-        const overlapsDrivingControl = controlButtonBoundsRef.current.some((bounds) =>
-          gateRight > bounds.left &&
-          gateLeft < bounds.right &&
-          gateBottom > bounds.top &&
-          gateTop < bounds.bottom,
-        );
-        const belowHud = gateTop > panelBottom;
-        const display = projection.visible && belowHud && !overlapsDrivingControl ? "flex" : "none";
-        if (element.style.display !== display) element.style.display = display;
-
-        const updatePx = (
-          property: "left" | "top" | "width" | "height" | "fontSize",
-          value: number,
-        ) => {
-          const previous = Number.parseFloat(element.style[property]);
-          if (!Number.isFinite(previous) || Math.abs(previous - value) > 0.25) {
-            element.style[property] = String(value) + "px";
+        let overlapsDrivingControl = false;
+        for (let boundIndex = 0; boundIndex < controlBounds.length; boundIndex += 1) {
+          const bounds = controlBounds[boundIndex]!;
+          if (
+            gateRight > bounds.left &&
+            gateLeft < bounds.right &&
+            gateBottom > bounds.top &&
+            gateTop < bounds.bottom
+          ) {
+            overlapsDrivingControl = true;
+            break;
           }
-        };
-        updatePx("left", projection.x);
-        updatePx("top", projection.y);
-        updatePx("width", projection.width);
-        updatePx("height", projection.height);
-        updatePx("fontSize", projection.fontSize * 1.06);
-        if (element.style.opacity !== "1") element.style.opacity = "1";
-        if (element.style.pointerEvents !== "auto") element.style.pointerEvents = "auto";
-      });
+        }
+        const belowHud = gateTop > panelBottom;
+        const shouldShow = projection.visible && belowHud && !overlapsDrivingControl;
+
+        // GPU-composited motion only: transform/opacity updates never trigger
+        // layout or paint of the DOM answer labels during the race loop.
+        const transform =
+          "translate3d(" + projection.x.toFixed(2) + "px," + projection.y.toFixed(2) + "px,0) " +
+          "translate(-50%,-50%) " +
+          "scale(" + (projection.width / 150).toFixed(4) + "," + (projection.height / 72).toFixed(4) + ")";
+        if (element.style.transform !== transform) element.style.transform = transform;
+        const opacity = shouldShow ? "1" : "0";
+        if (element.style.opacity !== opacity) element.style.opacity = opacity;
+        const visibility = shouldShow ? "visible" : "hidden";
+        if (element.style.visibility !== visibility) element.style.visibility = visibility;
+        const pointerEvents = shouldShow ? "auto" : "none";
+        if (element.style.pointerEvents !== pointerEvents) element.style.pointerEvents = pointerEvents;
+
+        const answer = gateAnswerRefs.current[index];
+        if (answer) {
+          const baseScaleX = projection.width / 150;
+          const targetFontPx = projection.fontSize * 1.06;
+          const fontScale = Math.max(0.2, targetFontPx / (12 * Math.max(0.01, baseScaleX)));
+          const answerTransform = "scale(" + fontScale.toFixed(3) + ")";
+          if (answer.style.transform !== answerTransform) answer.style.transform = answerTransform;
+        }
+      }
     };
     drawCurrentFrameRef.current = renderFrame;
 
+    const isRaceLoopPhase = (currentPhase: GamePhase) =>
+      currentPhase === "RUNNING" || currentPhase === "ANSWERING" || currentPhase === "FEEDBACK";
+
     const animate = (timestamp: number) => {
       frameRef.current = null;
-      if (phaseRef.current !== "RUNNING" || document.hidden) {
+      if (
+        !isRaceLoopPhase(phaseRef.current) ||
+        document.hidden ||
+        latestPropsRef.current.finalSubmitReady
+      ) {
         lastTimestampRef.current = null;
         return;
       }
@@ -694,16 +741,21 @@ const MCQWithGame = ({
       // This preserves frame-rate-independent travel and current hold-to-accelerate behavior.
       const nextGateElapsedMs = gateElapsedMsRef.current + frameElapsedMs * speedMultiplier;
       const previousGateZs = gateZsRef.current;
-      const nextGateZs = gateStartZsRef.current.map(
-        (startZ) => startZ + MCQ_GAME_TRAVEL_DISTANCE * (nextGateElapsedMs / gateTravelDurationMs),
-      );
-      const crossingFractions = nextGateZs.map((nextZ, index) => {
+      const nextGateZs = nextGateZsRef.current;
+      const crossingFractions = crossingFractionsRef.current;
+      const gateStartZs = gateStartZsRef.current;
+      const gateTravelOffset = MCQ_GAME_TRAVEL_DISTANCE * (nextGateElapsedMs / gateTravelDurationMs);
+      for (let index = 0; index < 4; index += 1) {
+        const startZ = gateStartZs[index];
+        const nextZ = (typeof startZ === "number" ? startZ : MCQ_GAME_GATE_START_Z) + gateTravelOffset;
         const previousZ = previousGateZs[index] ?? MCQ_GAME_GATE_START_Z;
+        nextGateZs[index] = nextZ;
         const gateTravel = nextZ - previousZ;
-        return gateTravel > 0 && previousZ < MCQ_GAME_COLLISION_Z && nextZ >= MCQ_GAME_COLLISION_Z
-          ? (MCQ_GAME_COLLISION_Z - previousZ) / gateTravel
-          : null;
-      });
+        crossingFractions[index] =
+          gateTravel > 0 && previousZ < MCQ_GAME_COLLISION_Z && nextZ >= MCQ_GAME_COLLISION_Z
+            ? (MCQ_GAME_COLLISION_Z - previousZ) / gateTravel
+            : null;
+      }
 
       let collisionIndex = -1;
       let collisionContactTimestampMs: number | undefined;
@@ -753,16 +805,17 @@ const MCQWithGame = ({
 
       // Consume each gate independently. Near misses do not submit, and even a
       // dropped frame crossing several targets can only commit the earliest actual contact.
-      crossingFractions.forEach((fraction, laneIndex) => {
-        if (fraction === null || fraction === undefined) return;
+      for (let laneIndex = 0; laneIndex < 4; laneIndex += 1) {
+        const fraction = crossingFractions[laneIndex];
+        if (fraction === null || fraction === undefined) continue;
         gatePassedRef.current[laneIndex] = true;
         if (laneIndex !== collisionIndex) gateActiveRef.current[laneIndex] = false;
-      });
+      }
 
       gateElapsedMsRef.current = nextGateElapsedMs;
-      gateZRef.current = MCQ_GAME_GATE_START_Z +
-        MCQ_GAME_TRAVEL_DISTANCE * (nextGateElapsedMs / gateTravelDurationMs);
+      gateZRef.current = MCQ_GAME_GATE_START_Z + gateTravelOffset;
       gateZsRef.current = nextGateZs;
+      nextGateZsRef.current = previousGateZs;
       scrollOffsetRef.current =
         (scrollOffsetRef.current + advancedMs * MCQ_GAME_ROAD_SCROLL_UNITS_PER_MS) % 8;
 
@@ -780,29 +833,47 @@ const MCQWithGame = ({
       }
 
       // Recycle only after every answer target has crossed and cleared the car plane.
-      const allTargetsPassed = gateMappingsRef.current.length > 0 && gateMappingsRef.current.every(
-        (mapping) => gatePassedRef.current[mapping.laneIndex] &&
-          nextGateZs[mapping.laneIndex] >= MCQ_GAME_COLLISION_Z + MCQ_GAME_GATE_CLEARANCE_Z,
-      );
+      const activeMappings = gateMappingsRef.current;
+      let allTargetsPassed = activeMappings.length > 0;
+      for (let index = 0; index < activeMappings.length; index += 1) {
+        const laneIndex = activeMappings[index]!.laneIndex;
+        if (
+          !gatePassedRef.current[laneIndex] ||
+          nextGateZs[laneIndex]! < MCQ_GAME_COLLISION_Z + MCQ_GAME_GATE_CLEARANCE_Z
+        ) {
+          allTargetsPassed = false;
+          break;
+        }
+      }
       if (allTargetsPassed && phaseRef.current === "RUNNING" && !submittedRef.current) {
         gateElapsedMsRef.current = 0;
         gateZRef.current = MCQ_GAME_GATE_START_Z;
-        gateZsRef.current = [...gateStartZsRef.current];
-        gateActiveRef.current = Array.from({ length: 4 }, (_, index) => index < gateMappingsRef.current.length);
-        gatePassedRef.current = [false, false, false, false];
+        for (let index = 0; index < 4; index += 1) {
+          nextGateZs[index] = gateStartZs[index] ?? MCQ_GAME_GATE_START_Z;
+          gateActiveRef.current[index] = index < activeMappings.length;
+          gatePassedRef.current[index] = false;
+        }
       }
 
       renderFrame();
-      if (phaseRef.current === "RUNNING" && !document.hidden &&
-          typeof window.requestAnimationFrame === "function") {
+      if (
+        isRaceLoopPhase(phaseRef.current) &&
+        !latestPropsRef.current.finalSubmitReady &&
+        !document.hidden &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
         frameRef.current = window.requestAnimationFrame(animate);
       }
     };
 
     const scheduleFrame = () => {
-      if (frameRef.current === null && !document.hidden &&
-          phaseRef.current === "RUNNING" &&
-          typeof window.requestAnimationFrame === "function") {
+      if (
+        frameRef.current === null &&
+        !document.hidden &&
+        !latestPropsRef.current.finalSubmitReady &&
+        isRaceLoopPhase(phaseRef.current) &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
         frameRef.current = window.requestAnimationFrame(animate);
       }
     };
@@ -830,6 +901,7 @@ const MCQWithGame = ({
       drawCurrentFrameRef.current = null;
       scheduleFrameRef.current = null;
       gateLabelRefs.current = [];
+      gateAnswerRefs.current = [];
     };
   }, [clearActiveControls, selectLaneAnswer, setPausedState]);
 
@@ -845,9 +917,12 @@ const MCQWithGame = ({
     gateZRef.current = MCQ_GAME_GATE_START_Z;
     gateStartZsRef.current = createMCQGateApproachStartZs(nextKey, gateMappingsRef.current.length);
     gateZsRef.current = [...gateStartZsRef.current];
+    nextGateZsRef.current = [...gateStartZsRef.current];
+    crossingFractionsRef.current.fill(null);
     gateActiveRef.current = Array.from({ length: 4 }, (_, index) => index < gateMappingsRef.current.length);
     gatePassedRef.current = [false, false, false, false];
     gateElapsedMsRef.current = 0;
+    setOptimisticSelection(null);
     if (sessionChanged) {
       activeSessionKeyRef.current = nextSessionKey;
       setShowRestartConfirmation(false);
@@ -894,9 +969,9 @@ const MCQWithGame = ({
     }
 
     // "disabled" also represents short engine-controlled input locks. Keep the
-    // road/gates animated during those locks; stop the loop only after an answer
-    // is committed, on final submission, or while the explicit phase is paused.
-    if (feedback || finalSubmitReady) {
+    // road/gates/car animated during those locks, answer feedback, and question
+    // handoffs; stop the loop only on final submission or while explicitly paused.
+    if (finalSubmitReady) {
       if (frameRef.current !== null && typeof window.cancelAnimationFrame === "function") {
         window.cancelAnimationFrame(frameRef.current);
       }
@@ -910,20 +985,36 @@ const MCQWithGame = ({
         setPhase("FEEDBACK");
       }
       drawCurrentFrameRef.current?.();
+      if (!finalSubmitReady) scheduleFrameRef.current?.();
       return;
     }
 
-    // A new question returns the phase to RUNNING and restarts the same loop.
-    if (!finalSubmitReady && phaseRef.current === "RUNNING") {
-      scheduleFrameRef.current?.();
+    // Feedback cleared without a question-key change still hands control back
+    // to the live racing loop instead of leaving the phase stuck on FEEDBACK.
+    if (phaseRef.current === "FEEDBACK") {
+      phaseRef.current = "RUNNING";
+      setPhase("RUNNING");
     }
+    // A new question returns the phase to RUNNING and seamlessly continues the same loop.
+    if (!finalSubmitReady) scheduleFrameRef.current?.();
   }, [feedback, disabled, finalSubmitReady, clearActiveControls, clearSteeringControls]);
 
   const correctLane = options.findIndex((option) => String(option.value) === String(correctAnswer));
   const correctAnswerDisplay = correctLane >= 0 && options[correctLane]?.label !== undefined
     ? options[correctLane]!.label
     : String(correctAnswer);
+  const displaySelectedOption = selectedOption ?? optimisticSelection;
   const laneAnnouncement = "Lane " + String(lane + 1);
+  const heldThrottle = hasActiveMCQSpeedBoost(activePointersRef.current);
+  const speedControlDisabled =
+    finalSubmitReady ||
+    !!rendererError ||
+    (!heldThrottle && (
+      disabled ||
+      !!feedback ||
+      phase !== "RUNNING" ||
+      submittedRef.current
+    ));
   const phaseStatus = phase === "PAUSED"
     ? "Paused"
     : phase === "ANSWERING"
@@ -1004,10 +1095,15 @@ const MCQWithGame = ({
               className="mcq-game-canvas"
               aria-label="Interactive 3D road, low-poly car and four answer gates"
             />
+            <div className="mcq-game-vignette" aria-hidden="true" />
+            <div className="mcq-game-ready-banner" aria-hidden="true">
+              <span>NEON NITRO</span>
+              <strong>GRID READY</strong>
+            </div>
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
-            <div className="mcq-game-gate-overlay" role="list" aria-label="Four answer coins">
+            <div className="mcq-game-gate-overlay" role="list" aria-label="Four answer targets">
               {gateMappings.map((mapping, index) => {
-                const isSelected = selectedOption === index;
+                const isSelected = displaySelectedOption === index;
                 const isCorrect = feedback !== null && correctLane === index;
                 const isWrong = isSelected && feedback === "wrong";
                 const className = [
@@ -1024,17 +1120,32 @@ const MCQWithGame = ({
                     ref={(element) => { gateLabelRefs.current[index] = element; }}
                     className={className}
                     role="listitem"
+                    tabIndex={0}
                     data-coin-token="true"
+                    data-answer-target="true"
                     data-gate-id={mapping.gateId}
                     data-option-id={mapping.optionId}
                     data-lane-id={mapping.laneId}
                     aria-label={"Answer " + String(mapping.optionValue)}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      submitLaneAnswerFromTap(index);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      submitLaneAnswerFromTap(index);
+                    }}
                     onPointerDown={(event) => event.stopPropagation()}
                     onPointerUp={(event) => event.stopPropagation()}
                     onPointerCancel={(event) => event.stopPropagation()}
                   >
                     <span className="mcq-game-coin-shine" aria-hidden="true" />
-                    <span className="mcq-game-gate-answer">{options[index]?.label ?? String(mapping.optionValue)}</span>
+                    <span ref={(element) => { gateAnswerRefs.current[index] = element; }} className="mcq-game-gate-answer">
+                      {options[index]?.label ?? String(mapping.optionValue)}
+                    </span>
                     {(isCorrect || isWrong) && (
                       <span className={"mcq-game-coin-badge mcq-game-coin-badge--" + (isWrong ? "wrong" : "correct")} aria-hidden="true">
                         {isWrong ? <X size={10} strokeWidth={3.5} /> : <Check size={10} strokeWidth={3.5} />}
@@ -1176,7 +1287,7 @@ const MCQWithGame = ({
             aria-label="Accelerate (hold)"
             aria-pressed={boosting}
             data-testid="mcq-game-accelerate"
-            disabled={finalSubmitReady || !!rendererError || (disabled && !hasActiveMCQSpeedBoost(activePointersRef.current)) || (phase !== "RUNNING" && !(phase === "FEEDBACK" && hasActiveMCQSpeedBoost(activePointersRef.current))) || (submittedRef.current && !hasActiveMCQSpeedBoost(activePointersRef.current))}
+            disabled={speedControlDisabled}
             onPointerDown={(event) => startControlPointer(event, "speed", 1)}
             onPointerUp={endControlPointer}
             onPointerCancel={endControlPointer}
