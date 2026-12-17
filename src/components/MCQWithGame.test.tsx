@@ -19,6 +19,7 @@ const racingAudioMocks = vi.hoisted(() => ({
   update: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
+  setMuted: vi.fn(),
   dispose: vi.fn(),
   playCarBoost: vi.fn(),
   playClick: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("@/lib/sound", () => ({
     update: racingAudioMocks.update,
     pause: racingAudioMocks.pause,
     resume: racingAudioMocks.resume,
+    setMuted: racingAudioMocks.setMuted,
     dispose: racingAudioMocks.dispose,
   })),
   playCarBoost: racingAudioMocks.playCarBoost,
@@ -41,7 +43,7 @@ vi.mock("@/lib/sound", () => ({
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
-  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true })),
+  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true, horizonY: 310, vanishingX: 200 })),
   createMCQ3DScene: vi.fn(() => ({
     render: vi.fn((frame: { gateZ: number; gateZs?: readonly number[]; gateActive?: readonly boolean[] }) => {
       return Array.from({ length: 4 }, (_, index) => {
@@ -1204,5 +1206,74 @@ describe("Full-screen continuous MCQ racing", () => {
     fireEvent.click(screen.getByTestId("mcq-game-submit"));
     expect(onSelectOption).not.toHaveBeenCalled();
     expect(onFinalSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("silences audio immediately on mute, unlocks on arrow keys, and tracks streak + progress chips", () => {
+    const view = render(<MCQWithGame {...gameProps({
+      questionKey: "s-1",
+      questionNumber: 3,
+      totalQuestions: 10,
+      remainingQuestions: 7,
+      progressPercent: 30,
+      difficultyLabel: "5s / Q",
+      bestScore: 9,
+      feedback: "correct",
+      selectedOption: 1,
+    })} />);
+
+    try {
+      expect(view.container.querySelector(".mcq-game-progress-fill")).toHaveStyle({ transform: "scaleX(0.3000)" });
+      expect(screen.getByText("5s / Q")).toBeInTheDocument();
+      expect(screen.getByText("9")).toBeInTheDocument();
+      expect(screen.queryByTestId("mcq-game-streak")).not.toBeInTheDocument();
+
+      view.rerender(<MCQWithGame {...gameProps({
+        questionKey: "s-2",
+        questionNumber: 4,
+        totalQuestions: 10,
+        progressPercent: 40,
+        feedback: "correct",
+        selectedOption: 1,
+      })} />);
+      expect(screen.getByTestId("mcq-game-streak")).toHaveTextContent("×2");
+      expect(screen.getByTestId("mcq-game-score-pop")).toHaveTextContent("+1 · ×2");
+
+      fireEvent.click(screen.getByTestId("mcq-game-sound-toggle"));
+      expect(racingAudioMocks.setMuted).toHaveBeenCalledWith(true);
+
+      const stage = screen.getByRole("group", { name: /Four answer coin lanes/i });
+      fireEvent.keyDown(stage, { key: "ArrowLeft" });
+      expect(racingAudioMocks.unlock).toHaveBeenCalled();
+
+      view.rerender(<MCQWithGame {...gameProps({
+        questionKey: "s-3",
+        feedback: "wrong",
+        selectedOption: 0,
+      })} />);
+      expect(screen.queryByTestId("mcq-game-streak")).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows a non-destructive restoring notice when WebGL context is lost and restored", () => {
+    let capturedCallbacks: { onContextLost?: () => void; onContextRestored?: () => void } | undefined;
+    vi.mocked(createMCQ3DScene).mockImplementation((_canvas, callbacks) => {
+      capturedCallbacks = callbacks;
+      return {
+        render: vi.fn(() => []),
+        dispose: vi.fn(),
+      };
+    });
+    const view = render(<MCQWithGame {...gameProps({ questionKey: "ctx-1" })} />);
+    try {
+      expect(screen.queryByText("Restoring 3D graphics…")).not.toBeInTheDocument();
+      act(() => capturedCallbacks?.onContextLost?.());
+      expect(screen.getByText("Restoring 3D graphics…")).toBeInTheDocument();
+      act(() => capturedCallbacks?.onContextRestored?.());
+      expect(screen.queryByText("Restoring 3D graphics…")).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+    }
   });
 });

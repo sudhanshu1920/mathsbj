@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ArrowLeft, CarFront, Check, ChevronLeft, ChevronRight, Gauge, GraduationCap, Pause, Play, RotateCcw, Send, Timer, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, CarFront, Check, ChevronLeft, ChevronRight, Flame, Gauge, GraduationCap, Pause, Play, RotateCcw, Send, Timer, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import type { MCQGameValue } from "@/lib/mcqGame";
 import {
   hasActiveMCQDrivingPointer,
@@ -9,6 +9,7 @@ import {
   type MCQSteeringPointer,
 } from "@/lib/mcqGameControls";
 import {
+  MCQ_GAME_CAR_CENTER_Z,
   MCQ_GAME_CAR_HALF_WIDTH,
   MCQ_GAME_COLLISION_Z,
   MCQ_GAME_GATE_CLEARANCE_Z,
@@ -39,6 +40,9 @@ import { createRacingAudioController, playCarBoost, playClick, playCoinCollect, 
 import "./mcq-game.css";
 
 const COIN_DOM_BASE_SIZE = 104;
+const COIN_SAFE_ANSWER_WIDTH = 74;
+const COIN_SAFE_ANSWER_HEIGHT = 64;
+const CAR_OCCLUSION_Z = MCQ_GAME_CAR_CENTER_Z - 1.1;
 const SWIPE_THRESHOLD_PX = 28;
 const CAR_GAME_ASSET_BASE = `${import.meta.env.BASE_URL}assets/car-game/`;
 const BACKDROP_ASSET_URL = `${CAR_GAME_ASSET_BASE}neon-nitro-backdrop.svg`;
@@ -106,6 +110,12 @@ const MCQWithGame = ({
   durationMs,
   progressLabel,
   timerLabel,
+  questionNumber,
+  totalQuestions,
+  remainingQuestions,
+  progressPercent,
+  difficultyLabel,
+  bestScore,
   disabled = false,
   finalSubmitReady,
   canFinalizeTest,
@@ -123,14 +133,20 @@ const MCQWithGame = ({
   const [boosting, setBoosting] = useState(false);
   const [steeringDirection, setSteeringDirection] = useState<MCQSteeringDirection | null>(null);
   const [rendererError, setRendererError] = useState<string | null>(null);
+  const [contextLost, setContextLost] = useState(false);
+  const [streak, setStreak] = useState(0);
   const [optimisticSelection, setOptimisticSelection] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const backdropRef = useRef<HTMLImageElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLDivElement | null>(null);
   const questionPanelRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const controlButtonBoundsRef = useRef<Array<{ left: number; right: number; top: number; bottom: number }>>([]);
+  const canvasSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const answerScaleCacheRef = useRef<number[]>([1, 1, 1, 1]);
+  const lastFeedbackQuestionRef = useRef<string | null>(null);
   const gateLabelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const gateAnswerRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const playerCarRef = useRef<HTMLDivElement | null>(null);
@@ -351,12 +367,14 @@ const MCQWithGame = ({
       phaseRef.current = "PAUSED";
       setPhase("PAUSED");
       clearActiveControls();
+      steerAngleRef.current = 0;
       lastTimestampRef.current = null;
       racingAudioRef.current?.pause();
       if (frameRef.current !== null && typeof window.cancelAnimationFrame === "function") {
         window.cancelAnimationFrame(frameRef.current);
       }
       frameRef.current = null;
+      drawCurrentFrameRef.current?.();
       current.onPauseChange?.(true);
       return;
     }
@@ -451,6 +469,7 @@ const MCQWithGame = ({
     if (
       (typeof event.button === "number" && event.button !== 0) ||
       !Number.isFinite(event.pointerId) ||
+      activePointersRef.current.has(event.pointerId) ||
       disabledRef.current ||
       phaseRef.current !== "RUNNING" ||
       submittedRef.current ||
@@ -501,8 +520,8 @@ const MCQWithGame = ({
     const nextEnabled = !getSettings().sound;
     setSound(nextEnabled);
     setSoundEnabled(nextEnabled);
-    // The global persisted Sound setting is the single source of truth for
-    // racing audio, Quiz Engine cues and other app sounds.
+    // Silence or re-arm the engine loop immediately without waiting for the next frame.
+    racingAudioRef.current?.setMuted?.(!nextEnabled);
     if (nextEnabled) {
       racingAudioRef.current?.unlock();
       playClick();
@@ -540,10 +559,27 @@ const MCQWithGame = ({
   }, []);
 
   useEffect(() => {
-    const syncSoundSetting = () => setSoundEnabled(getSettings().sound);
+    const syncSoundSetting = () => {
+      const nextSound = getSettings().sound;
+      setSoundEnabled(nextSound);
+      racingAudioRef.current?.setMuted?.(!nextSound);
+    };
     window.addEventListener("settings-updated", syncSoundSetting);
     return () => window.removeEventListener("settings-updated", syncSoundSetting);
   }, []);
+
+  useEffect(() => {
+    const currentKey = String(questionKey);
+    if (!feedback) return;
+    const token = currentKey + ":" + feedback;
+    if (lastFeedbackQuestionRef.current === token) return;
+    lastFeedbackQuestionRef.current = token;
+    if (feedback === "correct") {
+      setStreak((previous) => previous + 1);
+    } else {
+      setStreak(0);
+    }
+  }, [feedback, questionKey]);
 
   useEffect(() => {
     const previousHtmlOverflow = document.documentElement.style.overflow;
@@ -569,14 +605,17 @@ const MCQWithGame = ({
         racingAudioRef.current?.resume();
       }
     };
+    const handlePageHide = () => setPausedState(true, true);
     window.addEventListener("blur", handleWindowBlur);
     window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("pagehide", handlePageHide);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     void setGameImmersiveMode(true);
 
     return () => {
       window.removeEventListener("blur", handleWindowBlur);
       window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("pagehide", handlePageHide);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearActiveControls();
       boostingRef.current = false;
@@ -604,6 +643,11 @@ const MCQWithGame = ({
         `${Math.ceil(topbarBottom + questionGap)}px`,
       );
       questionPanelBottomRef.current = panel.getBoundingClientRect().bottom + 8;
+      const canvas = canvasRef.current;
+      canvasSizeRef.current = {
+        width: (canvas?.clientWidth || stage.clientWidth || window.innerWidth || 320),
+        height: (canvas?.clientHeight || stage.clientHeight || window.innerHeight || 360),
+      };
       // Cache only three screen-space button bounds on resize/remeasure, not per frame.
       controlButtonBoundsRef.current = Array.from(controls.querySelectorAll("button"), (button) => {
         const rect = button.getBoundingClientRect();
@@ -615,6 +659,7 @@ const MCQWithGame = ({
     let observer: ResizeObserver | undefined;
     if (typeof ResizeObserver !== "undefined") {
       observer = new ResizeObserver(measureLayout);
+      observer.observe(stage);
       observer.observe(topbar);
       observer.observe(panel);
       observer.observe(controls);
@@ -635,16 +680,24 @@ const MCQWithGame = ({
 
     let scene: MCQ3DScene;
     try {
-      scene = createMCQ3DScene(canvas);
+      scene = createMCQ3DScene(canvas, {
+        onContextLost: () => setContextLost(true),
+        onContextRestored: () => {
+          setContextLost(false);
+          drawCurrentFrameRef.current?.();
+          scheduleFrameRef.current?.();
+        },
+      });
     } catch {
       phaseRef.current = "ERROR";
       setPhase("ERROR");
-      setRendererError("3D graphics are unavailable. Reload the game to drive through the answer gates.");
+      setRendererError("3D graphics are unavailable. Reload the game to drive through the answer coins.");
       return;
     }
 
     sceneRef.current = scene;
     setRendererError(null);
+    setContextLost(false);
 
     const prefersReducedMotion = typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -686,24 +739,40 @@ const MCQWithGame = ({
         reducedMotion: prefersReducedMotion,
       });
 
+      const measured = canvasSizeRef.current;
+      const viewWidth = measured.width || canvas.clientWidth || window.innerWidth || 320;
+      const viewHeight = measured.height || canvas.clientHeight || window.innerHeight || 360;
+      const anchor = projectMCQCarAnchor(
+        carXRef.current,
+        viewWidth,
+        viewHeight,
+        actualSpeed,
+        boostingRef.current,
+        prefersReducedMotion,
+        steerAngleRef.current,
+        activeRaceElapsedMsRef.current,
+      );
+
+      const backdrop = backdropRef.current;
+      if (backdrop && typeof anchor.horizonY === "number") {
+        // Align the SVG's 50%-mark horizon line to the live WebGL camera horizon.
+        const horizonOffsetPx = anchor.horizonY - viewHeight * 0.5;
+        const vanishingX = typeof anchor.vanishingX === "number" ? anchor.vanishingX : viewWidth * 0.5;
+        const parallaxX = prefersReducedMotion
+          ? 0
+          : Math.max(-24, Math.min(24, (vanishingX - viewWidth * 0.5) * 0.18));
+        const backdropTransform =
+          "translate3d(" + parallaxX.toFixed(1) + "px," + horizonOffsetPx.toFixed(1) + "px,0)";
+        if (backdrop.style.transform !== backdropTransform) backdrop.style.transform = backdropTransform;
+      }
+
       const playerCar = playerCarRef.current;
       if (playerCar) {
-        const viewWidth = canvas.clientWidth || window.innerWidth || 320;
-        const viewHeight = canvas.clientHeight || window.innerHeight || 360;
-        const anchor = projectMCQCarAnchor(
-          carXRef.current,
-          viewWidth,
-          viewHeight,
-          actualSpeed,
-          boostingRef.current,
-          prefersReducedMotion,
-        );
         const tiltDeg = prefersReducedMotion ? 0 : Math.max(-7, Math.min(7, steerAngleRef.current * -28));
         const carScale = anchor.width / 220;
-        const carBouncePx = prefersReducedMotion ? 0 : Math.sin(activeRaceElapsedMsRef.current * 0.011) * 1.1;
         const carTransform =
-          "translate3d(" + anchor.x.toFixed(2) + "px," + (anchor.y + carBouncePx).toFixed(2) + "px,0) " +
-          "translate(-50%,-86%) " +
+          "translate3d(" + anchor.x.toFixed(2) + "px," + anchor.y.toFixed(2) + "px,0) " +
+          "translate(-50%,-88%) " +
           "scale(" + carScale.toFixed(4) + ") " +
           "rotate(" + tiltDeg.toFixed(2) + "deg)";
         if (playerCar.style.transform !== carTransform) playerCar.style.transform = carTransform;
@@ -713,28 +782,33 @@ const MCQWithGame = ({
 
       const panelBottom = questionPanelBottomRef.current;
       const controlBounds = controlButtonBoundsRef.current;
+      const cachedScales = answerScaleCacheRef.current;
       const currentOptions = latestPropsRef.current.options;
       for (let index = 0; index < projections.length; index += 1) {
         const projection = projections[index];
         const element = gateLabelRefs.current[index];
         if (!projection || !element) continue;
-        let centerBehindControl = false;
+        let controlFade = 1;
         for (let boundIndex = 0; boundIndex < controlBounds.length; boundIndex += 1) {
           const bounds = controlBounds[boundIndex]!;
           if (
-            projection.x >= bounds.left &&
-            projection.x <= bounds.right &&
-            projection.y >= bounds.top &&
-            projection.y <= bounds.bottom
+            projection.x >= bounds.left - 8 &&
+            projection.x <= bounds.right + 8 &&
+            projection.y >= bounds.top - 8 &&
+            projection.y <= bounds.bottom + 8
           ) {
-            centerBehindControl = true;
+            controlFade = 0.22;
             break;
           }
         }
         const coinDiameter = Math.min(projection.width, projection.height);
         const coinRadius = coinDiameter / 2;
         const belowHud = (projection.y - coinRadius) > panelBottom;
-        const shouldShow = projection.visible && belowHud && !centerBehindControl;
+        const depthZ = typeof projection.depthZ === "number" ? projection.depthZ : gateZsRef.current[index] ?? MCQ_GAME_GATE_START_Z;
+        const spawnFade = prefersReducedMotion
+          ? 1
+          : Math.min(1, Math.max(0.25, (depthZ - MCQ_GAME_GATE_START_Z - 1.2) / 1.4));
+        const shouldShow = projection.visible && belowHud;
 
         // GPU-composited motion only with uniform scaling so every coin remains a true circle.
         const coinScale = coinDiameter / COIN_DOM_BASE_SIZE;
@@ -743,15 +817,21 @@ const MCQWithGame = ({
           "translate(-50%,-50%) " +
           "scale(" + coinScale.toFixed(4) + "," + coinScale.toFixed(4) + ")";
         if (element.style.transform !== transform) element.style.transform = transform;
-        const opacity = shouldShow ? "1" : "0";
+        const nextZIndex = depthZ > CAR_OCCLUSION_Z ? "3" : "5";
+        if (element.style.zIndex !== nextZIndex) element.style.zIndex = nextZIndex;
+        const opacity = shouldShow ? (spawnFade * controlFade).toFixed(2) : "0";
         if (element.style.opacity !== opacity) element.style.opacity = opacity;
         const visibility = shouldShow ? "visible" : "hidden";
         if (element.style.visibility !== visibility) element.style.visibility = visibility;
 
         const answer = gateAnswerRefs.current[index];
         if (answer) {
+          const cachedScale = cachedScales[index];
           const textLength = getOptionTextLength(currentOptions[index]?.label, gateMappingsRef.current[index]?.optionValue ?? "");
-          const answerScale = textLength <= 2 ? 1.04 : textLength === 3 ? 0.92 : textLength <= 5 ? 0.76 : textLength <= 8 ? 0.62 : 0.46;
+          const fallbackScale = textLength <= 2 ? 1.02 : textLength === 3 ? 0.90 : textLength <= 5 ? 0.74 : textLength <= 8 ? 0.58 : 0.44;
+          const answerScale = typeof cachedScale === "number" && cachedScale > 0 && cachedScale < 1.2
+            ? cachedScale
+            : fallbackScale;
           const answerTransform = "scale(" + answerScale.toFixed(3) + ")";
           if (answer.style.transform !== answerTransform) answer.style.transform = answerTransform;
         }
@@ -885,13 +965,13 @@ const MCQWithGame = ({
         }
       }
 
-      // Consume each gate independently. Near misses do not submit, and even a
-      // dropped frame crossing several targets can only commit the earliest actual contact.
+      // Consume each gate independently. During collision feedback keep uncollected
+      // coins visible briefly so CSS can smoothly dismiss them instead of snapping off.
       for (let laneIndex = 0; laneIndex < 4; laneIndex += 1) {
         const fraction = crossingFractions[laneIndex];
         if (fraction === null || fraction === undefined) continue;
         gatePassedRef.current[laneIndex] = true;
-        if (laneIndex !== collisionIndex) gateActiveRef.current[laneIndex] = false;
+        if (collisionIndex < 0 && laneIndex !== collisionIndex) gateActiveRef.current[laneIndex] = false;
       }
 
       gateElapsedMsRef.current = nextGateElapsedMs;
@@ -1008,6 +1088,8 @@ const MCQWithGame = ({
     setOptimisticSelection(null);
     if (sessionChanged) {
       activeSessionKeyRef.current = nextSessionKey;
+      lastFeedbackQuestionRef.current = null;
+      setStreak(0);
       setShowRestartConfirmation(false);
       setShowExitConfirmation(false);
       exitRequestedFromPausedRef.current = false;
@@ -1043,6 +1125,35 @@ const MCQWithGame = ({
     drawCurrentFrameRef.current?.();
     scheduleFrameRef.current?.();
   }, [questionKey, sessionKey, clearActiveControls]);
+
+  useLayoutEffect(() => {
+    // Measure each option's natural DOM box once per question/options change so stacked
+    // fractions, decimals, negatives, and long labels auto-fit inside the coin cleanly.
+    const nextScales = [1, 1, 1, 1];
+    for (let index = 0; index < options.length && index < 4; index += 1) {
+      const answer = gateAnswerRefs.current[index];
+      const textLength = getOptionTextLength(options[index]?.label, gateMappingsRef.current[index]?.optionValue ?? "");
+      const heuristicScale = textLength <= 2 ? 1.02 : textLength === 3 ? 0.90 : textLength <= 5 ? 0.74 : textLength <= 8 ? 0.58 : 0.44;
+      if (!answer) {
+        nextScales[index] = heuristicScale;
+        continue;
+      }
+      const prevTransform = answer.style.transform;
+      answer.style.transform = "none";
+      const scrollW = answer.scrollWidth;
+      const scrollH = answer.scrollHeight;
+      answer.style.transform = prevTransform;
+      if (scrollW > 0 && scrollH > 0) {
+        const widthFit = COIN_SAFE_ANSWER_WIDTH / scrollW;
+        const heightFit = COIN_SAFE_ANSWER_HEIGHT / scrollH;
+        nextScales[index] = Math.max(0.36, Math.min(1.04, Math.min(widthFit, heightFit, heuristicScale)));
+      } else {
+        nextScales[index] = heuristicScale;
+      }
+    }
+    answerScaleCacheRef.current = nextScales;
+    drawCurrentFrameRef.current?.();
+  }, [questionKey, options]);
 
   useEffect(() => {
     if (finalSubmitReady) {
@@ -1088,6 +1199,11 @@ const MCQWithGame = ({
     ? options[correctLane]!.label
     : String(correctAnswer);
   const displaySelectedOption = selectedOption ?? optimisticSelection;
+  const computedProgressPercent = typeof progressPercent === "number" && Number.isFinite(progressPercent)
+    ? Math.max(0, Math.min(100, progressPercent))
+    : typeof questionNumber === "number" && typeof totalQuestions === "number" && totalQuestions > 0
+      ? Math.max(0, Math.min(100, Math.round((questionNumber / totalQuestions) * 100)))
+      : 0;
   const laneAnnouncement = "Lane " + String(lane + 1);
   const heldThrottle = hasActiveMCQSpeedBoost(activePointersRef.current);
   const speedControlDisabled =
@@ -1135,12 +1251,15 @@ const MCQWithGame = ({
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerEnd}
         onPointerCancel={handleStagePointerEnd}
+        onLostPointerCapture={handleStagePointerEnd}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
             event.preventDefault();
+            racingAudioRef.current?.unlock();
             changeLane(-1);
           } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
             event.preventDefault();
+            racingAudioRef.current?.unlock();
             changeLane(1);
           } else if (event.key === "Escape" || event.key === "p" || event.key === "P") {
             event.preventDefault();
@@ -1186,6 +1305,7 @@ const MCQWithGame = ({
         ) : (
           <>
             <img
+              ref={backdropRef}
               src={BACKDROP_ASSET_URL}
               alt=""
               aria-hidden="true"
@@ -1225,6 +1345,7 @@ const MCQWithGame = ({
                 const isSelected = displaySelectedOption === index;
                 const isCorrect = feedback !== null && correctLane === index;
                 const isWrong = isSelected && feedback === "wrong";
+                const isDismissed = (feedback !== null || displaySelectedOption !== null) && !isSelected && !isCorrect;
                 const className = [
                   "mcq-game-gate-label",
                   "mcq-game-coin",
@@ -1232,6 +1353,7 @@ const MCQWithGame = ({
                   isSelected && feedback === "correct" ? "mcq-game-gate--correct" : "",
                   isCorrect ? "mcq-game-gate--correct" : "",
                   isWrong ? "mcq-game-gate--wrong" : "",
+                  isDismissed ? "mcq-game-coin--dismissed" : "",
                 ].filter(Boolean).join(" ");
                 return (
                   <div
@@ -1246,6 +1368,12 @@ const MCQWithGame = ({
                     data-lane-id={mapping.laneId}
                     aria-label={"Answer coin " + String(mapping.optionValue)}
                   >
+                    {isSelected && feedback !== null && (
+                      <span
+                        className={"mcq-game-coin-burst mcq-game-coin-burst--" + (feedback === "correct" ? "correct" : "wrong")}
+                        aria-hidden="true"
+                      />
+                    )}
                     <span className="mcq-game-coin-shine" aria-hidden="true" />
                     <span ref={(element) => { gateAnswerRefs.current[index] = element; }} className="mcq-game-gate-answer">
                       {options[index]?.label ?? String(mapping.optionValue)}
@@ -1259,9 +1387,14 @@ const MCQWithGame = ({
                 );
               })}
             </div>
+            {contextLost && (
+              <div className="mcq-game-context-banner" role="status" aria-live="polite">
+                Restoring 3D graphics…
+              </div>
+            )}
             {feedback === "correct" && (
               <div key={"score-pop-" + String(questionKey)} className="mcq-game-score-pop" data-testid="mcq-game-score-pop" aria-hidden="true">
-                +1
+                {streak >= 2 ? `+1 · ×${streak}` : "+1"}
               </div>
             )}
           </>
@@ -1304,10 +1437,31 @@ const MCQWithGame = ({
           <div className="mcq-game-topbar-stat mcq-game-topbar-stat--progress" aria-label={"Question " + (progressLabel || "—")}>
             <span>{progressLabel || "—"}</span>
           </div>
+          {streak >= 2 && (
+            <div className="mcq-game-topbar-stat mcq-game-topbar-stat--streak" data-testid="mcq-game-streak" aria-label={"Streak " + String(streak)}>
+              <Flame size={16} strokeWidth={2.6} aria-hidden="true" />
+              <span>×{streak}</span>
+            </div>
+          )}
           <div className="mcq-game-topbar-stat mcq-game-topbar-stat--speed" aria-label="Actual driving speed">
             <span aria-hidden="true">SPD</span>
             <span ref={speedDisplayRef}>100%</span>
           </div>
+          {(difficultyLabel || typeof bestScore === "number") && (
+            <div className="mcq-game-topbar-extra" aria-label="Session details">
+              {difficultyLabel && (
+                <span className="mcq-game-topbar-chip" title={typeof remainingQuestions === "number" ? `${remainingQuestions} left` : undefined}>
+                  {difficultyLabel}
+                </span>
+              )}
+              {typeof bestScore === "number" && bestScore > 0 && (
+                <span className="mcq-game-topbar-chip mcq-game-topbar-chip--best">
+                  <Trophy size={13} strokeWidth={2.6} aria-hidden="true" />
+                  <span>{bestScore}</span>
+                </span>
+              )}
+            </div>
+          )}
           {timerLabel && (
             <>
               <span className="mcq-game-topbar-divider mcq-game-topbar-divider--timer" aria-hidden="true" />
@@ -1355,6 +1509,12 @@ const MCQWithGame = ({
             <Send size={19} fill="currentColor" strokeWidth={1.8} aria-hidden="true" />
             <span>Submit test</span>
           </button>
+          <div className="mcq-game-progress-track" aria-hidden="true">
+            <div
+              className="mcq-game-progress-fill"
+              style={{ transform: `scaleX(${(computedProgressPercent / 100).toFixed(4)})` }}
+            />
+          </div>
         </div>
 
         <div

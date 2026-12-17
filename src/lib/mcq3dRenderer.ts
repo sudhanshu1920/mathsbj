@@ -16,6 +16,8 @@ export interface MCQGateProjection {
   height: number;
   fontSize: number;
   visible: boolean;
+  /** World-space Z of the coin for accurate occlusion layering against the player car. */
+  depthZ?: number;
 }
 
 export interface MCQ3DRenderFrame {
@@ -49,11 +51,21 @@ export interface MCQCarAnchor {
   width: number;
   height: number;
   visible: boolean;
+  /** Screen-space horizon Y derived from the same camera matrix so the backdrop aligns cleanly. */
+  horizonY?: number;
+  /** Screen-space vanishing-point X derived from the same camera matrix. */
+  vanishingX?: number;
+}
+
+export interface MCQ3DSceneCallbacks {
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 export interface MCQ3DScene {
   render(frame: MCQ3DRenderFrame): MCQGateProjection[];
   dispose(): void;
+  isContextLost?: () => boolean;
 }
 
 interface Mesh {
@@ -74,7 +86,11 @@ const CAMERA_BASE_EYE: Point3 = [0, 3.45, 7.2];
 const CAMERA_BASE_TARGET: Point3 = [0, 0.92, -4.85];
 const COIN_CENTER_Y = 0.92;
 const COIN_RADIUS = 0.62;
+const LANE_CENTER_SPACING = Math.abs(MCQ_GAME_LANE_X[1] - MCQ_GAME_LANE_X[0]);
 const CAR_ANCHOR_SPRITE_ASPECT = 220 / 360;
+const ROAD_CENTER_Z = -24;
+const ROAD_DEPTH = 96;
+const TUNNEL_PORTAL_Z = -22;
 
 /**
  * Keep a stable 90-degree horizontal field of view across portrait, tablet,
@@ -332,12 +348,14 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
     "varying float vDepth;",
     "void main() {",
     "  float diffuse = max(dot(normalize(vNormal), normalize(uLightDirection)), 0.0);",
-    "  float lighting = mix(0.42 + diffuse * 0.58, 1.0, uEmissive);",
+    "  float lighting = mix(0.46 + diffuse * 0.54, 1.0, uEmissive);",
     "  vec3 litColor = vColor * uTint * lighting;",
     "  float fogRange = max(0.001, uFogFar - uFogNear);",
     "  float fogFactor = clamp((vDepth - uFogNear) / fogRange, 0.0, 1.0);",
     "  litColor = mix(litColor, uFogColor, fogFactor * (1.0 - uEmissive * 0.45));",
-    "  gl_FragColor = vec4(litColor, uOpacity);",
+    "  float fadeStart = uFogNear + fogRange * 0.58;",
+    "  float alphaFade = 1.0 - clamp((vDepth - fadeStart) / max(0.001, uFogFar - fadeStart), 0.0, 1.0);",
+    "  gl_FragColor = vec4(litColor, uOpacity * alphaFade);",
     "}",
   ].join("\n");
 
@@ -497,10 +515,10 @@ function setRotationZMatrix(output: Float32Array, radians: number): void {
   output[12] = 0; output[13] = 0; output[14] = 0; output[15] = 1;
 }
 
-const projectionScratchX = new Float32Array(5);
-const projectionScratchY = new Float32Array(5);
-const projectionScratchW = new Float32Array(5);
-const projectionScratchVisible = new Uint8Array(5);
+const projectionScratchX = new Float32Array(6);
+const projectionScratchY = new Float32Array(6);
+const projectionScratchW = new Float32Array(6);
+const projectionScratchVisible = new Uint8Array(6);
 
 function projectPointToScratch(
   matrix: Float32Array,
@@ -535,30 +553,87 @@ function projectPointToScratch(
     normalizedZ >= -1.1 && normalizedZ <= 1.1 ? 1 : 0;
 }
 
+function addArchRing(
+  builder: MeshBuilder,
+  z: number,
+  radiusX: number,
+  radiusY: number,
+  thickness: number,
+  depth: number,
+  color: Color,
+  segments = 14,
+): void {
+  for (let index = 0; index < segments; index += 1) {
+    const thetaA = (index / segments) * Math.PI;
+    const thetaB = ((index + 1) / segments) * Math.PI;
+    const midTheta = (thetaA + thetaB) * 0.5;
+    const ax = Math.cos(thetaA) * radiusX;
+    const ay = Math.sin(thetaA) * radiusY;
+    const bx = Math.cos(thetaB) * radiusX;
+    const by = Math.sin(thetaB) * radiusY;
+    const segLen = Math.hypot(bx - ax, by - ay);
+    const centerX = Math.cos(midTheta) * radiusX;
+    const centerY = Math.sin(midTheta) * radiusY;
+    const w = Math.max(thickness, segLen * 0.92);
+    const h = Math.max(thickness, Math.abs(by - ay) + thickness * 0.72);
+    builder.addBox(centerX, centerY + 0.08, z, w, h, depth, color);
+  }
+}
+
 function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
-  // Hybrid road-only geometry: scenic sky, mountains, skyline, waterfall and tunnel portal
-  // sit in the crisp SVG backdrop directly behind this transparent WebGL canvas.
-  builder.addBox(0, -0.18, -14, 9.8, 0.2, 76, theme.road);
-  builder.addBox(0, -0.184, -14, 8.5, 0.204, 76, [0.068, 0.095, 0.155]);
+  // Hybrid road-only geometry extending smoothly into the distant 3D neon tunnel.
+  builder.addBox(0, -0.18, ROAD_CENTER_Z, 9.8, 0.2, ROAD_DEPTH, theme.road);
+  builder.addBox(0, -0.184, ROAD_CENTER_Z, 8.5, 0.204, ROAD_DEPTH, [0.068, 0.095, 0.155]);
 
   // Subtle wet-highway reflection sheen strips along the four racing lanes.
-  builder.addBox(-3.45, -0.072, -14, 1.35, 0.012, 74, [0.11, 0.24, 0.44]);
-  builder.addBox(-1.15, -0.072, -14, 1.35, 0.012, 74, [0.09, 0.18, 0.34]);
-  builder.addBox(1.15, -0.072, -14, 1.35, 0.012, 74, [0.09, 0.18, 0.34]);
-  builder.addBox(3.45, -0.072, -14, 1.35, 0.012, 74, [0.11, 0.24, 0.44]);
+  builder.addBox(-3.45, -0.072, ROAD_CENTER_Z, 1.35, 0.012, ROAD_DEPTH - 2, [0.11, 0.24, 0.44]);
+  builder.addBox(-1.15, -0.072, ROAD_CENTER_Z, 1.35, 0.012, ROAD_DEPTH - 2, [0.09, 0.18, 0.34]);
+  builder.addBox(1.15, -0.072, ROAD_CENTER_Z, 1.35, 0.012, ROAD_DEPTH - 2, [0.09, 0.18, 0.34]);
+  builder.addBox(3.45, -0.072, ROAD_CENTER_Z, 1.35, 0.012, ROAD_DEPTH - 2, [0.11, 0.24, 0.44]);
 
   // Outer road decks and glowing neon blue highway edge strips.
-  builder.addBox(-4.82, -0.065, -14, 0.24, 0.06, 76, theme.rail);
-  builder.addBox(4.82, -0.065, -14, 0.24, 0.06, 76, theme.rail);
-  builder.addBox(-4.66, -0.052, -14, 0.09, 0.026, 76, theme.roadGlow);
-  builder.addBox(4.66, -0.052, -14, 0.09, 0.026, 76, theme.roadGlow);
+  builder.addBox(-4.82, -0.065, ROAD_CENTER_Z, 0.24, 0.06, ROAD_DEPTH, theme.rail);
+  builder.addBox(4.82, -0.065, ROAD_CENTER_Z, 0.24, 0.06, ROAD_DEPTH, theme.rail);
+  builder.addBox(-4.66, -0.052, ROAD_CENTER_Z, 0.09, 0.026, ROAD_DEPTH, theme.roadGlow);
+  builder.addBox(4.66, -0.052, ROAD_CENTER_Z, 0.09, 0.026, ROAD_DEPTH, theme.roadGlow);
 
   for (const side of [-1, 1]) {
-    builder.addBox(side * 5.14, 0.04, -14, 0.14, 0.48, 74, theme.rail);
-    builder.addBox(side * 5.14, 0.30, -14, 0.12, 0.065, 74, theme.railGlow);
-    builder.addBox(side * 5.24, 0.13, -14, 0.045, 0.055, 74, theme.railGlow);
+    builder.addBox(side * 5.14, 0.04, ROAD_CENTER_Z, 0.14, 0.48, ROAD_DEPTH - 2, theme.rail);
+    builder.addBox(side * 5.14, 0.30, ROAD_CENTER_Z, 0.12, 0.065, ROAD_DEPTH - 2, theme.railGlow);
+    builder.addBox(side * 5.24, 0.13, ROAD_CENTER_Z, 0.045, 0.055, ROAD_DEPTH - 2, theme.railGlow);
   }
+
+  // Real 3D Neon Tunnel housing anchored to the WebGL highway (matches every aspect ratio & sway).
+  const tunnelShell: Color = [0.09, 0.14, 0.32];
+  addArchRing(builder, TUNNEL_PORTAL_Z, 5.75, 4.15, 0.56, 1.35, tunnelShell, 16);
+  addArchRing(builder, TUNNEL_PORTAL_Z - 3.6, 5.52, 3.92, 0.44, 0.9, tunnelShell, 14);
+  for (const side of [-1, 1]) {
+    builder.addBox(side * 5.58, 1.05, TUNNEL_PORTAL_Z - 18, 0.62, 2.2, 36, [0.06, 0.10, 0.24]);
+  }
+  return builder;
+}
+
+function buildTunnelGlowMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
+  const builder = new MeshBuilder();
+  const cyan: Color = theme.railGlow;
+  const violet: Color = theme.tunnelGlow;
+  const innerRibs = [
+    { z: TUNNEL_PORTAL_Z + 0.62, rx: 5.72, ry: 4.12, t: 0.22, color: violet },
+    { z: TUNNEL_PORTAL_Z + 0.15, rx: 5.42, ry: 3.82, t: 0.18, color: cyan },
+    { z: TUNNEL_PORTAL_Z - 4.0, rx: 5.38, ry: 3.74, t: 0.16, color: violet },
+    { z: TUNNEL_PORTAL_Z - 8.5, rx: 5.34, ry: 3.68, t: 0.15, color: cyan },
+    { z: TUNNEL_PORTAL_Z - 13.5, rx: 5.30, ry: 3.62, t: 0.14, color: violet },
+    { z: TUNNEL_PORTAL_Z - 19.0, rx: 5.28, ry: 3.56, t: 0.14, color: cyan },
+    { z: TUNNEL_PORTAL_Z - 25.0, rx: 5.26, ry: 3.52, t: 0.14, color: violet },
+    { z: TUNNEL_PORTAL_Z - 32.0, rx: 5.24, ry: 3.48, t: 0.14, color: cyan },
+    { z: TUNNEL_PORTAL_Z - 40.0, rx: 5.24, ry: 3.45, t: 0.16, color: violet },
+  ];
+  for (const rib of innerRibs) {
+    addArchRing(builder, rib.z, rib.rx, rib.ry, rib.t, 0.26, rib.color, 14);
+  }
+  // Glowing apex beacon diamond crowning the tunnel entrance.
+  builder.addBox(0, 4.15, TUNNEL_PORTAL_Z + 0.72, 0.62, 0.62, 0.28, cyan);
   return builder;
 }
 
@@ -566,8 +641,8 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   const laneSeparators = [-2.30, 0, 2.30];
   // Every pattern repeats cleanly modulo 8 world units so scrolling wraps seamlessly.
-  for (let z = -36; z <= 20; z += 2.0) {
-    const segmentIndex = Math.trunc((z + 36) / 2);
+  for (let z = -60; z <= 20; z += 2.0) {
+    const segmentIndex = Math.trunc((z + 60) / 2);
     // Crisp yellow-and-black alternating rumble curbs along both highway edges.
     const curbColor = segmentIndex % 2 === 0 ? theme.curbPrimary : theme.curbSecondary;
     for (const side of [-1, 1]) {
@@ -575,7 +650,7 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
     }
   }
 
-  for (let z = -32; z <= 20; z += 4.0) {
+  for (let z = -56; z <= 20; z += 4.0) {
     for (const x of laneSeparators) {
       builder.addBox(x, -0.060, z, 0.08, 0.024, 2.0, theme.laneDash);
       builder.addBox(x, -0.048, z, 0.14, 0.018, 0.42, theme.roadGlow);
@@ -612,11 +687,11 @@ function buildCarUnderglowMesh(): MeshBuilder {
 function buildGlowMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   // Additive neon strips hugging road shoulders & center line.
-  builder.addBox(0, -0.03, -14, 0.075, 0.014, 76, theme.roadGlow);
-  builder.addBox(-4.66, -0.03, -14, 0.10, 0.014, 76, theme.roadGlow);
-  builder.addBox(4.66, -0.03, -14, 0.10, 0.014, 76, theme.roadGlow);
-  builder.addBox(-5.14, 0.33, -14, 0.08, 0.025, 74, theme.railGlow);
-  builder.addBox(5.14, 0.33, -14, 0.08, 0.025, 74, theme.railGlow);
+  builder.addBox(0, -0.03, ROAD_CENTER_Z, 0.075, 0.014, ROAD_DEPTH, theme.roadGlow);
+  builder.addBox(-4.66, -0.03, ROAD_CENTER_Z, 0.10, 0.014, ROAD_DEPTH, theme.roadGlow);
+  builder.addBox(4.66, -0.03, ROAD_CENTER_Z, 0.10, 0.014, ROAD_DEPTH, theme.roadGlow);
+  builder.addBox(-5.14, 0.33, ROAD_CENTER_Z, 0.08, 0.025, ROAD_DEPTH - 2, theme.railGlow);
+  builder.addBox(5.14, 0.33, ROAD_CENTER_Z, 0.08, 0.025, ROAD_DEPTH - 2, theme.railGlow);
   return builder;
 }
 
@@ -633,7 +708,54 @@ const carAnchorProjScratch = new Float32Array(16);
 const carAnchorViewScratch = new Float32Array(16);
 const carAnchorVpScratch = new Float32Array(16);
 
-/** Pure helper mirroring the live WebGL camera so the illustrated car sprite tracks lanes exactly. */
+interface CameraRig {
+  eyeX: number;
+  eyeY: number;
+  eyeZ: number;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  verticalFovRadians: number;
+}
+
+/** Single shared camera rig used by WebGL rendering, car anchor, and backdrop horizon alignment. */
+function computeMCQCameraRig(
+  carX: number,
+  aspect: number,
+  speedMultiplier: number,
+  boosting: boolean,
+  reducedMotion: boolean,
+  steerAngle: number,
+  activeElapsedMs: number,
+): CameraRig {
+  const safeCarX = Number.isFinite(carX) ? carX : 0;
+  const safeSteerAngle = Number.isFinite(steerAngle)
+    ? Math.max(-0.28, Math.min(0.28, steerAngle))
+    : 0;
+  const safeSpeed = Number.isFinite(speedMultiplier)
+    ? Math.min(MCQ_GAME_MAX_SPEED_MULTIPLIER, Math.max(1, speedMultiplier))
+    : 1;
+  const safeElapsed = Number.isFinite(activeElapsedMs) ? Math.max(0, activeElapsedMs) : 0;
+  const speedFovKick = getMCQ3DSpeedFovKickDegrees(safeSpeed, boosting, reducedMotion);
+  const verticalFovRadians = (getMCQ3DVerticalFovDegrees(aspect, speedFovKick) * Math.PI) / 180;
+  const cameraFollowX = safeCarX * 0.22;
+  const cameraSwayX = reducedMotion ? 0 : Math.sin(safeElapsed * 0.0017) * 0.03;
+  const cameraBobY = reducedMotion
+    ? 0
+    : Math.sin(safeElapsed * 0.0042) * (0.010 + (boosting ? 0.016 : 0));
+  const cameraBoostZ = reducedMotion ? 0 : (safeSpeed - 1) * 0.035;
+  return {
+    eyeX: cameraFollowX + cameraSwayX + (reducedMotion ? 0 : safeSteerAngle * 0.22),
+    eyeY: CAMERA_BASE_EYE[1] + cameraBobY,
+    eyeZ: CAMERA_BASE_EYE[2] - cameraBoostZ,
+    targetX: cameraFollowX + (reducedMotion ? 0 : safeSteerAngle * 0.34),
+    targetY: CAMERA_BASE_TARGET[1] - cameraBobY * 0.45,
+    targetZ: CAMERA_BASE_TARGET[2],
+    verticalFovRadians,
+  };
+}
+
+/** Pure helper mirroring the live WebGL camera so car sprite, underglow & horizon lock exactly. */
 export function projectMCQCarAnchor(
   carX: number,
   viewWidth: number,
@@ -641,44 +763,56 @@ export function projectMCQCarAnchor(
   speedMultiplier = 1,
   boosting = false,
   reducedMotion = false,
+  steerAngle = 0,
+  activeElapsedMs = 0,
 ): MCQCarAnchor {
   const safeWidth = Number.isFinite(viewWidth) && viewWidth > 0 ? viewWidth : 320;
   const safeHeight = Number.isFinite(viewHeight) && viewHeight > 0 ? viewHeight : 360;
   const safeCarX = Number.isFinite(carX) ? carX : 0;
-  const safeSpeed = Number.isFinite(speedMultiplier)
-    ? Math.min(MCQ_GAME_MAX_SPEED_MULTIPLIER, Math.max(1, speedMultiplier))
-    : 1;
-  const speedFovKick = getMCQ3DSpeedFovKickDegrees(safeSpeed, boosting, reducedMotion);
   const aspect = safeWidth / safeHeight;
-  const vfov = (getMCQ3DVerticalFovDegrees(aspect, speedFovKick) * Math.PI) / 180;
-  const cameraFollowX = safeCarX * 0.22;
-  const cameraBoostZ = reducedMotion ? 0 : (safeSpeed - 1) * 0.035;
+  const rig = computeMCQCameraRig(
+    safeCarX,
+    aspect,
+    speedMultiplier,
+    boosting,
+    reducedMotion,
+    steerAngle,
+    activeElapsedMs,
+  );
+  const safeElapsed = Number.isFinite(activeElapsedMs) ? Math.max(0, activeElapsedMs) : 0;
+  const carBounce = reducedMotion ? 0 : Math.sin(safeElapsed * 0.0105) * 0.006;
 
-  setPerspectiveMatrix(carAnchorProjScratch, vfov, aspect, 0.1, 100);
+  setPerspectiveMatrix(carAnchorProjScratch, rig.verticalFovRadians, aspect, 0.1, 120);
   setLookAtMatrix(
     carAnchorViewScratch,
-    cameraFollowX, CAMERA_BASE_EYE[1], CAMERA_BASE_EYE[2] - cameraBoostZ,
-    cameraFollowX, CAMERA_BASE_TARGET[1], CAMERA_BASE_TARGET[2],
+    rig.eyeX, rig.eyeY, rig.eyeZ,
+    rig.targetX, rig.targetY, rig.targetZ,
     0, 1, 0,
   );
   multiplyMatrices(carAnchorProjScratch, carAnchorViewScratch, carAnchorVpScratch);
 
-  projectPointToScratch(carAnchorVpScratch, safeCarX, -0.02, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 0);
-  projectPointToScratch(carAnchorVpScratch, safeCarX - 0.72, 0.2, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 1);
-  projectPointToScratch(carAnchorVpScratch, safeCarX + 0.72, 0.2, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 2);
+  projectPointToScratch(carAnchorVpScratch, safeCarX, -0.02 + carBounce, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 0);
+  projectPointToScratch(carAnchorVpScratch, safeCarX - 0.72, 0.2 + carBounce, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 1);
+  projectPointToScratch(carAnchorVpScratch, safeCarX + 0.72, 0.2 + carBounce, MCQ_GAME_CAR_CENTER_Z + 0.85, safeWidth, safeHeight, 2);
+  projectPointToScratch(carAnchorVpScratch, rig.targetX, 0, -90, safeWidth, safeHeight, 3);
 
   const projectedWidth = Math.abs(projectionScratchX[2] - projectionScratchX[1]);
   const width = Math.min(265, Math.max(108, projectedWidth * 1.18));
+  const rawHorizonY = projectionScratchVisible[3] === 1 || projectionScratchW[3] > 0.01
+    ? projectionScratchY[3]
+    : safeHeight * 0.44;
   return {
     x: projectionScratchX[0],
     y: projectionScratchY[0],
     width,
     height: width * CAR_ANCHOR_SPRITE_ASPECT,
     visible: projectionScratchVisible[0] === 1,
+    horizonY: Math.max(0, Math.min(safeHeight * 0.62, rawHorizonY)),
+    vanishingX: projectionScratchX[3],
   };
 }
 
-export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
+export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSceneCallbacks): MCQ3DScene {
   const gl = canvas.getContext("webgl", {
     alpha: true,
     antialias: true,
@@ -688,62 +822,108 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
   });
   if (!gl) throw new Error("WebGL 1.0 is unavailable");
 
-  const program = createProgram(gl);
-  const positionLocation = gl.getAttribLocation(program, "aPosition");
-  const normalLocation = gl.getAttribLocation(program, "aNormal");
-  const colorLocation = gl.getAttribLocation(program, "aColor");
-  const mvpLocation = gl.getUniformLocation(program, "uMvp");
-  const tintLocation = gl.getUniformLocation(program, "uTint");
-  const lightLocation = gl.getUniformLocation(program, "uLightDirection");
-  const opacityLocation = gl.getUniformLocation(program, "uOpacity");
-  const emissiveLocation = gl.getUniformLocation(program, "uEmissive");
-  const fogColorLocation = gl.getUniformLocation(program, "uFogColor");
-  const fogNearLocation = gl.getUniformLocation(program, "uFogNear");
-  const fogFarLocation = gl.getUniformLocation(program, "uFogFar");
-
-  if (
-    positionLocation < 0 || normalLocation < 0 || colorLocation < 0 ||
-    !mvpLocation || !tintLocation || !lightLocation || !opacityLocation ||
-    !emissiveLocation || !fogColorLocation || !fogNearLocation || !fogFarLocation
-  ) {
-    gl.deleteProgram(program);
-    throw new Error("Required WebGL shader bindings are unavailable");
-  }
-
   const initialEnvironment = MCQ_3D_ENVIRONMENT_THEMES[0];
-  const worldMesh = uploadMesh(gl, buildWorldMesh(initialEnvironment));
-  const glowMesh = uploadMesh(gl, buildGlowMesh(initialEnvironment));
-  const scrollingMesh = uploadMesh(gl, buildScrollingMesh(initialEnvironment));
-  const carUnderglowMesh = uploadMesh(gl, buildCarUnderglowMesh());
-  const coinHaloMesh = uploadMesh(gl, buildCoinHaloMesh());
-  const allMeshes = [
-    worldMesh, glowMesh, scrollingMesh, carUnderglowMesh, coinHaloMesh,
-  ];
 
-  gl.useProgram(program);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
-  gl.disable(gl.CULL_FACE);
-  gl.clearColor(0, 0, 0, 0);
-  gl.uniform3f(lightLocation, -0.38, 0.88, 0.42);
-  gl.uniform1f(fogNearLocation, 18);
-  gl.uniform1f(fogFarLocation, 64);
-  gl.uniform3f(fogColorLocation, ...initialEnvironment.fog);
+  interface GLResources {
+    program: WebGLProgram;
+    positionLocation: number;
+    normalLocation: number;
+    colorLocation: number;
+    mvpLocation: WebGLUniformLocation;
+    tintLocation: WebGLUniformLocation;
+    opacityLocation: WebGLUniformLocation;
+    emissiveLocation: WebGLUniformLocation;
+    worldMesh: Mesh;
+    tunnelGlowMesh: Mesh;
+    glowMesh: Mesh;
+    scrollingMesh: Mesh;
+    carUnderglowMesh: Mesh;
+    coinHaloMesh: Mesh;
+    allMeshes: Mesh[];
+  }
 
   let viewportWidth = 0;
   let viewportHeight = 0;
   let cssWidth = 0;
   let cssHeight = 0;
   let disposed = false;
+  let contextLost = false;
+  let blendAdditive = false;
+  let depthWriteEnabled = true;
+
+  const initResources = (): GLResources => {
+    const nextProgram = createProgram(gl);
+    const posLoc = gl.getAttribLocation(nextProgram, "aPosition");
+    const normLoc = gl.getAttribLocation(nextProgram, "aNormal");
+    const colLoc = gl.getAttribLocation(nextProgram, "aColor");
+    const mvpLoc = gl.getUniformLocation(nextProgram, "uMvp");
+    const tintLoc = gl.getUniformLocation(nextProgram, "uTint");
+    const lightLoc = gl.getUniformLocation(nextProgram, "uLightDirection");
+    const opacityLoc = gl.getUniformLocation(nextProgram, "uOpacity");
+    const emissiveLoc = gl.getUniformLocation(nextProgram, "uEmissive");
+    const fogColLoc = gl.getUniformLocation(nextProgram, "uFogColor");
+    const fogNearLoc = gl.getUniformLocation(nextProgram, "uFogNear");
+    const fogFarLoc = gl.getUniformLocation(nextProgram, "uFogFar");
+
+    if (
+      posLoc < 0 || normLoc < 0 || colLoc < 0 ||
+      !mvpLoc || !tintLoc || !lightLoc || !opacityLoc ||
+      !emissiveLoc || !fogColLoc || !fogNearLoc || !fogFarLoc
+    ) {
+      gl.deleteProgram(nextProgram);
+      throw new Error("Required WebGL shader bindings are unavailable");
+    }
+
+    const nextWorldMesh = uploadMesh(gl, buildWorldMesh(initialEnvironment));
+    const nextTunnelGlowMesh = uploadMesh(gl, buildTunnelGlowMesh(initialEnvironment));
+    const nextGlowMesh = uploadMesh(gl, buildGlowMesh(initialEnvironment));
+    const nextScrollingMesh = uploadMesh(gl, buildScrollingMesh(initialEnvironment));
+    const nextCarUnderglowMesh = uploadMesh(gl, buildCarUnderglowMesh());
+    const nextCoinHaloMesh = uploadMesh(gl, buildCoinHaloMesh());
+    const nextAllMeshes = [
+      nextWorldMesh, nextTunnelGlowMesh, nextGlowMesh, nextScrollingMesh, nextCarUnderglowMesh, nextCoinHaloMesh,
+    ];
+
+    gl.useProgram(nextProgram);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+    gl.uniform3f(lightLoc, -0.38, 0.88, 0.42);
+    gl.uniform1f(fogNearLoc, 22);
+    gl.uniform1f(fogFarLoc, 76);
+    gl.uniform3f(fogColLoc, ...initialEnvironment.fog);
+    blendAdditive = false;
+    depthWriteEnabled = true;
+
+    return {
+      program: nextProgram,
+      positionLocation: posLoc,
+      normalLocation: normLoc,
+      colorLocation: colLoc,
+      mvpLocation: mvpLoc,
+      tintLocation: tintLoc,
+      opacityLocation: opacityLoc,
+      emissiveLocation: emissiveLoc,
+      worldMesh: nextWorldMesh,
+      tunnelGlowMesh: nextTunnelGlowMesh,
+      glowMesh: nextGlowMesh,
+      scrollingMesh: nextScrollingMesh,
+      carUnderglowMesh: nextCarUnderglowMesh,
+      coinHaloMesh: nextCoinHaloMesh,
+      allMeshes: nextAllMeshes,
+    };
+  };
+
+  let resources = initResources();
   // Cap initial resolution slightly on high-DPR tablets so WebGL stays locked at 60fps.
   let adaptiveRenderScale = typeof window !== "undefined" && (window.devicePixelRatio || 1) >= 2 ? 0.85 : 1;
   let lastRenderTimestamp = 0;
   let smoothedFrameMs = 16.7;
   let lastQualityAdjustmentAt = 0;
-  let blendAdditive = false;
-  let depthWriteEnabled = true;
 
   const applyCanvasResolution = () => {
+    if (contextLost) return;
     const safeCssWidth = Math.max(1, cssWidth || canvas.width || 320);
     const safeCssHeight = Math.max(1, cssHeight || canvas.height || 360);
     const pixelRatio = getMCQ3DRenderPixelRatio(window.devicePixelRatio || 1, adaptiveRenderScale);
@@ -757,6 +937,30 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
       gl.viewport(0, 0, width, height);
     }
   };
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    contextLost = true;
+    callbacks?.onContextLost?.();
+  };
+
+  const handleContextRestored = () => {
+    if (disposed) return;
+    try {
+      resources = initResources();
+      contextLost = false;
+      viewportWidth = 0;
+      viewportHeight = 0;
+      applyCanvasResolution();
+      callbacks?.onContextRestored?.();
+    } catch {
+      contextLost = true;
+      callbacks?.onContextLost?.();
+    }
+  };
+
+  canvas.addEventListener("webglcontextlost", handleContextLost);
+  canvas.addEventListener("webglcontextrestored", handleContextRestored);
 
   const measureCanvasCssSize = () => {
     const nextWidth = Math.max(1, canvas.clientWidth || canvas.width || 320);
@@ -821,6 +1025,7 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
     height: 0,
     fontSize: 0,
     visible: false,
+    depthZ: MCQ_GAME_GATE_START_Z,
   }));
 
   const setRenderState = (additive: boolean, writeDepth: boolean) => {
@@ -850,34 +1055,35 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
   ) => {
     setRenderState(additive, writeDepth);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
-    gl.enableVertexAttribArray(positionLocation);
-    gl.enableVertexAttribArray(normalLocation);
-    gl.enableVertexAttribArray(colorLocation);
-    gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 0);
-    gl.vertexAttribPointer(normalLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 3 * Float32Array.BYTES_PER_ELEMENT);
-    gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 6 * Float32Array.BYTES_PER_ELEMENT);
-    gl.uniformMatrix4fv(mvpLocation, false, mvp);
-    gl.uniform3f(tintLocation, tint[0], tint[1], tint[2]);
-    gl.uniform1f(opacityLocation, opacity);
-    gl.uniform1f(emissiveLocation, emissive);
+    gl.enableVertexAttribArray(resources.positionLocation);
+    gl.enableVertexAttribArray(resources.normalLocation);
+    gl.enableVertexAttribArray(resources.colorLocation);
+    gl.vertexAttribPointer(resources.positionLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 0);
+    gl.vertexAttribPointer(resources.normalLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 3 * Float32Array.BYTES_PER_ELEMENT);
+    gl.vertexAttribPointer(resources.colorLocation, 3, gl.FLOAT, false, BYTES_PER_VERTEX, 6 * Float32Array.BYTES_PER_ELEMENT);
+    gl.uniformMatrix4fv(resources.mvpLocation, false, mvp);
+    gl.uniform3f(resources.tintLocation, tint[0], tint[1], tint[2]);
+    gl.uniform1f(resources.opacityLocation, opacity);
+    gl.uniform1f(resources.emissiveLocation, emissive);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.vertexCount);
   };
 
   return {
+    isContextLost(): boolean {
+      return contextLost;
+    },
+
     render(frame: MCQ3DRenderFrame): MCQGateProjection[] {
       if (disposed) return [];
       const activeElapsedMs = Number.isFinite(frame.activeElapsedMs) ? Math.max(0, frame.activeElapsedMs) : 0;
       const renderTimestamp = typeof performance !== "undefined" && typeof performance.now === "function"
         ? performance.now()
         : activeElapsedMs;
-      updateAdaptiveQuality(renderTimestamp);
+      if (!contextLost) updateAdaptiveQuality(renderTimestamp);
 
       if (cssWidth <= 0 || cssHeight <= 0) measureCanvasCssSize();
       const viewWidth = cssWidth || 320;
       const viewHeight = cssHeight || 360;
-
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(program);
 
       const safeCarX = Number.isFinite(frame.carX) ? frame.carX : 0;
       const safeSteerAngle = Number.isFinite(frame.steerAngle)
@@ -888,45 +1094,25 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
         : 1;
       const boosting = frame.boosting === true;
       const reducedMotion = frame.reducedMotion === true;
-      const speedFovKick = getMCQ3DSpeedFovKickDegrees(safeSpeedMultiplier, boosting, reducedMotion);
       const aspect = viewWidth / viewHeight;
-      const verticalFovRadians = (getMCQ3DVerticalFovDegrees(aspect, speedFovKick) * Math.PI) / 180;
+      const rig = computeMCQCameraRig(
+        safeCarX,
+        aspect,
+        safeSpeedMultiplier,
+        boosting,
+        reducedMotion,
+        safeSteerAngle,
+        activeElapsedMs,
+      );
 
-      // Smooth tracking camera: follows the car's lane with subtle sun/steer motion.
-      const cameraFollowX = safeCarX * 0.22;
-      const cameraSwayX = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0017) * 0.03;
-      const cameraBobY = reducedMotion
-        ? 0
-        : Math.sin(activeElapsedMs * 0.0042) * (0.010 + (boosting ? 0.016 : 0));
-      const cameraBoostZ = reducedMotion ? 0 : (safeSpeedMultiplier - 1) * 0.035;
-      const eyeX = cameraFollowX + cameraSwayX + (reducedMotion ? 0 : safeSteerAngle * 0.22);
-      const eyeY = CAMERA_BASE_EYE[1] + cameraBobY;
-      const eyeZ = CAMERA_BASE_EYE[2] - cameraBoostZ;
-      const targetX = cameraFollowX + (reducedMotion ? 0 : safeSteerAngle * 0.34);
-      const targetY = CAMERA_BASE_TARGET[1] - cameraBobY * 0.45;
-      const targetZ = CAMERA_BASE_TARGET[2];
-
-      setPerspectiveMatrix(projectionMatrix, verticalFovRadians, aspect, 0.1, 100);
+      setPerspectiveMatrix(projectionMatrix, rig.verticalFovRadians, aspect, 0.1, 120);
       setLookAtMatrix(
         viewMatrix,
-        eyeX, eyeY, eyeZ,
-        targetX, targetY, targetZ,
+        rig.eyeX, rig.eyeY, rig.eyeZ,
+        rig.targetX, rig.targetY, rig.targetZ,
         0, 1, 0,
       );
       multiplyMatrices(projectionMatrix, viewMatrix, viewProjectionMatrix);
-
-      gl.uniform1f(opacityLocation, 1);
-      gl.uniform1f(emissiveLocation, 0);
-
-      drawMesh(worldMesh, viewProjectionMatrix, NORMAL_TINT);
-      drawMesh(glowMesh, viewProjectionMatrix, NORMAL_TINT, 0.38, 1, true, false);
-
-      const safeScrollOffset = Number.isFinite(frame.scrollOffset)
-        ? ((frame.scrollOffset % 8) + 8) % 8
-        : 0;
-      setTranslationMatrix(modelMatrix, 0, 0, safeScrollOffset);
-      multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
-      drawMesh(scrollingMesh, mvpMatrix, NORMAL_TINT);
 
       const fallbackGateZ = Number.isFinite(frame.gateZ) ? frame.gateZ : MCQ_GAME_GATE_START_Z;
       const selectedLane = typeof frame.selectedLane === "number" && Number.isInteger(frame.selectedLane)
@@ -937,63 +1123,81 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
       const gateZs = frame.gateZs;
       const gateActive = frame.gateActive;
 
-      for (let index = 0; index < MCQ_GAME_LANE_X.length; index += 1) {
-        const gateZ = gateZs?.[index];
-        const resolvedGateZ = typeof gateZ === "number" && Number.isFinite(gateZ) ? gateZ : fallbackGateZ;
-        const isActive = gateActive?.[index] !== false;
-        if (!isActive) continue;
-        const isSelected = selectedLane === index;
-        const emergeProgress = reducedMotion
-          ? 1
-          : Math.min(1, Math.max(0, (resolvedGateZ - MCQ_GAME_COIN_ROW_START_Z) / 1.4));
-        const spawnScale = 0.72 + emergeProgress * 0.28;
-        const coinScale = (isSelected ? selectedPulse : 1) * spawnScale;
-        const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
-        let haloTint: Color = COIN_IDLE_TINT;
-        if (isSelected && feedback === "correct") {
-          haloTint = CAR_CORRECT_UNDERGLOW_TINT;
-        } else if (isSelected && feedback === "wrong") {
-          haloTint = CAR_WRONG_UNDERGLOW_TINT;
+      if (!contextLost) {
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(resources.program);
+        gl.uniform1f(resources.opacityLocation, 1);
+        gl.uniform1f(resources.emissiveLocation, 0);
+
+        drawMesh(resources.worldMesh, viewProjectionMatrix, NORMAL_TINT);
+        drawMesh(resources.glowMesh, viewProjectionMatrix, NORMAL_TINT, 0.40, 1, true, false);
+        drawMesh(resources.tunnelGlowMesh, viewProjectionMatrix, NORMAL_TINT, boosting ? 0.92 : 0.76, 1, true, false);
+
+        const safeScrollOffset = Number.isFinite(frame.scrollOffset)
+          ? ((frame.scrollOffset % 8) + 8) % 8
+          : 0;
+        setTranslationMatrix(modelMatrix, 0, 0, safeScrollOffset);
+        multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
+        drawMesh(resources.scrollingMesh, mvpMatrix, NORMAL_TINT);
+
+        for (let index = 0; index < MCQ_GAME_LANE_X.length; index += 1) {
+          const gateZ = gateZs?.[index];
+          const resolvedGateZ = typeof gateZ === "number" && Number.isFinite(gateZ) ? gateZ : fallbackGateZ;
+          const isActive = gateActive?.[index] !== false;
+          if (!isActive) continue;
+          const isSelected = selectedLane === index;
+          const emergeProgress = reducedMotion
+            ? 1
+            : Math.min(1, Math.max(0, (resolvedGateZ - MCQ_GAME_COIN_ROW_START_Z) / 1.4));
+          const spawnScale = 0.72 + emergeProgress * 0.28;
+          const coinScale = (isSelected ? selectedPulse : 1) * spawnScale;
+          const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
+          let haloTint: Color = COIN_IDLE_TINT;
+          if (isSelected && feedback === "correct") {
+            haloTint = CAR_CORRECT_UNDERGLOW_TINT;
+          } else if (isSelected && feedback === "wrong") {
+            haloTint = CAR_WRONG_UNDERGLOW_TINT;
+          }
+          setScaledTranslationMatrix(
+            scaledModelMatrix,
+            MCQ_GAME_LANE_X[index],
+            coinBob,
+            resolvedGateZ,
+            coinScale,
+            coinScale,
+            coinScale,
+          );
+          multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, mvpMatrix);
+          drawMesh(resources.coinHaloMesh, mvpMatrix, haloTint, isSelected ? 0.85 : 0.56, 1, true, false);
         }
-        setScaledTranslationMatrix(
-          scaledModelMatrix,
-          MCQ_GAME_LANE_X[index],
-          coinBob,
-          resolvedGateZ,
-          coinScale,
-          coinScale,
-          coinScale,
+
+        const carBounce = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0105) * 0.006;
+        const carRoll = reducedMotion ? 0 : Math.max(-0.055, Math.min(0.055, -safeSteerAngle * 0.22));
+        setRotationYMatrix(rotationYMatrix, safeSteerAngle);
+        setRotationZMatrix(rotationZMatrix, carRoll);
+        multiplyMatrices(rotationYMatrix, rotationZMatrix, carRotationMatrix);
+        setTranslationMatrix(carTranslationMatrix, safeCarX, carBounce, MCQ_GAME_CAR_CENTER_Z);
+        multiplyMatrices(carTranslationMatrix, carRotationMatrix, modelMatrix);
+        multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
+
+        const activeUnderglowTint = feedback === "correct"
+          ? CAR_CORRECT_UNDERGLOW_TINT
+          : feedback === "wrong"
+            ? CAR_WRONG_UNDERGLOW_TINT
+            : CAR_UNDERGLOW_TINT;
+        const underglowPulse = reducedMotion ? 0.68 : 0.62 + Math.sin(activeElapsedMs * 0.009) * 0.10;
+        drawMesh(
+          resources.carUnderglowMesh,
+          mvpMatrix,
+          activeUnderglowTint,
+          Math.max(0.42, underglowPulse + (feedback ? 0.2 : 0)),
+          1,
+          true,
+          false,
         );
-        multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, mvpMatrix);
-        drawMesh(coinHaloMesh, mvpMatrix, haloTint, isSelected ? 0.85 : 0.56, 1, true, false);
       }
 
-      const carBounce = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0105) * 0.006;
-      const carRoll = reducedMotion ? 0 : Math.max(-0.055, Math.min(0.055, -safeSteerAngle * 0.22));
-      setRotationYMatrix(rotationYMatrix, safeSteerAngle);
-      setRotationZMatrix(rotationZMatrix, carRoll);
-      multiplyMatrices(rotationYMatrix, rotationZMatrix, carRotationMatrix);
-      setTranslationMatrix(carTranslationMatrix, safeCarX, carBounce, MCQ_GAME_CAR_CENTER_Z);
-      multiplyMatrices(carTranslationMatrix, carRotationMatrix, modelMatrix);
-      multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
-
-      const activeUnderglowTint = feedback === "correct"
-        ? CAR_CORRECT_UNDERGLOW_TINT
-        : feedback === "wrong"
-          ? CAR_WRONG_UNDERGLOW_TINT
-          : CAR_UNDERGLOW_TINT;
-      const underglowPulse = reducedMotion ? 0.68 : 0.62 + Math.sin(activeElapsedMs * 0.009) * 0.10;
-      drawMesh(
-        carUnderglowMesh,
-        mvpMatrix,
-        activeUnderglowTint,
-        Math.max(0.42, underglowPulse + (feedback ? 0.2 : 0)),
-        1,
-        true,
-        false,
-      );
-
-      // Labels mirror each circular golden coin's exact 3D center and uniform diameter.
+      // Labels mirror each circular golden coin's exact 3D center and non-overlapping diameter.
       for (let index = 0; index < MCQ_GAME_LANE_X.length; index += 1) {
         const laneX = MCQ_GAME_LANE_X[index];
         const rawGateZ = gateZs?.[index];
@@ -1001,22 +1205,32 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
         const isGateActive = gateActive?.[index] !== false;
         const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
         const centerY = COIN_CENTER_Y + coinBob;
+        const adjacentLaneX = index < MCQ_GAME_LANE_X.length - 1
+          ? laneX + LANE_CENTER_SPACING
+          : laneX - LANE_CENTER_SPACING;
 
         projectPointToScratch(viewProjectionMatrix, laneX, centerY, gateZ, viewWidth, viewHeight, 0);
         projectPointToScratch(viewProjectionMatrix, laneX - COIN_RADIUS, centerY, gateZ, viewWidth, viewHeight, 1);
         projectPointToScratch(viewProjectionMatrix, laneX + COIN_RADIUS, centerY, gateZ, viewWidth, viewHeight, 2);
         projectPointToScratch(viewProjectionMatrix, laneX, centerY + COIN_RADIUS, gateZ, viewWidth, viewHeight, 3);
         projectPointToScratch(viewProjectionMatrix, laneX, centerY - COIN_RADIUS, gateZ, viewWidth, viewHeight, 4);
+        projectPointToScratch(viewProjectionMatrix, adjacentLaneX, centerY, gateZ, viewWidth, viewHeight, 5);
 
         const projectedWidth = Math.abs(projectionScratchX[2] - projectionScratchX[1]);
         const projectedHeight = Math.abs(projectionScratchY[4] - projectionScratchY[3]);
-        const diameter = Math.min(116, Math.max(42, Math.min(projectedWidth, projectedHeight) * 1.06));
+        const adjacentSpacingPx = projectionScratchVisible[5] === 1 || projectionScratchW[5] > 0.01
+          ? Math.abs(projectionScratchX[5] - projectionScratchX[0])
+          : Number.POSITIVE_INFINITY;
+        const maxLaneFitDiameter = adjacentSpacingPx * 0.90;
+        const rawDiameter = Math.min(projectedWidth, projectedHeight) * 1.06;
+        const diameter = Math.min(116, maxLaneFitDiameter, Math.max(24, rawDiameter));
         const projection = projections[index];
         projection.x = projectionScratchX[0];
         projection.y = projectionScratchY[0];
         projection.width = diameter;
         projection.height = diameter;
-        projection.fontSize = Math.min(34, Math.max(13, diameter * 0.36));
+        projection.fontSize = Math.min(34, Math.max(11, diameter * 0.36));
+        projection.depthZ = gateZ;
         projection.visible = isGateActive &&
           projectionScratchVisible[0] === 1 &&
           projectionScratchW[1] > 0 &&
@@ -1030,15 +1244,19 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement): MCQ3DScene {
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
       if (typeof window !== "undefined") {
         window.removeEventListener("resize", handleResize);
         window.removeEventListener("orientationchange", handleResize);
       }
       resizeObserver?.disconnect();
-      for (let index = 0; index < allMeshes.length; index += 1) {
-        gl.deleteBuffer(allMeshes[index]!.buffer);
+      if (!contextLost) {
+        for (let index = 0; index < resources.allMeshes.length; index += 1) {
+          gl.deleteBuffer(resources.allMeshes[index]!.buffer);
+        }
+        gl.deleteProgram(resources.program);
       }
-      gl.deleteProgram(program);
     },
   };
 }

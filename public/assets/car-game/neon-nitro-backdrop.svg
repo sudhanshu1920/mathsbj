@@ -1,75 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <!-- Sky gradients matching bright sunlit cobalt-to-horizon Neon Nitro atmosphere -->
+    <!-- Cobalt sunlit sky anchored so the horizon meets y=450 (50%) cleanly -->
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#07276b"/>
-      <stop offset="18%" stop-color="#0f4ec2"/>
-      <stop offset="34%" stop-color="#2c8ef5"/>
-      <stop offset="44%" stop-color="#87d7ff"/>
-      <stop offset="49%" stop-color="#c2f0ff"/>
-      <stop offset="56%" stop-color="#0e2c63"/>
-      <stop offset="100%" stop-color="#07122b"/>
+      <stop offset="0%" stop-color="#051c54"/>
+      <stop offset="22%" stop-color="#0d46b8"/>
+      <stop offset="39%" stop-color="#2889f2"/>
+      <stop offset="47%" stop-color="#7cd4ff"/>
+      <stop offset="50%" stop-color="#c6f2ff"/>
+      <stop offset="56%" stop-color="#0d2a5e"/>
+      <stop offset="100%" stop-color="#050d22"/>
     </linearGradient>
-    <radialGradient id="horizonGlow" cx="50%" cy="43%" r="36%">
-      <stop offset="0%" stop-color="#a8eeff" stop-opacity="0.95"/>
-      <stop offset="38%" stop-color="#3ca4ff" stop-opacity="0.48"/>
-      <stop offset="100%" stop-color="#0e3175" stop-opacity="0"/>
+    <radialGradient id="horizonGlow" cx="50%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#dcf9ff" stop-opacity="0.96"/>
+      <stop offset="32%" stop-color="#56c7ff" stop-opacity="0.56"/>
+      <stop offset="68%" stop-color="#1b56ba" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0b2458" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="tunnelCore" cx="50%" cy="56%" r="52%">
-      <stop offset="0%" stop-color="#dff8ff" stop-opacity="0.95"/>
-      <stop offset="35%" stop-color="#53c7ff" stop-opacity="0.72"/>
-      <stop offset="72%" stop-color="#4c1d95" stop-opacity="0.38"/>
-      <stop offset="100%" stop-color="#0b1533" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="tunnelArchPurple" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="28%" stop-color="#6366f1"/>
-      <stop offset="50%" stop-color="#a855f7"/>
-      <stop offset="72%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
-    </linearGradient>
-    <linearGradient id="tunnelArchCyan" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#06b6d4"/>
-      <stop offset="50%" stop-color="#67e8f9"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
-    </linearGradient>
     <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#69a5dc"/>
-      <stop offset="100%" stop-color="#1b4482"/>
+      <stop offset="0%" stop-color="#6faae0"/>
+      <stop offset="100%" stop-color="#193f7a"/>
     </linearGradient>
     <linearGradient id="mtnShadow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2c5c9c"/>
-      <stop offset="100%" stop-color="#112b5c"/>
+      <stop offset="0%" stop-color="#2b5b9b"/>
+      <stop offset="100%" stop-color="#0f2754"/>
     </linearGradient>
     <linearGradient id="snowCap" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f5fbff"/>
+      <stop offset="0%" stop-color="#f7fcff"/>
       <stop offset="100%" stop-color="#9ad0f5"/>
     </linearGradient>
     <linearGradient id="towerGlass" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#1a3e78"/>
-      <stop offset="48%" stop-color="#3d7cc9"/>
-      <stop offset="100%" stop-color="#132d5e"/>
+      <stop offset="0%" stop-color="#183a73"/>
+      <stop offset="48%" stop-color="#3f82d2"/>
+      <stop offset="100%" stop-color="#112957"/>
     </linearGradient>
     <linearGradient id="towerGlassWarm" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#153263"/>
-      <stop offset="52%" stop-color="#2a62ad"/>
-      <stop offset="100%" stop-color="#0e2249"/>
+      <stop offset="0%" stop-color="#132e5e"/>
+      <stop offset="52%" stop-color="#2a63af"/>
+      <stop offset="100%" stop-color="#0c1f44"/>
     </linearGradient>
     <linearGradient id="cliff" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#47607e"/>
-      <stop offset="55%" stop-color="#283c59"/>
-      <stop offset="100%" stop-color="#14233b"/>
+      <stop offset="0%" stop-color="#4b6484"/>
+      <stop offset="55%" stop-color="#273b58"/>
+      <stop offset="100%" stop-color="#122139"/>
     </linearGradient>
     <linearGradient id="waterfall" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eefbff"/>
-      <stop offset="30%" stop-color="#7cdfff"/>
-      <stop offset="75%" stop-color="#2ca8f0"/>
-      <stop offset="100%" stop-color="#d6f6ff"/>
+      <stop offset="0%" stop-color="#f0fcff"/>
+      <stop offset="30%" stop-color="#7ce0ff"/>
+      <stop offset="75%" stop-color="#2ba7ef"/>
+      <stop offset="100%" stop-color="#d9f7ff"/>
     </linearGradient>
     <linearGradient id="forestHill" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#269244"/>
       <stop offset="55%" stop-color="#125e32"/>
-      <stop offset="100%" stop-color="#082e24"/>
+      <stop offset="100%" stop-color="#072c22"/>
     </linearGradient>
     <linearGradient id="balloonRed" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#b91c1c"/>
@@ -83,47 +66,44 @@
     </linearGradient>
     <linearGradient id="lowerFade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#081a3d" stop-opacity="0"/>
-      <stop offset="28%" stop-color="#091a3a" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#060f24" stop-opacity="1"/>
+      <stop offset="22%" stop-color="#08193a" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#050c20" stop-opacity="1"/>
     </linearGradient>
   </defs>
 
-  <!-- Sky Base -->
+  <!-- Sky base -->
   <rect width="1600" height="900" fill="url(#sky)"/>
-  <ellipse cx="800" cy="390" rx="680" ry="260" fill="url(#horizonGlow)"/>
+  <ellipse cx="800" cy="448" rx="760" ry="240" fill="url(#horizonGlow)"/>
 
   <!-- Subtle sunlit clouds -->
   <g fill="#e8f6ff" opacity="0.82">
-    <path d="M90 190 Q130 140 195 162 Q235 128 295 156 Q340 150 365 185 Q385 190 380 202 L72 202 Q65 192 90 190Z"/>
-    <path d="M390 132 Q420 100 468 116 Q502 90 546 112 Q578 112 590 136 L378 136Z" opacity="0.62"/>
-    <path d="M1040 165 Q1075 124 1138 142 Q1178 106 1236 136 Q1282 132 1308 165 L1026 165Z" opacity="0.72"/>
-    <path d="M1340 205 Q1385 162 1445 180 Q1490 145 1550 176 L1585 205Z" opacity="0.76"/>
+    <path d="M84 242 Q128 190 194 214 Q236 178 298 208 Q344 202 370 238 Q390 242 384 254 L66 254 Q60 244 84 242Z"/>
+    <path d="M396 184 Q426 150 476 168 Q510 140 554 162 Q586 162 598 188 L384 188Z" opacity="0.62"/>
+    <path d="M1032 215 Q1068 172 1134 192 Q1174 156 1234 186 Q1280 182 1308 215 L1018 215Z" opacity="0.72"/>
+    <path d="M1336 255 Q1382 210 1444 228 Q1490 192 1552 224 L1588 255Z" opacity="0.76"/>
   </g>
-  <g fill="#9ed3fb" opacity="0.48">
-    <rect x="78" y="196" width="298" height="8" rx="4"/>
-    <rect x="1032" y="159" width="272" height="7" rx="3.5"/>
+  <g fill="#9ed3fb" opacity="0.46">
+    <rect x="72" y="248" width="308" height="8" rx="4"/>
+    <rect x="1024" y="209" width="280" height="7" rx="3.5"/>
   </g>
 
-  <!-- Distant snow-capped mountains (left & faint horizon peaks) -->
-  <polygon points="0,390 0,225 75,188 155,152 245,215 350,278 460,390" fill="url(#mtnFar)"/>
-  <polygon points="155,152 205,210 175,270 245,215 350,278 420,390 165,390" fill="url(#mtnShadow)" opacity="0.65"/>
-  <polygon points="155,152 118,200 145,196 155,218 178,194 205,210" fill="url(#snowCap)"/>
-  <polygon points="75,188 45,222 72,218 86,232 106,208" fill="url(#snowCap)" opacity="0.88"/>
-  <polygon points="290,390 420,275 565,390" fill="#2c5fa3" opacity="0.55"/>
-  <polygon points="990,390 1125,272 1260,390" fill="#2c5fa3" opacity="0.52"/>
-  <polygon points="1220,390 1400,210 1600,260 1600,390" fill="url(#mtnFar)" opacity="0.72"/>
+  <!-- Distant snow-capped mountain range anchored cleanly to y=450 -->
+  <polygon points="0,452 0,275 78,236 160,198 254,264 360,330 480,452" fill="url(#mtnFar)"/>
+  <polygon points="160,198 212,258 182,320 254,264 360,330 434,452 170,452" fill="url(#mtnShadow)" opacity="0.65"/>
+  <polygon points="160,198 122,248 150,244 160,266 184,242 212,258" fill="url(#snowCap)"/>
+  <polygon points="78,236 46,272 74,268 88,284 110,258" fill="url(#snowCap)" opacity="0.88"/>
+  <polygon points="295,452 435,326 595,452" fill="#2c5fa3" opacity="0.54"/>
+  <polygon points="995,452 1140,322 1285,452" fill="#2c5fa3" opacity="0.50"/>
+  <polygon points="1220,452 1405,260 1600,312 1600,452" fill="url(#mtnFar)" opacity="0.72"/>
 
-  <!-- Hot-air balloon (upper left, matching reference image) -->
-  <g transform="translate(215 170)">
-    <!-- Ropes -->
+  <!-- Hot-air balloon (upper left) -->
+  <g transform="translate(212 222)">
     <line x1="-18" y1="34" x2="-8" y2="60" stroke="#78350f" stroke-width="1.8"/>
     <line x1="18" y1="34" x2="8" y2="60" stroke="#78350f" stroke-width="1.8"/>
     <line x1="-6" y1="38" x2="-4" y2="60" stroke="#78350f" stroke-width="1.4"/>
     <line x1="6" y1="38" x2="4" y2="60" stroke="#78350f" stroke-width="1.4"/>
-    <!-- Basket -->
     <rect x="-11" y="59" width="22" height="16" rx="3" fill="#92400e" stroke="#f59e0b" stroke-width="1.2"/>
     <rect x="-11" y="59" width="22" height="4" rx="1" fill="#b45309"/>
-    <!-- Balloon envelope -->
     <path d="M0 -62 C44 -62 56 -22 38 14 C28 32 18 42 12 44 L-12 44 C-18 42 -28 32 -38 14 C-56 -22 -44 -62 0 -62Z" fill="url(#balloonRed)"/>
     <path d="M0 -62 C26 -62 34 -22 22 14 C16 32 10 42 7 44 L-7 44 C-10 42 -16 32 -22 14 C-34 -22 -26 -62 0 -62Z" fill="url(#balloonWhite)"/>
     <path d="M0 -62 C11 -62 15 -22 10 14 C7 32 4 42 3 44 L-3 44 C-4 42 -7 32 -10 14 C-15 -22 -11 -62 0 -62Z" fill="url(#balloonRed)"/>
@@ -131,114 +111,96 @@
     <rect x="-13" y="42" width="26" height="4" rx="2" fill="#451a03"/>
   </g>
 
-  <!-- Left City Skyline -->
+  <!-- Left City Skyline (base at y=452) -->
   <g>
-    <rect x="65" y="295" width="44" height="120" fill="url(#towerGlassWarm)"/>
-    <rect x="115" y="248" width="52" height="165" fill="url(#towerGlass)"/>
-    <rect x="172" y="268" width="42" height="145" fill="url(#towerGlassWarm)"/>
-    <polygon points="222,415 222,226 246,198 270,226 270,415" fill="url(#towerGlass)"/>
-    <rect x="244" y="168" width="4" height="32" fill="#7dd3fc"/>
-    <rect x="276" y="242" width="56" height="172" fill="url(#towerGlassWarm)"/>
-    <rect x="336" y="218" width="60" height="196" fill="url(#towerGlass)"/>
-    <rect x="364" y="182" width="4" height="36" fill="#38bdf8"/>
-    <rect x="402" y="280" width="46" height="134" fill="url(#towerGlassWarm)"/>
-    <rect x="454" y="298" width="44" height="116" fill="url(#towerGlass)"/>
-    <rect x="504" y="318" width="38" height="96" fill="url(#towerGlassWarm)"/>
-    <!-- Crisp glowing cyan/white window strips -->
+    <rect x="65" y="335" width="46" height="117" fill="url(#towerGlassWarm)"/>
+    <rect x="116" y="286" width="54" height="166" fill="url(#towerGlass)"/>
+    <rect x="176" y="308" width="42" height="144" fill="url(#towerGlassWarm)"/>
+    <polygon points="224,452 224,264 248,234 272,264 272,452" fill="url(#towerGlass)"/>
+    <rect x="246" y="204" width="4" height="32" fill="#7dd3fc"/>
+    <rect x="278" y="282" width="58" height="170" fill="url(#towerGlassWarm)"/>
+    <rect x="342" y="256" width="60" height="196" fill="url(#towerGlass)"/>
+    <rect x="370" y="218" width="4" height="38" fill="#38bdf8"/>
+    <rect x="408" y="318" width="46" height="134" fill="url(#towerGlassWarm)"/>
+    <rect x="460" y="338" width="44" height="114" fill="url(#towerGlass)"/>
+    <rect x="510" y="358" width="38" height="94" fill="url(#towerGlassWarm)"/>
     <g fill="#7dd3fc" opacity="0.72">
-      <rect x="125" y="260" width="32" height="4"/><rect x="125" y="274" width="32" height="4"/><rect x="125" y="288" width="32" height="4"/>
-      <rect x="125" y="302" width="32" height="4"/><rect x="125" y="316" width="32" height="4"/>
-      <rect x="232" y="236" width="28" height="4"/><rect x="232" y="250" width="28" height="4"/><rect x="232" y="264" width="28" height="4"/>
-      <rect x="232" y="278" width="28" height="4"/><rect x="232" y="292" width="28" height="4"/><rect x="232" y="306" width="28" height="4"/>
-      <rect x="286" y="256" width="36" height="4"/><rect x="286" y="272" width="36" height="4"/><rect x="286" y="288" width="36" height="4"/><rect x="286" y="304" width="36" height="4"/>
-      <rect x="348" y="232" width="36" height="4"/><rect x="348" y="246" width="36" height="4"/><rect x="348" y="260" width="36" height="4"/>
-      <rect x="348" y="274" width="36" height="4"/><rect x="348" y="288" width="36" height="4"/><rect x="348" y="302" width="36" height="4"/>
-      <rect x="412" y="296" width="26" height="4"/><rect x="412" y="310" width="26" height="4"/>
-      <rect x="464" y="312" width="24" height="4"/><rect x="464" y="326" width="24" height="4"/>
+      <rect x="127" y="298" width="32" height="4"/><rect x="127" y="312" width="32" height="4"/><rect x="127" y="326" width="32" height="4"/>
+      <rect x="127" y="340" width="32" height="4"/><rect x="127" y="354" width="32" height="4"/>
+      <rect x="234" y="274" width="28" height="4"/><rect x="234" y="288" width="28" height="4"/><rect x="234" y="302" width="28" height="4"/>
+      <rect x="234" y="316" width="28" height="4"/><rect x="234" y="330" width="28" height="4"/><rect x="234" y="344" width="28" height="4"/>
+      <rect x="288" y="296" width="38" height="4"/><rect x="288" y="312" width="38" height="4"/><rect x="288" y="328" width="38" height="4"/><rect x="288" y="344" width="38" height="4"/>
+      <rect x="354" y="270" width="36" height="4"/><rect x="354" y="284" width="36" height="4"/><rect x="354" y="298" width="36" height="4"/>
+      <rect x="354" y="312" width="36" height="4"/><rect x="354" y="326" width="36" height="4"/><rect x="354" y="340" width="36" height="4"/>
+      <rect x="418" y="334" width="26" height="4"/><rect x="418" y="348" width="26" height="4"/>
+      <rect x="470" y="352" width="24" height="4"/><rect x="470" y="366" width="24" height="4"/>
     </g>
-    <!-- Roof edge neon highlights -->
-    <rect x="115" y="246" width="52" height="3" fill="#67e8f9"/>
-    <rect x="336" y="216" width="60" height="3" fill="#38bdf8"/>
-    <rect x="276" y="240" width="56" height="3" fill="#93c5fd"/>
+    <rect x="116" y="284" width="54" height="3" fill="#67e8f9"/>
+    <rect x="342" y="254" width="60" height="3" fill="#38bdf8"/>
+    <rect x="278" y="280" width="58" height="3" fill="#93c5fd"/>
   </g>
 
-  <!-- Right City Skyline -->
+  <!-- Right City Skyline (base at y=452) -->
   <g>
-    <rect x="1062" y="318" width="42" height="96" fill="url(#towerGlassWarm)"/>
-    <rect x="1110" y="294" width="48" height="120" fill="url(#towerGlass)"/>
-    <rect x="1164" y="272" width="46" height="142" fill="url(#towerGlassWarm)"/>
-    <rect x="1218" y="230" width="58" height="184" fill="url(#towerGlass)"/>
-    <rect x="1245" y="186" width="4" height="44" fill="#38bdf8"/>
-    <polygon points="1286,414 1286,216 1312,188 1338,216 1338,414" fill="url(#towerGlassWarm)"/>
-    <rect x="1310" y="152" width="4" height="36" fill="#67e8f9"/>
-    <rect x="1348" y="252" width="52" height="162" fill="url(#towerGlass)"/>
-    <rect x="1408" y="280" width="46" height="134" fill="url(#towerGlassWarm)"/>
+    <rect x="1054" y="358" width="42" height="94" fill="url(#towerGlassWarm)"/>
+    <rect x="1102" y="332" width="48" height="120" fill="url(#towerGlass)"/>
+    <rect x="1156" y="310" width="48" height="142" fill="url(#towerGlassWarm)"/>
+    <rect x="1212" y="268" width="58" height="184" fill="url(#towerGlass)"/>
+    <rect x="1239" y="222" width="4" height="46" fill="#38bdf8"/>
+    <polygon points="1280,452 1280,254 1306,224 1332,254 1332,452" fill="url(#towerGlassWarm)"/>
+    <rect x="1304" y="188" width="4" height="36" fill="#67e8f9"/>
+    <rect x="1342" y="290" width="52" height="162" fill="url(#towerGlass)"/>
+    <rect x="1402" y="318" width="46" height="134" fill="url(#towerGlassWarm)"/>
     <g fill="#7dd3fc" opacity="0.72">
-      <rect x="1228" y="244" width="38" height="4"/><rect x="1228" y="258" width="38" height="4"/><rect x="1228" y="272" width="38" height="4"/><rect x="1228" y="286" width="38" height="4"/><rect x="1228" y="300" width="38" height="4"/>
-      <rect x="1296" y="226" width="32" height="4"/><rect x="1296" y="240" width="32" height="4"/><rect x="1296" y="254" width="32" height="4"/><rect x="1296" y="268" width="32" height="4"/><rect x="1296" y="282" width="32" height="4"/>
-      <rect x="1358" y="266" width="32" height="4"/><rect x="1358" y="280" width="32" height="4"/><rect x="1358" y="294" width="32" height="4"/>
-      <rect x="1174" y="286" width="26" height="4"/><rect x="1174" y="300" width="26" height="4"/>
+      <rect x="1222" y="282" width="38" height="4"/><rect x="1222" y="296" width="38" height="4"/><rect x="1222" y="310" width="38" height="4"/><rect x="1222" y="324" width="38" height="4"/><rect x="1222" y="338" width="38" height="4"/>
+      <rect x="1290" y="264" width="32" height="4"/><rect x="1290" y="278" width="32" height="4"/><rect x="1290" y="292" width="32" height="4"/><rect x="1290" y="306" width="32" height="4"/>
+      <rect x="1352" y="304" width="32" height="4"/><rect x="1352" y="318" width="32" height="4"/><rect x="1352" y="332" width="32" height="4"/>
+      <rect x="1166" y="324" width="26" height="4"/><rect x="1166" y="338" width="26" height="4"/>
     </g>
-    <rect x="1218" y="228" width="58" height="3" fill="#67e8f9"/>
-    <rect x="1348" y="250" width="52" height="3" fill="#38bdf8"/>
+    <rect x="1212" y="266" width="58" height="3" fill="#67e8f9"/>
+    <rect x="1342" y="288" width="52" height="3" fill="#38bdf8"/>
   </g>
 
-  <!-- Right dramatic cliff & waterfall (matching reference image) -->
+  <!-- Right dramatic cliff & waterfall -->
   <g>
-    <path d="M1380 415 L1405 318 L1458 272 L1545 256 L1600 264 L1600 432 L1380 432Z" fill="url(#cliff)"/>
-    <path d="M1405 318 L1458 272 L1520 272 L1495 322 L1430 330Z" fill="#5b7594" opacity="0.65"/>
-    <path d="M1480 286 Q1512 282 1538 286 L1548 416 Q1505 424 1468 416Z" fill="url(#waterfall)"/>
-    <rect x="1496" y="290" width="12" height="122" rx="6" fill="#ffffff" opacity="0.58"/>
-    <rect x="1520" y="296" width="8" height="114" rx="4" fill="#d9f7ff" opacity="0.5"/>
-    <!-- Mist & foam pool -->
-    <ellipse cx="1508" cy="414" rx="82" ry="18" fill="#e0f7ff" opacity="0.88"/>
-    <ellipse cx="1508" cy="418" rx="110" ry="22" fill="#7cdfff" opacity="0.45"/>
-    <!-- Cliff top foliage -->
-    <ellipse cx="1450" cy="272" rx="34" ry="16" fill="#1e7c3a"/>
-    <ellipse cx="1560" cy="258" rx="42" ry="18" fill="#1b6f35"/>
-    <ellipse cx="1488" cy="264" rx="26" ry="12" fill="#2ea84f"/>
+    <path d="M1376 452 L1404 358 L1456 310 L1545 294 L1600 302 L1600 470 L1376 470Z" fill="url(#cliff)"/>
+    <path d="M1404 358 L1456 310 L1520 310 L1494 360 L1428 370Z" fill="#5b7594" opacity="0.65"/>
+    <path d="M1480 324 Q1512 320 1538 324 L1548 454 Q1505 462 1468 454Z" fill="url(#waterfall)"/>
+    <rect x="1496" y="328" width="12" height="122" rx="6" fill="#ffffff" opacity="0.58"/>
+    <rect x="1520" y="334" width="8" height="114" rx="4" fill="#d9f7ff" opacity="0.5"/>
+    <ellipse cx="1508" cy="452" rx="84" ry="18" fill="#e0f7ff" opacity="0.88"/>
+    <ellipse cx="1508" cy="456" rx="112" ry="22" fill="#7cdfff" opacity="0.45"/>
+    <ellipse cx="1450" cy="310" rx="34" ry="16" fill="#1e7c3a"/>
+    <ellipse cx="1560" cy="296" rx="42" ry="18" fill="#1b6f35"/>
+    <ellipse cx="1488" cy="302" rx="26" ry="12" fill="#2ea84f"/>
   </g>
 
-  <!-- Lush green hillsides & evergreen trees along left and right sides -->
-  <path d="M0 356 Q160 326 320 362 Q430 385 520 404 L520 452 L0 452Z" fill="url(#forestHill)"/>
-  <path d="M1080 404 Q1185 376 1310 362 Q1460 348 1600 370 L1600 452 L1080 452Z" fill="url(#forestHill)"/>
+  <!-- Lush green hillsides & evergreen trees framing the open horizon (WebGL renders the 3D tunnel portal) -->
+  <path d="M0 396 Q160 364 330 404 Q440 426 550 448 L550 500 L0 500Z" fill="url(#forestHill)"/>
+  <path d="M1050 448 Q1165 422 1300 404 Q1455 386 1600 410 L1600 500 L1050 500Z" fill="url(#forestHill)"/>
   <g fill="#197836">
-    <polygon points="35,392 62,318 89,392"/>
-    <polygon points="88,402 122,312 156,402"/>
-    <polygon points="154,398 184,328 214,398"/>
-    <polygon points="212,406 244,334 276,406"/>
-    <polygon points="282,408 310,348 338,408"/>
-    <polygon points="342,412 368,358 394,412"/>
-    <polygon points="1186,410 1212,356 1238,410"/>
-    <polygon points="1244,408 1272,344 1300,408"/>
-    <polygon points="1308,406 1340,334 1372,406"/>
-    <polygon points="1364,412 1394,352 1424,412"/>
+    <polygon points="32,432 60,356 88,432"/>
+    <polygon points="88,442 122,350 156,442"/>
+    <polygon points="154,438 184,366 214,438"/>
+    <polygon points="212,446 244,372 276,446"/>
+    <polygon points="284,448 312,386 340,448"/>
+    <polygon points="346,450 372,396 398,450"/>
+    <polygon points="1182,450 1208,394 1234,450"/>
+    <polygon points="1244,448 1272,382 1300,448"/>
+    <polygon points="1308,446 1340,372 1372,446"/>
+    <polygon points="1364,450 1394,390 1424,450"/>
   </g>
   <g fill="#2db452" opacity="0.72">
-    <polygon points="48,376 62,324 76,376"/>
-    <polygon points="104,380 122,318 140,380"/>
-    <polygon points="228,384 244,340 260,384"/>
-    <polygon points="1256,386 1272,350 1288,386"/>
-    <polygon points="1322,386 1340,340 1358,386"/>
+    <polygon points="46,414 60,362 74,414"/>
+    <polygon points="104,418 122,356 140,418"/>
+    <polygon points="228,422 244,378 260,422"/>
+    <polygon points="1256,424 1272,388 1288,424"/>
+    <polygon points="1322,424 1340,378 1358,424"/>
   </g>
 
-  <!-- Centered Glowing Futuristic Purple-Blue Arch Tunnel Portal -->
-  <g transform="translate(800 412)">
-    <ellipse cx="0" cy="-2" rx="232" ry="120" fill="url(#tunnelCore)"/>
-    <!-- Outer arch housing -->
-    <path d="M-246 8 C-238 -98 -138 -154 0 -154 C138 -154 238 -98 246 8 L208 8 C198 -74 114 -120 0 -120 C-114 -120 -198 -74 -208 8Z" fill="#172554" stroke="#60a5fa" stroke-width="3"/>
-    <!-- Glowing violet primary arch ring -->
-    <path d="M-228 8 C-220 -84 -126 -136 0 -136 C126 -136 220 -84 228 8" fill="none" stroke="url(#tunnelArchPurple)" stroke-width="11" stroke-linecap="round"/>
-    <!-- Glowing electric cyan inner rib 1 -->
-    <path d="M-192 8 C-184 -68 -106 -108 0 -108 C106 -108 184 -68 192 8" fill="none" stroke="url(#tunnelArchCyan)" stroke-width="7" stroke-linecap="round" opacity="0.92"/>
-    <!-- Perspective receding neon ribs -->
-    <path d="M-150 8 C-142 -48 -82 -78 0 -78 C82 -78 142 -48 150 8" fill="none" stroke="#818cf8" stroke-width="5" opacity="0.78"/>
-    <path d="M-112 8 C-106 -34 -62 -54 0 -54 C62 -54 106 -34 112 8" fill="none" stroke="#67e8f9" stroke-width="3.5" opacity="0.74"/>
-    <path d="M-76 8 C-72 -22 -42 -34 0 -34 C42 -34 72 -22 76 8" fill="none" stroke="#c084fc" stroke-width="2.5" opacity="0.7"/>
-    <!-- Center apex neon diamond emblem -->
-    <polygon points="0,-138 14,-120 0,-102 -14,-120" fill="#67e8f9" stroke="#e0f2fe" stroke-width="2"/>
-  </g>
+  <!-- Subtle central atmospheric horizon beam where the live 3D WebGL tunnel emerges -->
+  <ellipse cx="800" cy="450" rx="220" ry="70" fill="#8ae4ff" opacity="0.48"/>
 
-  <!-- Smooth lower atmospheric blend into the live transparent WebGL highway -->
-  <rect x="0" y="396" width="1600" height="504" fill="url(#lowerFade)"/>
+  <!-- Ground base below horizon seamlessly blending under the transparent WebGL highway -->
+  <rect x="0" y="446" width="1600" height="454" fill="url(#lowerFade)"/>
 </svg>

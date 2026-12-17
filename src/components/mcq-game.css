@@ -41,10 +41,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 24%, rgb(72 162 255 / 0.42), transparent 56%),
-    radial-gradient(ellipse at 50% 64%, rgb(56 219 255 / 0.14), transparent 54%),
-    linear-gradient(180deg, #0d2b66 0%, #194d9e 42%, #0a1834 100%);
+  background: linear-gradient(180deg, #051c54 0%, #051c54 45%, #050c20 55%, #050c20 100%);
   outline: none;
   touch-action: none;
   user-select: none;
@@ -90,14 +87,16 @@
 .mcq-game-backdrop {
   position: absolute;
   z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: -20%;
+  left: -8%;
+  width: 116%;
+  height: 140%;
   object-fit: cover;
-  object-position: center 42%;
+  object-position: 50% 50%;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+  will-change: transform;
 }
 
 .mcq-game-canvas {
@@ -129,10 +128,9 @@
   width: 220px;
   height: 135px;
   pointer-events: none;
-  transform: translate3d(50vw, 76vh, 0) translate(-50%, -86%);
-  transform-origin: 50% 80%;
+  transform: translate3d(50vw, 76vh, 0) translate(-50%, -88%);
+  transform-origin: 50% 88%;
   will-change: transform, opacity;
-  translate: 0 -0.18rem;
 }
 
 .mcq-game-car-sprite {
@@ -180,7 +178,6 @@
 
 .mcq-game-gate-overlay {
   position: absolute;
-  z-index: 5;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -193,7 +190,6 @@
   overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  mix-blend-mode: screen;
   transition: opacity 90ms linear;
 }
 
@@ -203,31 +199,27 @@
   position: absolute;
   top: -180px;
   bottom: -180px;
-  width: 27%;
+  width: 22%;
   content: "";
   background-image: repeating-linear-gradient(
     177deg,
-    transparent 0 20px,
-    rgb(150 226 255 / 0) 20px 23px,
-    rgb(170 236 255 / 0.4) 24px 25px,
-    transparent 27px 52px
+    transparent 0 22px,
+    rgb(156 232 255 / 0.34) 24px 25.5px,
+    transparent 28px 56px
   );
   background-size: 100% 180px;
   will-change: transform;
   animation: mcq-game-speed-streak-scroll var(--mcq-game-speed-streak-duration, 1s) linear infinite;
-  filter: drop-shadow(0 0 5px rgb(58 183 255 / 0.45));
   transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, -180px, 0);
 }
 
 .mcq-game-speed-lines::before {
-  left: -3%;
-  mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
+  left: -4%;
 }
 
 .mcq-game-speed-lines::after {
   --mcq-game-streak-skew: 12deg;
-  right: -3%;
-  mask-image: linear-gradient(270deg, #000 0%, rgb(0 0 0 / 0.72) 38%, transparent 100%);
+  right: -4%;
 }
 
 @keyframes mcq-game-speed-streak-scroll {
@@ -247,11 +239,10 @@
   gap: 0.2rem;
   padding: 0.55rem 1.35rem 0.65rem;
   transform: translate(-50%, -50%);
-  border: 1px solid rgb(53 217 255 / 0.65);
+  border: 1.5px solid rgb(53 217 255 / 0.72);
   border-radius: 0.95rem;
   color: var(--race-text);
-  background: linear-gradient(120deg, rgb(7 16 32 / 0.88), rgb(16 32 58 / 0.82));
-  box-shadow: 0 0 28px rgb(53 217 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  background: linear-gradient(120deg, rgb(7 16 32 / 0.9), rgb(16 32 58 / 0.86));
   pointer-events: none;
   text-align: center;
   animation: mcq-game-ready-fade 1.25s ease-out forwards;
@@ -571,6 +562,54 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.65);
 }
 
+.mcq-game-coin--dismissed {
+  opacity: 0.16 !important;
+  transition: opacity 180ms ease-out;
+}
+
+.mcq-game-coin-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 108px;
+  height: 108px;
+  border: 6px solid #4ade80;
+  border-radius: 999px;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.78);
+  opacity: 0.95;
+  will-change: transform, opacity;
+  animation: mcq-coin-burst-pop 380ms cubic-bezier(0.18, 0.86, 0.28, 1) forwards;
+}
+
+.mcq-game-coin-burst--wrong {
+  border-color: #fb7185;
+}
+
+@keyframes mcq-coin-burst-pop {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.78); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.72); }
+}
+
+.mcq-game-context-banner {
+  position: absolute;
+  z-index: 15;
+  bottom: calc(max(env(safe-area-inset-bottom), 1rem) + 7.2rem);
+  left: 50%;
+  padding: 0.36rem 0.9rem;
+  transform: translateX(-50%);
+  border: 1px solid rgb(56 219 255 / 0.72);
+  border-radius: 999px;
+  color: #e0f7ff;
+  background: rgb(6 18 42 / 0.92);
+  font-size: 0.75rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------------------------
    Top HUD bar
    --------------------------------------------------------------------------- */
@@ -594,11 +633,66 @@
   border-radius: 999px;
   color: var(--race-text);
   background: linear-gradient(105deg, rgb(5 18 52 / 0.94), rgb(10 34 86 / 0.92));
+  overflow: hidden;
   box-shadow:
     0 8px 26px rgb(0 0 0 / 0.36),
     0 0 22px rgb(34 152 255 / 0.28),
     inset 0 1px 0 rgb(255 255 255 / 0.16);
   font-variant-numeric: tabular-nums;
+}
+
+.mcq-game-progress-track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: rgb(255 255 255 / 0.1);
+  pointer-events: none;
+}
+
+.mcq-game-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38dbff 0%, #22c55e 65%, #ffe169 100%);
+  transform-origin: 0% 50%;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.mcq-game-topbar-stat--streak {
+  padding: 0.12rem 0.48rem;
+  border: 1px solid rgb(255 190 38 / 0.62);
+  border-radius: 999px;
+  color: #ffe566;
+  background: rgb(120 53 15 / 0.56);
+  font-size: clamp(0.68rem, 1.75vw, 0.96rem);
+}
+
+.mcq-game-topbar-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.mcq-game-topbar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.14rem 0.5rem;
+  border: 1px solid rgb(120 206 255 / 0.38);
+  border-radius: 999px;
+  color: #d6ecff;
+  background: rgb(12 36 82 / 0.72);
+  font-size: clamp(0.6rem, 1.25vw, 0.74rem);
+  font-weight: 850;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.mcq-game-topbar-chip--best {
+  border-color: rgb(255 214 102 / 0.52);
+  color: #ffe580;
 }
 
 .mcq-game-topbar-stat {
@@ -1075,6 +1169,10 @@
 /* ---------------------------------------------------------------------------
    Responsive tuning (portrait phones, short landscape, safe areas)
    --------------------------------------------------------------------------- */
+@media (max-width: 680px) {
+  .mcq-game-topbar-extra { display: none; }
+}
+
 @media (max-width: 480px) {
   .mcq-game-topbar {
     width: calc(100vw - max(0.5rem, env(safe-area-inset-left)) - max(0.5rem, env(safe-area-inset-right)));
@@ -1250,6 +1348,7 @@
   .mcq-game-speed-lines::after,
   .mcq-game-ready-banner,
   .mcq-game-coin::after,
+  .mcq-game-coin-burst,
   .mcq-game-score-pop,
   .mcq-game-stage--wrong .mcq-game-vignette,
   .mcq-game-feedback {
@@ -1276,8 +1375,4 @@
   }
 }
 
-/* Keep the projected scene and its DOM answer chips raised together. */
-.mcq-game-canvas,
-.mcq-game-gate-overlay {
-  translate: 0 -0.18rem;
-}
+/* Keep all scene layers pinned to one shared origin for exact projection lock. */
