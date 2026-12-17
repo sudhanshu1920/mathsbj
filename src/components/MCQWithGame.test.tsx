@@ -41,6 +41,7 @@ vi.mock("@/lib/sound", () => ({
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
+  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true })),
   createMCQ3DScene: vi.fn(() => ({
     render: vi.fn((frame: { gateZ: number; gateZs?: readonly number[]; gateActive?: readonly boolean[] }) => {
       return Array.from({ length: 4 }, (_, index) => {
@@ -202,6 +203,8 @@ describe("Full-screen continuous MCQ racing", () => {
     expect(view.container.querySelector(".mcq-game-question-heading")).toHaveTextContent("NEON NITRO");
     expect(view.container.querySelector(".mcq-game-question-heading")).toHaveTextContent("MATH RACING");
     expect(view.container.querySelector(".mcq-game-ready-banner")).toHaveTextContent("GRID READY");
+    expect(view.container.querySelector(".mcq-game-backdrop")).toBeInTheDocument();
+    expect(view.container.querySelector(".mcq-game-player-car .mcq-game-car-sprite")).toBeInTheDocument();
     expect(screen.getByText("14 × 2 = ?")).toBeInTheDocument();
     expect(stage).toHaveAttribute("data-swipe-ignore-back", "true");
   });

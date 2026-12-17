@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220">
+  <defs>
+    <!-- Glossy electric metallic blue paint gradients matching the reference coupe -->
+    <linearGradient id="bodyBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#052a78"/>
+      <stop offset="16%" stop-color="#0d5ee6"/>
+      <stop offset="34%" stop-color="#38a6ff"/>
+      <stop offset="50%" stop-color="#0b66f5"/>
+      <stop offset="66%" stop-color="#38a6ff"/>
+      <stop offset="84%" stop-color="#0d5ee6"/>
+      <stop offset="100%" stop-color="#052a78"/>
+    </linearGradient>
+    <linearGradient id="roofBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="28%" stop-color="#1d85ff"/>
+      <stop offset="100%" stop-color="#063087"/>
+    </linearGradient>
+    <linearGradient id="trunkBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#53c0ff"/>
+      <stop offset="36%" stop-color="#0b62ef"/>
+      <stop offset="100%" stop-color="#06286e"/>
+    </linearGradient>
+    <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22558d"/>
+      <stop offset="35%" stop-color="#091a36"/>
+      <stop offset="72%" stop-color="#050e20"/>
+      <stop offset="100%" stop-color="#1a4878"/>
+    </linearGradient>
+    <linearGradient id="wingTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60c6ff"/>
+      <stop offset="45%" stop-color="#166ff5"/>
+      <stop offset="100%" stop-color="#052360"/>
+    </linearGradient>
+    <linearGradient id="bumperDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#162133"/>
+      <stop offset="100%" stop-color="#040811"/>
+    </linearGradient>
+    <linearGradient id="taillightLeft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff2e4c"/>
+      <stop offset="55%" stop-color="#ff5e3a"/>
+      <stop offset="100%" stop-color="#ffd7a8"/>
+    </linearGradient>
+    <linearGradient id="taillightRight" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#ff2e4c"/>
+      <stop offset="55%" stop-color="#ff5e3a"/>
+      <stop offset="100%" stop-color="#ffd7a8"/>
+    </linearGradient>
+    <radialGradient id="exhaustGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0faff"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tireGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#05080f"/>
+      <stop offset="50%" stop-color="#222c3c"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft ground contact shadow -->
+  <ellipse cx="180" cy="198" rx="146" ry="14" fill="#010612" opacity="0.72"/>
+
+  <!-- Wide Rear Racing Tires -->
+  <rect x="44" y="138" width="52" height="58" rx="12" fill="url(#tireGrad)"/>
+  <rect x="264" y="138" width="52" height="58" rx="12" fill="url(#tireGrad)"/>
+  <!-- Subtle tire tread lines -->
+  <g stroke="#0e1624" stroke-width="2" opacity="0.7">
+    <line x1="58" y1="142" x2="58" y2="192"/><line x1="70" y1="142" x2="70" y2="192"/><line x1="82" y1="142" x2="82" y2="192"/>
+    <line x1="278" y1="142" x2="278" y2="192"/><line x1="290" y1="142" x2="290" y2="192"/><line x1="302" y1="142" x2="302" y2="192"/>
+  </g>
+
+  <!-- Side Mirrors -->
+  <path d="M90 74 L68 70 Q62 72 64 80 L88 86Z" fill="#0a4cc4" stroke="#7dd3fc" stroke-width="1.2"/>
+  <path d="M270 74 L292 70 Q298 72 296 80 L272 86Z" fill="#0a4cc4" stroke="#7dd3fc" stroke-width="1.2"/>
+
+  <!-- Cabin Roof & Sculpted Greenhouse -->
+  <path d="M116 32 Q180 20 244 32 L274 88 L86 88Z" fill="url(#roofBlue)" stroke="#93dcff" stroke-width="1.2"/>
+  <!-- Roof specular shine -->
+  <path d="M132 34 Q180 25 228 34 L220 44 Q180 37 140 44Z" fill="#e0f7ff" opacity="0.52"/>
+  <!-- Dark tinted rear windshield -->
+  <path d="M126 46 Q180 38 234 46 L254 84 Q180 79 106 84Z" fill="url(#glassGrad)" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5"/>
+  <!-- Diagonal glass sky reflection -->
+  <path d="M134 49 L164 46 L142 81 L114 82Z" fill="#bae6fd" opacity="0.22"/>
+  <path d="M196 46 L220 48 L200 81 L178 81Z" fill="#bae6fd" opacity="0.14"/>
+
+  <!-- Wide Sculpted Muscular Rear Body -->
+  <path d="M56 112 Q78 82 114 78 L246 78 Q282 82 304 112 L316 150 Q318 172 298 178 L62 178 Q42 172 44 150Z" fill="url(#bodyBlue)" stroke="#7dd3fc" stroke-width="1.4" stroke-opacity="0.65"/>
+
+  <!-- Rear decklid top sculpted plane -->
+  <path d="M98 84 Q180 76 262 84 L286 112 Q180 105 74 112Z" fill="url(#trunkBlue)"/>
+  <!-- Fender shoulder highlights -->
+  <path d="M62 116 Q76 92 108 90 Q88 106 80 122Z" fill="#bae6fd" opacity="0.45"/>
+  <path d="M298 116 Q284 92 252 90 Q272 106 280 122Z" fill="#bae6fd" opacity="0.45"/>
+
+  <!-- Lower rear bumper fascia & side vents -->
+  <path d="M54 148 L92 146 L106 164 L254 164 L268 146 L306 148 L302 176 L58 176Z" fill="#06296d"/>
+  <!-- Side vertical aero vents -->
+  <path d="M66 142 L80 142 L86 168 L70 168Z" fill="#050b16"/>
+  <path d="M294 142 L280 142 L274 168 L290 168Z" fill="#050b16"/>
+
+  <!-- Crisp Recessed Center License Panel (blank sleek trim) -->
+  <path d="M138 128 L222 128 L216 152 L144 152Z" fill="#071e52" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.45"/>
+  <circle cx="180" cy="120" r="5" fill="#93c5fd" stroke="#08245c" stroke-width="1.5"/>
+
+  <!-- Signature Crimson LED Taillight Blades -->
+  <path d="M64 120 L132 118 L124 132 L68 134 Q62 132 64 120Z" fill="#4c0519" stroke="#fb7185" stroke-width="1.4"/>
+  <path d="M67 122 L127 121 L122 130 L70 131Z" fill="url(#taillightLeft)"/>
+  <path d="M74 125 L118 124" stroke="#fff7ed" stroke-width="2.4" stroke-linecap="round"/>
+
+  <path d="M296 120 L228 118 L236 132 L292 134 Q298 132 296 120Z" fill="#4c0519" stroke="#fb7185" stroke-width="1.4"/>
+  <path d="M293 122 L233 121 L238 130 L290 131Z" fill="url(#taillightRight)"/>
+  <path d="M286 125 L242 124" stroke="#fff7ed" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Aggressive Matte-Black Rear Diffuser & Aero Fins -->
+  <path d="M88 162 L272 162 L280 188 L80 188Z" fill="url(#bumperDark)" stroke="#1e3a8a" stroke-width="1.2"/>
+  <g stroke="#334155" stroke-width="3" stroke-linecap="round">
+    <line x1="148" y1="164" x2="146" y2="187"/>
+    <line x1="168" y1="164" x2="168" y2="187"/>
+    <line x1="192" y1="164" x2="192" y2="187"/>
+    <line x1="212" y1="164" x2="214" y2="187"/>
+  </g>
+
+  <!-- Dual Brushed Chrome Exhaust Outlets with Subtle Cyan Core -->
+  <ellipse cx="118" cy="176" rx="16" ry="9" fill="#0b1120" stroke="#94a3b8" stroke-width="2.5"/>
+  <ellipse cx="118" cy="176" rx="9" ry="5" fill="url(#exhaustGlow)"/>
+  <ellipse cx="242" cy="176" rx="16" ry="9" fill="#0b1120" stroke="#94a3b8" stroke-width="2.5"/>
+  <ellipse cx="242" cy="176" rx="9" ry="5" fill="url(#exhaustGlow)"/>
+
+  <!-- Raised GT Rear Spoiler Wing, Struts & Sculpted End-Plates -->
+  <path d="M122 92 L134 92 L138 66 L126 66Z" fill="#06225c"/>
+  <path d="M238 92 L226 92 L222 66 L234 66Z" fill="#06225c"/>
+  <!-- Wing blade -->
+  <path d="M62 56 Q180 46 298 56 L292 70 Q180 62 68 70Z" fill="url(#wingTop)" stroke="#9be4ff" stroke-width="1.3"/>
+  <path d="M74 58 Q180 49 286 58" stroke="#e0f7ff" stroke-width="1.8" opacity="0.6" fill="none"/>
+  <!-- End-plates -->
+  <path d="M56 50 L68 53 L72 74 L58 72Z" fill="#073187" stroke="#60a5fa" stroke-width="1.1"/>
+  <path d="M304 50 L292 53 L288 74 L302 72Z" fill="#073187" stroke="#60a5fa" stroke-width="1.1"/>
+</svg>
