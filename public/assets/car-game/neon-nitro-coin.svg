@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <!-- Gleaming outer metallic gold bezel -->
+    <linearGradient id="rimOuter" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#fff8bd"/>
+      <stop offset="22%" stop-color="#ffd53d"/>
+      <stop offset="56%" stop-color="#e89400"/>
+      <stop offset="86%" stop-color="#9e5200"/>
+      <stop offset="100%" stop-color="#f5b820"/>
+    </linearGradient>
+    <!-- Recessed inner rim highlight -->
+    <linearGradient id="rimInner" x1="0.8" y1="0.1" x2="0.2" y2="0.9">
+      <stop offset="0%" stop-color="#9a4f00"/>
+      <stop offset="48%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fff5a8"/>
+    </linearGradient>
+    <!-- Bright sunny gold smooth blank face -->
+    <radialGradient id="coinFace" cx="38%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#ffffdb"/>
+      <stop offset="26%" stop-color="#ffe86b"/>
+      <stop offset="68%" stop-color="#ffbb1e"/>
+      <stop offset="100%" stop-color="#df8200"/>
+    </radialGradient>
+    <linearGradient id="shineArc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer dark bronze edge stroke for instant contrast against bright sky or road -->
+  <circle cx="60" cy="60" r="57" fill="#7c3a00"/>
+  <!-- Main beveled gold outer rim -->
+  <circle cx="60" cy="60" r="54.5" fill="url(#rimOuter)" stroke="#fff7b8" stroke-width="1.6"/>
+  <!-- Inner recessed ring -->
+  <circle cx="60" cy="60" r="46.5" fill="url(#rimInner)"/>
+  <!-- Smooth completely blank radiant gold center face -->
+  <circle cx="60" cy="60" r="43" fill="url(#coinFace)" stroke="#fff8c4" stroke-width="1.4"/>
+  <!-- Subtle diagonal sheen across face -->
+  <path d="M26 42 Q40 16 74 20 Q50 28 32 54Z" fill="url(#shineArc)"/>
+  <!-- Subtle lower-right rim reflection -->
+  <path d="M40 96 Q74 102 92 74" fill="none" stroke="#fff7b8" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+</svg>

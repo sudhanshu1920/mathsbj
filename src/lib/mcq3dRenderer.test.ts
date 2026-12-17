@@ -8,6 +8,7 @@ import {
   MCQ_3D_ENVIRONMENT_CHANGE_MAX_MS,
   MCQ_3D_ENVIRONMENT_CHANGE_MIN_MS,
   MCQ_3D_ENVIRONMENT_THEME_COUNT,
+  projectMCQCarAnchor,
 } from "@/lib/mcq3dRenderer";
 
 const ASPECT_RATIOS = [0.45, 0.6, 0.75, 0.9, 1.2, 1.6, 1.8, 2.2] as const;
@@ -161,5 +162,22 @@ describe("MCQ 3D smoothness helpers", () => {
     expect(getMCQ3DVerticalFovDegrees(1, 50)).toBeCloseTo(base + 8, 8);
     expect(getMCQ3DVerticalFovDegrees(1, -3)).toBeCloseTo(base, 8);
     expect(getMCQ3DVerticalFovDegrees(1, Number.NaN)).toBeCloseTo(base, 8);
+  });
+
+  it("projects the illustrated player car anchor cleanly inside phone and tablet viewports", () => {
+    const tablet = projectMCQCarAnchor(0, 1280, 800);
+    expect(tablet.visible).toBe(true);
+    expect(tablet.x).toBeCloseTo(640, 1);
+    expect(tablet.y).toBeGreaterThan(400);
+    expect(tablet.y).toBeLessThan(820);
+    expect(tablet.width).toBeGreaterThanOrEqual(108);
+    expect(tablet.width).toBeLessThanOrEqual(265);
+    expect(tablet.height).toBeGreaterThan(0);
+
+    const leftLane = projectMCQCarAnchor(-3.45, 360, 720);
+    const rightLane = projectMCQCarAnchor(3.45, 360, 720);
+    expect(leftLane.x).toBeLessThan(180);
+    expect(rightLane.x).toBeGreaterThan(180);
+    expect(projectMCQCarAnchor(Number.NaN, 0, 0).width).toBeGreaterThanOrEqual(108);
   });
 });

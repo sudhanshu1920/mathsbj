@@ -7,6 +7,7 @@ const rendererMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
+  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true })),
   createMCQ3DScene: rendererMocks.createMCQ3DScene,
 }));
 vi.mock("@/components/MCQSliceNinja", () => ({ default: () => <section data-testid="mcq-slice-fullscreen" aria-label="Math Slice Ninja">Math Slice Ninja</section> }));

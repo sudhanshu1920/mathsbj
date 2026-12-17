@@ -30,6 +30,7 @@ import {
 } from "@/lib/mcqGamePhysics";
 import {
   createMCQ3DScene,
+  projectMCQCarAnchor,
   type MCQ3DScene,
 } from "@/lib/mcq3dRenderer";
 import { setGameImmersiveMode } from "@/lib/gameImmersiveMode";
@@ -39,6 +40,10 @@ import "./mcq-game.css";
 
 const COIN_DOM_BASE_SIZE = 104;
 const SWIPE_THRESHOLD_PX = 28;
+const CAR_GAME_ASSET_BASE = `${import.meta.env.BASE_URL}assets/car-game/`;
+const BACKDROP_ASSET_URL = `${CAR_GAME_ASSET_BASE}neon-nitro-backdrop.svg`;
+const CAR_ASSET_URL = `${CAR_GAME_ASSET_BASE}neon-nitro-car.svg`;
+const COIN_ASSET_URL = `${CAR_GAME_ASSET_BASE}neon-nitro-coin.svg`;
 
 function isLowTimerLabel(timerLabel: string): boolean {
   if (timerLabel.startsWith("00:") || timerLabel === "0s") return true;
@@ -128,6 +133,7 @@ const MCQWithGame = ({
   const controlButtonBoundsRef = useRef<Array<{ left: number; right: number; top: number; bottom: number }>>([]);
   const gateLabelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const gateAnswerRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const playerCarRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<MCQ3DScene | null>(null);
   const racingAudioRef = useRef<RacingAudioController | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -680,6 +686,31 @@ const MCQWithGame = ({
         reducedMotion: prefersReducedMotion,
       });
 
+      const playerCar = playerCarRef.current;
+      if (playerCar) {
+        const viewWidth = canvas.clientWidth || window.innerWidth || 320;
+        const viewHeight = canvas.clientHeight || window.innerHeight || 360;
+        const anchor = projectMCQCarAnchor(
+          carXRef.current,
+          viewWidth,
+          viewHeight,
+          actualSpeed,
+          boostingRef.current,
+          prefersReducedMotion,
+        );
+        const tiltDeg = prefersReducedMotion ? 0 : Math.max(-7, Math.min(7, steerAngleRef.current * -28));
+        const carScale = anchor.width / 220;
+        const carBouncePx = prefersReducedMotion ? 0 : Math.sin(activeRaceElapsedMsRef.current * 0.011) * 1.1;
+        const carTransform =
+          "translate3d(" + anchor.x.toFixed(2) + "px," + (anchor.y + carBouncePx).toFixed(2) + "px,0) " +
+          "translate(-50%,-86%) " +
+          "scale(" + carScale.toFixed(4) + ") " +
+          "rotate(" + tiltDeg.toFixed(2) + "deg)";
+        if (playerCar.style.transform !== carTransform) playerCar.style.transform = carTransform;
+        const carOpacity = anchor.visible ? "1" : "0";
+        if (playerCar.style.opacity !== carOpacity) playerCar.style.opacity = carOpacity;
+      }
+
       const panelBottom = questionPanelBottomRef.current;
       const controlBounds = controlButtonBoundsRef.current;
       const currentOptions = latestPropsRef.current.options;
@@ -1154,10 +1185,18 @@ const MCQWithGame = ({
           </div>
         ) : (
           <>
+            <img
+              src={BACKDROP_ASSET_URL}
+              alt=""
+              aria-hidden="true"
+              className="mcq-game-backdrop"
+              draggable={false}
+              decoding="async"
+            />
             <canvas
               ref={canvasRef}
               className="mcq-game-canvas"
-              aria-label="Interactive 3D road, low-poly car and four answer gates"
+              aria-label="Interactive 3D road, electric blue sports car and four answer coins"
             />
             <div className="mcq-game-vignette" aria-hidden="true" />
             <div className="mcq-game-ready-banner" aria-hidden="true">
@@ -1165,7 +1204,23 @@ const MCQWithGame = ({
               <strong>GRID READY</strong>
             </div>
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
-            <div className="mcq-game-gate-overlay" role="list" aria-label="Four collectible answer coins">
+            <div ref={playerCarRef} className="mcq-game-player-car" aria-hidden="true">
+              <span className="mcq-game-nitro-plume mcq-game-nitro-plume--left" />
+              <span className="mcq-game-nitro-plume mcq-game-nitro-plume--right" />
+              <img
+                src={CAR_ASSET_URL}
+                alt=""
+                className="mcq-game-car-sprite"
+                draggable={false}
+                decoding="async"
+              />
+            </div>
+            <div
+              className="mcq-game-gate-overlay"
+              role="list"
+              aria-label="Four collectible answer coins"
+              style={{ ["--mcq-coin-art" as string]: `url("${COIN_ASSET_URL}")` }}
+            >
               {gateMappings.map((mapping, index) => {
                 const isSelected = displaySelectedOption === index;
                 const isCorrect = feedback !== null && correctLane === index;
