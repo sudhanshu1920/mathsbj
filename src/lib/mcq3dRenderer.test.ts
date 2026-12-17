@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   getMCQ3DEnvironmentChangeDelay,
+  getMCQ3DRenderPixelRatio,
+  getMCQ3DSpeedFovKickDegrees,
   getMCQ3DVerticalFovDegrees,
   getNextMCQ3DEnvironmentThemeIndex,
   MCQ_3D_ENVIRONMENT_CHANGE_MAX_MS,
@@ -126,5 +128,38 @@ describe("MCQ 3D responsive camera framing", () => {
     expect(getMCQ3DVerticalFovDegrees(0)).toBeCloseTo(90, 8);
     expect(getMCQ3DVerticalFovDegrees(Number.NaN)).toBeCloseTo(90, 8);
     expect(getMCQ3DVerticalFovDegrees(Number.POSITIVE_INFINITY)).toBeCloseTo(90, 8);
+  });
+});
+
+describe("MCQ 3D smoothness helpers", () => {
+  it("bounds adaptive backing-store resolution across device pixel ratios", () => {
+    expect(getMCQ3DRenderPixelRatio(3, 1)).toBe(1.5);
+    expect(getMCQ3DRenderPixelRatio(2, 0.72)).toBeCloseTo(1.44, 8);
+    expect(getMCQ3DRenderPixelRatio(1, 0.72)).toBeCloseTo(0.72, 8);
+    expect(getMCQ3DRenderPixelRatio(0.2, 1)).toBe(0.5);
+    expect(getMCQ3DRenderPixelRatio(1, 0.1)).toBe(0.5);
+    expect(getMCQ3DRenderPixelRatio(1, 2)).toBe(1);
+    expect(getMCQ3DRenderPixelRatio(1, Number.NaN)).toBe(1);
+    expect(getMCQ3DRenderPixelRatio(Number.NaN, 1)).toBe(1);
+    expect(getMCQ3DRenderPixelRatio(-2, 1)).toBe(1);
+  });
+
+  it("adds a bounded speed and boost FOV kick unless reduced motion is requested", () => {
+    expect(getMCQ3DSpeedFovKickDegrees(1, false)).toBe(0);
+    expect(getMCQ3DSpeedFovKickDegrees(1, true)).toBeCloseTo(4.3, 8);
+    expect(getMCQ3DSpeedFovKickDegrees(3.25, false)).toBeCloseTo(3.2, 8);
+    expect(getMCQ3DSpeedFovKickDegrees(3.25, true)).toBe(7.5);
+    expect(getMCQ3DSpeedFovKickDegrees(2, true)).toBeGreaterThan(getMCQ3DSpeedFovKickDegrees(2, false));
+    expect(getMCQ3DSpeedFovKickDegrees(Number.NaN, false)).toBe(0);
+    expect(getMCQ3DSpeedFovKickDegrees(Number.NaN, true)).toBeCloseTo(4.3, 8);
+    expect(getMCQ3DSpeedFovKickDegrees(3.25, true, true)).toBe(0);
+  });
+
+  it("widens the vertical FOV by the bounded kick without breaking framing bounds", () => {
+    const base = getMCQ3DVerticalFovDegrees(1);
+    expect(getMCQ3DVerticalFovDegrees(1, 5)).toBeCloseTo(base + 5, 8);
+    expect(getMCQ3DVerticalFovDegrees(1, 50)).toBeCloseTo(base + 8, 8);
+    expect(getMCQ3DVerticalFovDegrees(1, -3)).toBeCloseTo(base, 8);
+    expect(getMCQ3DVerticalFovDegrees(1, Number.NaN)).toBeCloseTo(base, 8);
   });
 });

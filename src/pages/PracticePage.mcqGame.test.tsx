@@ -245,7 +245,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
     expect(screen.queryByTestId("mcq-game-fullscreen")).not.toBeInTheDocument();
   });
 
-  it("does not submit when an answer target is tapped, but submits one answer on real car-gate contact", async () => {
+  it("submits immediately on a tapped answer, glides to that lane and spawns the next wave without a race break", async () => {
     const raf = installAnimationFrameQueue();
     vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const view = render(<PracticePage />);
@@ -255,21 +255,66 @@ describe("Quiz Arena MCQ with Game mode", () => {
       await startSelectedGame(/Car Racing/i);
       expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
 
-      const initialTargets = view.container.querySelectorAll(".mcq-game-gate-label");
+      const renderer = rendererMocks.createMCQ3DScene.mock.results.at(-1)?.value.render as ReturnType<typeof vi.fn>;
+      const initialTargets = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label");
       expect(initialTargets).toHaveLength(4);
+      const firstGateIds = Array.from(initialTargets, (target) => target.dataset.gateId);
+      const questionPrefix = (gateId?: string) => gateId?.split("-lane-")[0] ?? "__missing__";
+      const firstQuestionPrefix = questionPrefix(firstGateIds[0]);
       const laneReadout = view.container.querySelector("[data-testid='mcq-game-lane-readout']");
       expect(laneReadout).toHaveTextContent("Lane 2");
 
-      fireEvent.pointerDown(initialTargets[1], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
-      fireEvent.pointerUp(initialTargets[1], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
-      fireEvent.click(initialTargets[1]);
-      fireEvent.click(initialTargets[1]);
+      fireEvent.pointerDown(initialTargets[3], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
+      fireEvent.pointerUp(initialTargets[3], { pointerId: 7, button: 0, clientX: 80, clientY: 280 });
       expect(getProcessedAnswers(view.container)).toBe(0);
-      expect(laneReadout).toHaveTextContent("Lane 2");
+      fireEvent.click(initialTargets[3]);
+      fireEvent.click(initialTargets[3]);
+
+      expect(getProcessedAnswers(view.container)).toBe(1);
+      expect(laneReadout).toHaveTextContent("Lane 4");
+      expect(initialTargets[3]!.className).toMatch(/mcq-game-gate--(selected|correct|wrong)/);
+      expect(view.container.querySelector(".mcq-game-feedback")).toBeInTheDocument();
+      expect(rendererMocks.createMCQ3DScene).toHaveBeenCalledTimes(1);
+
+      // Feedback is non-blocking: the same RAF loop keeps advancing frames
+      // while the quiz engine shows the short answer cue.
+      const framesBeforeFeedback = renderer.mock.calls.length;
+      raf.advanceBy(120, 40);
+      expect(renderer.mock.calls.length).toBeGreaterThan(framesBeforeFeedback);
+      const glideFrame = renderer.mock.calls.at(-1)?.[0] as { carX: number };
+      expect(glideFrame.carX).toBeGreaterThan(-1.15);
 
       const submit = screen.getByTestId("mcq-game-submit");
       expect(submit).toBeDisabled();
       fireEvent.click(submit);
+      expect(getProcessedAnswers(view.container)).toBe(1);
+
+      // The next question arrives through the short feedback timer, well before
+      // the 5-second per-question timeout, with fresh gate identities.
+      await waitFor(() => {
+        expect(screen.getByLabelText("Question 2 / 10")).toBeInTheDocument();
+      });
+      const nextTargets = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label");
+      expect(nextTargets).toHaveLength(4);
+      expect(Array.from(nextTargets, (target) => target.dataset.gateId)).not.toEqual(firstGateIds);
+      expect(questionPrefix(nextTargets[0]?.dataset.gateId)).not.toEqual(firstQuestionPrefix);
+      expect(getProcessedAnswers(view.container)).toBe(1);
+      expect(rendererMocks.createMCQ3DScene).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+      raf.restore();
+    }
+  });
+
+  it("records an unanswered car question as time up when the per-question timer expires", async () => {
+    const raf = installAnimationFrameQueue();
+    vi.spyOn(performance, "now").mockImplementation(() => raf.now());
+    const view = render(<PracticePage />);
+
+    try {
+      enablePerQuestionTimer(5);
+      await startSelectedGame(/Car Racing/i);
+      expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
       expect(getProcessedAnswers(view.container)).toBe(0);
 
       raf.advanceBy(5_100, 100);
@@ -329,7 +374,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
     } finally { view.unmount(); }
   });
 
-  it("automatically submits once after the final car-collision answer is recorded", async () => {
+  it("automatically submits once after the final tapped car answer is recorded", async () => {
     const raf = installAnimationFrameQueue();
     vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const onQuizFinish = vi.fn();
@@ -340,15 +385,15 @@ describe("Quiz Arena MCQ with Game mode", () => {
       await startSelectedGame(/Car Racing/i);
 
       for (let question = 1; question <= 10; question += 1) {
-        const targets = view.container.querySelectorAll(".mcq-game-gate-label");
+        const targets = view.container.querySelectorAll<HTMLElement>(".mcq-game-gate-label");
         expect(targets).toHaveLength(4);
         expect(screen.getByTestId("mcq-game-submit")).toBeDisabled();
         const before = getProcessedAnswers(view.container);
 
-        fireEvent.click(targets[1]);
-        expect(getProcessedAnswers(view.container)).toBe(before);
+        fireEvent.click(targets[1]!);
+        fireEvent.click(targets[1]!);
+        expect(getProcessedAnswers(view.container)).toBe(before + 1);
 
-        raf.advanceBy(5_100, 100);
         if (question < 10) {
           await waitFor(() => {
             expect(screen.getByLabelText("Question " + (question + 1) + " / 10")).toBeInTheDocument();
@@ -360,6 +405,8 @@ describe("Quiz Arena MCQ with Game mode", () => {
           });
           expect(view.container.querySelector(".quiz-screen--results")).toBeInTheDocument();
           expect(screen.getByTestId("car-game-results-grid")).toBeInTheDocument();
+          expect(view.container.querySelector(".quiz-results-card--car")).toBeInTheDocument();
+          expect(view.container.querySelector(".car-results-kicker")).toHaveTextContent("RACE COMPLETE");
           expect(onQuizFinish).toHaveBeenCalledTimes(1);
         }
       }

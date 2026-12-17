@@ -1775,7 +1775,9 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
           }
         }
         answerLockRef.current = false;
-      }, config.mode === 'game' && selectedGameVariant === 'car' ? (isCorrect ? 650 : 950) : config.mode === 'game' ? 260 : isCorrect ? 350 : 700);
+      }, config.mode === 'game' && selectedGameVariant === 'car'
+        ? (isCorrect ? 240 : 320)
+        : config.mode === 'game' ? 260 : isCorrect ? 350 : 700);
       return !lateCarCollision;
     },
     [config, currentQ, questions, score, finished, feedback, finishQuiz, selectedGameVariant]
@@ -2088,8 +2090,15 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
             </div>
           </div>
           <div className="quiz-results-layout flex flex-col items-center justify-center min-h-[60vh] px-1 py-3">
-          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="quiz-results-card text-center w-full max-w-md p-4 sm:p-6">
-            <div className="mb-4 flex justify-center">
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={"quiz-results-card text-center w-full max-w-md p-4 sm:p-6" + (isCarGameResult ? " quiz-results-card--car car-results-card" : "")}>
+            {isCarGameResult && (
+              <div className="car-results-kicker" aria-hidden="true">
+                <span>NEON NITRO</span>
+                <span className="car-results-checkers" />
+                <span>RACE COMPLETE</span>
+              </div>
+            )}
+            <div className={"mb-4 flex justify-center" + (isCarGameResult ? " car-results-emblem" : "")}>
               {accuracy >= 80 ? (
                 <Trophy size={52} className="text-warning" />
               ) : accuracy >= 50 ? (
@@ -2124,28 +2133,28 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
               </p>
             )}
             {isCarGameResult ? (
-              <div className="mb-4 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3" data-testid="car-game-results-grid">
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+              <div className="mb-4 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 car-results-grid" data-testid="car-game-results-grid">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile car-result-tile--score">
                   <p className="text-2xl font-bold text-primary">{score.correct}</p>
                   <p className="text-[11px] text-muted-foreground">Final Score</p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile">
                   <p className="text-2xl font-bold text-foreground">{totalQuestionsResult}</p>
                   <p className="text-[11px] text-muted-foreground">Total Questions</p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile">
                   <p className="text-2xl font-bold text-foreground">{accuracy}%</p>
                   <p className="text-[11px] text-muted-foreground">Accuracy</p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile">
                   <p className="text-2xl font-bold text-success">{score.correct}</p>
                   <p className="text-[11px] text-muted-foreground">Correct</p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile">
                   <p className="text-2xl font-bold text-destructive">{score.wrong}</p>
                   <p className="text-[11px] text-muted-foreground">Incorrect</p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 text-center car-result-tile car-result-tile--best">
                   <p className="text-2xl font-bold text-warning">{carGameBestScore}</p>
                   <p className="text-[11px] text-muted-foreground">Best Score</p>
                 </div>
@@ -2589,8 +2598,10 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
 
         {config.mode === 'game' && (
           <Suspense fallback={(
-            <div className="mt-4 flex min-h-28 items-center justify-center rounded-2xl border border-border/60 bg-card/40 text-sm text-muted-foreground" role="status" aria-live="polite">
-              Preparing game…
+            <div className="mcq-game-loading-splash" role="status" aria-live="polite">
+              <span className="mcq-game-loading-kicker" aria-hidden="true">NEON NITRO</span>
+              <span className="mcq-game-loading-label">Preparing game…</span>
+              <span className="mcq-game-loading-bar" aria-hidden="true" />
             </div>
           )}>
           {selectedGameVariant === 'jump'

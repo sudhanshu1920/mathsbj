@@ -193,11 +193,13 @@ export interface SweptLaneGateContactInput {
 }
 
 export function getSweptLaneGateContactFraction(input: SweptLaneGateContactInput): number | null {
-  const values = [
-    input.previousCarX, input.carX, input.gateX,
-    input.carHalfWidth, input.gateHalfWidth,
-  ];
-  if (!values.every(Number.isFinite)) return null;
+  if (
+    !Number.isFinite(input.previousCarX) ||
+    !Number.isFinite(input.carX) ||
+    !Number.isFinite(input.gateX) ||
+    !Number.isFinite(input.carHalfWidth) ||
+    !Number.isFinite(input.gateHalfWidth)
+  ) return null;
 
   const movement = input.carX - input.previousCarX;
   if (Math.abs(movement) <= Number.EPSILON) return null;
@@ -236,17 +238,16 @@ export interface SweptGateCollisionInput {
  * tunnelling through the car between rendered frames.
  */
 export function detectSweptGateCollision(input: SweptGateCollisionInput): boolean {
-  const values = [
-    input.previousGateZ,
-    input.gateZ,
-    input.collisionZ,
-    input.previousCarX,
-    input.carX,
-    input.gateX,
-    input.carHalfWidth,
-    input.gateHalfWidth,
-  ];
-  if (!values.every(Number.isFinite)) return false;
+  if (
+    !Number.isFinite(input.previousGateZ) ||
+    !Number.isFinite(input.gateZ) ||
+    !Number.isFinite(input.collisionZ) ||
+    !Number.isFinite(input.previousCarX) ||
+    !Number.isFinite(input.carX) ||
+    !Number.isFinite(input.gateX) ||
+    !Number.isFinite(input.carHalfWidth) ||
+    !Number.isFinite(input.gateHalfWidth)
+  ) return false;
   if (input.gateZ <= input.previousGateZ) return false;
   if (!(input.previousGateZ < input.collisionZ && input.gateZ >= input.collisionZ)) return false;
 
