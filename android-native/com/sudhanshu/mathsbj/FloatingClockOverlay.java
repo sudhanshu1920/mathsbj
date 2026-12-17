@@ -1981,6 +1981,23 @@ final class FloatingClockOverlay {
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
         value.gravity = Gravity.TOP | Gravity.START;
+        // The overlay drives every position change itself (drag, edge snap, and the
+        // compact/expanded morph). Opt out of WindowManagerService's independent
+        // window_move_from_decor animation so relayouts land immediately instead of
+        // sliding behind the in-view morph and visibly bouncing the card.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            value.setCanPlayMoveAnimation(false);
+        } else {
+            // PRIVATE_FLAG_NO_MOVE_ANIMATION; the public setter is only available on API 34+.
+            // Best-effort reflection keeps older platforms from bailing out if an OEM hides it.
+            try {
+                java.lang.reflect.Field privateFlags =
+                    WindowManager.LayoutParams.class.getField("privateFlags");
+                privateFlags.setInt(value, privateFlags.getInt(value) | 1 << 6);
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // The platform may still animate this window's movement.
+            }
+        }
         value.setTitle(context.getString(R.string.floating_clock_window_title));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             value.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
