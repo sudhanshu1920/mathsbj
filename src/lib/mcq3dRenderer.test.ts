@@ -180,4 +180,24 @@ describe("MCQ 3D smoothness helpers", () => {
     expect(rightLane.x).toBeGreaterThan(180);
     expect(projectMCQCarAnchor(Number.NaN, 0, 0).width).toBeGreaterThanOrEqual(108);
   });
+
+  it("exposes aligned horizon coordinates and reacts to steerAngle and elapsed sway", () => {
+    const tablet = projectMCQCarAnchor(0, 1280, 800, 1, false, false, 0, 0);
+    const phone = projectMCQCarAnchor(0, 360, 720, 1, false, false, 0, 0);
+    expect(tablet.horizonY).toBeGreaterThan(0);
+    expect(tablet.horizonY).toBeLessThan(800 * 0.5);
+    expect(phone.horizonY).toBeGreaterThan(0);
+    expect(phone.horizonY).toBeLessThan(720 * 0.62);
+    expect(tablet.vanishingX).toBeCloseTo(640, 1);
+
+    const neutral = projectMCQCarAnchor(0, 1280, 800, 1.5, true, false, 0, 0);
+    const steered = projectMCQCarAnchor(0, 1280, 800, 1.5, true, false, 0.2, 420);
+    expect(steered.x).not.toBeCloseTo(neutral.x, 2);
+    expect(steered.y).not.toBeCloseTo(neutral.y, 2);
+
+    const reducedA = projectMCQCarAnchor(0, 1280, 800, 1.5, true, true, 0.2, 0);
+    const reducedB = projectMCQCarAnchor(0, 1280, 800, 1.5, true, true, 0.2, 420);
+    expect(reducedA.x).toBeCloseTo(reducedB.x, 6);
+    expect(reducedA.y).toBeCloseTo(reducedB.y, 6);
+  });
 });

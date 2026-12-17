@@ -7,7 +7,7 @@ const rendererMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/mcq3dRenderer", () => ({
-  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true })),
+  projectMCQCarAnchor: vi.fn(() => ({ x: 200, y: 620, width: 160, height: 98, visible: true, horizonY: 310, vanishingX: 200 })),
   createMCQ3DScene: rendererMocks.createMCQ3DScene,
 }));
 vi.mock("@/components/MCQSliceNinja", () => ({ default: () => <section data-testid="mcq-slice-fullscreen" aria-label="Math Slice Ninja">Math Slice Ninja</section> }));
@@ -185,7 +185,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
       expect(screen.queryByTestId("mcq-jump-fullscreen")).not.toBeInTheDocument();
       expect(screen.getByLabelText("Question 1 / 10")).toBeInTheDocument();
       expect(view.container.querySelectorAll(".mcq-game-gate-label")).toHaveLength(4);
-      expect(rendererMocks.createMCQ3DScene).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(rendererMocks.createMCQ3DScene).toHaveBeenCalledTimes(1));
     } finally {
       view.unmount();
       raf.restore();

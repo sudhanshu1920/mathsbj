@@ -54,6 +54,8 @@ export interface RacingAudioController {
   update: (speedMultiplier: number, accelerating: boolean) => void;
   pause: () => void;
   resume: () => void;
+  /** Immediately silences or re-arms the engine loop after a sound-setting toggle. */
+  setMuted?: (muted: boolean) => void;
   dispose: () => void;
 }
 
@@ -251,9 +253,26 @@ export const createRacingAudioController = (baseSpeedMultiplier: number, maximum
       }
       const context = getCtx();
       if (context?.state === "suspended") context.resume().catch(() => {});
-      update(Number.isFinite(lastSpeed) ? lastSpeed : safeBaseSpeed, false);
+      update(Number.isFinite(lastSpeed) ? lastSpeed : safeBaseSpeed, lastAccelerating === true);
     },
     update,
+    setMuted: (muted: boolean) => {
+      if (disposed) return;
+      if (muted) {
+        mutedBySetting = true;
+        rampMaster(0);
+        return;
+      }
+      mutedBySetting = false;
+      if (!gestureSeen || paused || !enabled()) return;
+      const currentNodes = createNodes();
+      if (currentNodes) {
+        if (currentNodes.context.state === "suspended") currentNodes.context.resume().catch(() => {});
+        lastUpdateAt = Number.NEGATIVE_INFINITY;
+        rampMaster(0.72);
+        update(Number.isFinite(lastSpeed) ? lastSpeed : safeBaseSpeed, lastAccelerating === true);
+      }
+    },
     pause: () => {
       if (disposed) return;
       paused = true;
@@ -269,7 +288,7 @@ export const createRacingAudioController = (baseSpeedMultiplier: number, maximum
         if (currentNodes.context.state === "suspended") currentNodes.context.resume().catch(() => {});
         lastUpdateAt = Number.NEGATIVE_INFINITY;
         rampMaster(0.72);
-        update(Number.isFinite(lastSpeed) ? lastSpeed : safeBaseSpeed, false);
+        update(Number.isFinite(lastSpeed) ? lastSpeed : safeBaseSpeed, lastAccelerating === true);
       }
     },
     dispose: () => {
