@@ -11,12 +11,35 @@ vi.mock("@/lib/mcq3dRenderer", () => ({
 }));
 vi.mock("@/components/MCQSliceNinja", () => ({ default: () => <section data-testid="mcq-slice-fullscreen" aria-label="Math Slice Ninja">Math Slice Ninja</section> }));
 
+const originalPointerEventDescriptor = Object.getOwnPropertyDescriptor(window, "PointerEvent");
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  if (originalPointerEventDescriptor) {
+    Object.defineProperty(window, "PointerEvent", originalPointerEventDescriptor);
+  } else {
+    Reflect.deleteProperty(window, "PointerEvent");
+  }
 });
 
 beforeEach(() => {
+  // jsdom lacks PointerEvent, dropping pointerId needed by isolated multi-touch controls.
+  if (!window.PointerEvent) {
+    Object.defineProperty(window, "PointerEvent", {
+      configurable: true,
+      writable: true,
+      value: class TestPointerEvent extends MouseEvent {
+        pointerId: number;
+        pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.pointerId = init.pointerId ?? 0;
+          this.pointerType = init.pointerType ?? "";
+        }
+      },
+    });
+  }
   rendererMocks.createMCQ3DScene.mockImplementation(() => ({
     render: vi.fn((frame: { gateZ: number }) => {
       const progress = Math.max(0, Math.min(1, (frame.gateZ + 9) / 9.75));
@@ -245,7 +268,7 @@ describe("Quiz Arena MCQ with Game mode", () => {
     expect(screen.queryByTestId("mcq-game-fullscreen")).not.toBeInTheDocument();
   });
 
-  it("submits immediately on a tapped answer, glides to that lane and spawns the next wave without a race break", async () => {
+  it("ignores direct coin taps, steers into Lane 4 to collide, and spawns the next wave without a race break", async () => {
     const raf = installAnimationFrameQueue();
     vi.spyOn(performance, "now").mockImplementation(() => raf.now());
     const view = render(<PracticePage />);
