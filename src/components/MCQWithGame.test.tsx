@@ -24,6 +24,9 @@ const racingAudioMocks = vi.hoisted(() => ({
   playCarBoost: vi.fn(),
   playClick: vi.fn(),
   playCoinCollect: vi.fn(),
+  playDriftScreech: vi.fn(),
+  playGearShift: vi.fn(),
+  playNitroSurge: vi.fn(),
   preloadQuizAudioCues: vi.fn(),
 }));
 
@@ -39,6 +42,9 @@ vi.mock("@/lib/sound", () => ({
   playCarBoost: racingAudioMocks.playCarBoost,
   playClick: racingAudioMocks.playClick,
   playCoinCollect: racingAudioMocks.playCoinCollect,
+  playDriftScreech: racingAudioMocks.playDriftScreech,
+  playGearShift: racingAudioMocks.playGearShift,
+  playNitroSurge: racingAudioMocks.playNitroSurge,
   preloadQuizAudioCues: racingAudioMocks.preloadQuizAudioCues,
 }));
 
@@ -777,7 +783,7 @@ describe("Full-screen continuous MCQ racing", () => {
       const approachingPositions = labels.map((element) => element.style.transform);
       expect(approachingPositions).not.toEqual(initialPositions);
       expect(onSelectOption).not.toHaveBeenCalled();
-      expect(renderer.mock.calls.every(([frame]) => Object.keys(frame as object).sort().join(",") === "activeElapsedMs,boosting,carX,feedback,gateActive,gateZ,gateZs,reducedMotion,scrollOffset,selectedLane,speedMultiplier,steerAngle")).toBe(true);
+      expect(renderer.mock.calls.every(([frame]) => Object.keys(frame as object).sort().join(",") === "activeElapsedMs,bodyRoll,boosting,carX,curveAmount,feedback,gateActive,gateZ,gateZs,reducedMotion,scrollOffset,selectedLane,shakeX,shakeY,speedMultiplier,steerAngle,targetThemeIndex,themeIndex,themeMix")).toBe(true);
       const gateDepths = renderer.mock.calls.map(([frame]) => (frame as { gateZ: number }).gateZ);
       expect(gateDepths.some((gateZ) => gateZ > -9)).toBe(true);
 
@@ -1272,6 +1278,19 @@ describe("Full-screen continuous MCQ racing", () => {
       expect(screen.getByText("Restoring 3D graphics…")).toBeInTheDocument();
       act(() => capturedCallbacks?.onContextRestored?.());
       expect(screen.queryByText("Restoring 3D graphics…")).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("renders the KM/H arc speedometer, nitro charge bar, FX canvas, and theme wash layer", () => {
+    const view = render(<MCQWithGame {...gameProps({ questionKey: "hud-fx" })} />);
+    try {
+      expect(view.container.querySelector(".mcq-game-fx-canvas")).toBeInTheDocument();
+      expect(view.container.querySelector(".mcq-game-theme-wash--0")).toBeInTheDocument();
+      expect(view.container.querySelector(".mcq-game-speed-arc")).toBeInTheDocument();
+      expect(view.container.querySelector(".mcq-game-speed-kmh")).toHaveTextContent("128");
+      expect(view.container.querySelector(".mcq-game-nitro-bar-fill")).toBeInTheDocument();
     } finally {
       view.unmount();
     }
