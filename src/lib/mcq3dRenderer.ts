@@ -366,6 +366,7 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
     "varying vec3 vColor;",
     "varying float vDepth;",
     "varying float vWorldZ;",
+    "varying float vWorldX;",
     "void main() {",
     "  float worldZ = aPosition.z + uModelZ;",
     "  float distanceAhead = max(0.0, 2.0 - worldZ);",
@@ -377,6 +378,7 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
     "  vColor = aColor;",
     "  vDepth = clipPosition.w;",
     "  vWorldZ = worldZ;",
+    "  vWorldX = aPosition.x;",
     "}",
   ].join("\n");
 
@@ -391,17 +393,38 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
     "uniform float uFogFar;",
     "uniform float uSpeedEnergy;",
     "uniform float uPulsePhase;",
+    "uniform float uCarX;",
+    "uniform float uHeadlightEnergy;",
+    "uniform float uFeedbackKind;",
     "varying vec3 vNormal;",
     "varying vec3 vColor;",
     "varying float vDepth;",
     "varying float vWorldZ;",
+    "varying float vWorldX;",
     "void main() {",
     "  float diffuse = max(dot(normalize(vNormal), normalize(uLightDirection)), 0.0);",
     "  float lighting = mix(0.46 + diffuse * 0.54, 1.0, uEmissive);",
     "  vec3 litColor = vColor * uTint * lighting;",
-    "  float roadSheen = (1.0 - uEmissive) * max(0.0, vNormal.y) * max(0.0, vNormal.y);",
+    "  float roadMask = (1.0 - uEmissive) * step(0.72, vNormal.y) * step(abs(vWorldX), 4.46) * step(vWorldZ, 4.2);",
     "  float sweep = 0.55 + 0.45 * sin(vWorldZ * 0.48 + uPulsePhase);",
-    "  litColor += uFogColor * roadSheen * (0.06 + uSpeedEnergy * 0.14) * sweep;",
+    "  litColor += uFogColor * roadMask * (0.06 + uSpeedEnergy * 0.14) * sweep;",
+    "  float laneDist = abs(vWorldX - uCarX);",
+    "  float laneRibbon = roadMask * (1.0 - smoothstep(0.62, 1.18, laneDist)) * step(-22.0, vWorldZ) * step(vWorldZ, 3.0);",
+    "  vec3 laneAccent = uFeedbackKind > 0.5 ? vec3(0.20, 0.96, 0.58) : (uFeedbackKind < -0.5 ? vec3(1.0, 0.28, 0.42) : vec3(0.18, 0.78, 1.0));",
+    "  litColor += laneAccent * laneRibbon * (0.12 + 0.10 * sin(vWorldZ * 0.9 + uPulsePhase * 1.4));",
+    "  float aheadDist = max(0.0, 1.8 - vWorldZ);",
+    "  float beamSpread = 0.65 + aheadDist * 0.11;",
+    "  float dxL = (vWorldX - (uCarX - 0.56)) / beamSpread;",
+    "  float dxR = (vWorldX - (uCarX + 0.56)) / beamSpread;",
+    "  float beamL = exp(-(dxL * dxL));",
+    "  float beamR = exp(-(dxR * dxR));",
+    "  float beamFade = smoothstep(0.0, 1.4, aheadDist) * exp(-aheadDist * 0.14);",
+    "  litColor += vec3(0.82, 0.94, 1.0) * roadMask * (beamL + beamR) * beamFade * uHeadlightEnergy * 0.26;",
+    "  float dzRear = (vWorldZ - 2.65) / 1.5;",
+    "  float dxRear = (vWorldX - uCarX) / 1.15;",
+    "  float rearGlow = exp(-(dzRear * dzRear)) * exp(-(dxRear * dxRear));",
+    "  vec3 rearColor = uFeedbackKind > 0.5 ? vec3(0.20, 0.96, 0.58) : vec3(1.0, 0.22, 0.34);",
+    "  litColor += rearColor * roadMask * rearGlow * (uFeedbackKind < -0.5 ? 0.48 : (uFeedbackKind > 0.5 ? 0.42 : 0.14));",
     "  float fogRange = max(0.001, uFogFar - uFogNear);",
     "  float fogFactor = clamp((vDepth - uFogNear) / fogRange, 0.0, 1.0);",
     "  litColor = mix(litColor, uFogColor, fogFactor * (1.0 - uEmissive * 0.45));",
@@ -629,14 +652,16 @@ function buildTunnelGlowMesh(): MeshBuilder {
   const builder = new MeshBuilder();
   const pureWhite: Color = [1, 1, 1];
   const innerRibs = [
-    { z: TUNNEL_PORTAL_Z + 0.72, rx: 5.95, ry: 4.35, t: 0.19 },
-    { z: TUNNEL_PORTAL_Z + 0.12, rx: 5.60, ry: 4.02, t: 0.15 },
+    { z: TUNNEL_PORTAL_Z + 0.72, rx: 5.95, ry: 4.35, t: 0.20 },
+    { z: TUNNEL_PORTAL_Z + 0.12, rx: 5.60, ry: 4.02, t: 0.16 },
     { z: TUNNEL_PORTAL_Z - 4.2, rx: 5.52, ry: 3.92, t: 0.14 },
     { z: TUNNEL_PORTAL_Z - 9.0, rx: 5.46, ry: 3.84, t: 0.13 },
-    { z: TUNNEL_PORTAL_Z - 14.5, rx: 5.42, ry: 3.78, t: 0.12 },
+    { z: TUNNEL_PORTAL_Z - 14.5, rx: 5.42, ry: 3.78, t: 0.13 },
     { z: TUNNEL_PORTAL_Z - 20.5, rx: 5.38, ry: 3.72, t: 0.12 },
     { z: TUNNEL_PORTAL_Z - 27.0, rx: 5.34, ry: 3.66, t: 0.12 },
     { z: TUNNEL_PORTAL_Z - 34.0, rx: 5.32, ry: 3.60, t: 0.13 },
+    { z: TUNNEL_PORTAL_Z - 42.0, rx: 5.30, ry: 3.55, t: 0.14 },
+    { z: TUNNEL_PORTAL_Z - 50.0, rx: 5.28, ry: 3.50, t: 0.16 },
   ];
   for (const rib of innerRibs) {
     builder.addSmoothArch(rib.z, rib.rx, rib.ry, rib.t, 0.22, pureWhite, 24, -0.04);
@@ -647,7 +672,10 @@ function buildTunnelGlowMesh(): MeshBuilder {
 function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   const laneSeparators = [-2.30, 0, 2.30];
-  // Every pattern repeats cleanly modulo 8 world units so scrolling wraps seamlessly.
+  const poleBody: Color = [0.10, 0.15, 0.26];
+  const lampHead: Color = [0.84, 0.96, 1.0];
+  const towerGlass: Color = [0.09, 0.16, 0.32];
+  // Every pattern repeats cleanly modulo 8 world units so scrolling wraps seamlessly with zero pop-in.
   for (let z = -60; z <= 20; z += 2.0) {
     const segmentIndex = Math.trunc((z + 60) / 2);
     const curbColor = segmentIndex % 2 === 0 ? theme.curbPrimary : theme.curbSecondary;
@@ -661,16 +689,41 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
       builder.addBox(x, -0.066, z, 0.08, 0.012, 2.05, theme.laneDash);
     }
 
-    // Sleek low-profile neon chevron markers recessed along the guardrail face.
+    // Recessed guardrail speed chevron markers rushing along both shoulders.
     for (const side of [-1, 1]) {
       const panelX = side * 5.08;
-      builder.addBox(panelX, 0.20, z + 0.6, 0.05, 0.18, 0.85, theme.railGlow);
+      builder.addBox(panelX, 0.21, z + 0.5, 0.05, 0.19, 0.92, theme.railGlow);
+      builder.addBox(panelX, 0.21, z + 1.55, 0.04, 0.11, 0.36, theme.laneDash);
     }
   }
 
-  // Smooth curved overhead neon gantry arches replacing boxy grey sticks.
-  for (let z = -50; z <= 14; z += 16) {
-    builder.addSmoothArch(z, 5.58, 4.45, 0.12, 0.18, theme.railGlow, 20, -0.04);
+  // Real 3D parallax roadside world (streetlamps, pine trees & light pylons) — NO foreground arches blocking the view.
+  for (let z = -56; z <= 16; z += 8.0) {
+    for (const side of [-1, 1]) {
+      // Sleek cyber streetlamp outside the guardrail.
+      const poleX = side * 5.75;
+      builder.addBox(poleX, 1.45, z, 0.11, 3.0, 0.11, poleBody);
+      builder.addBox(poleX - side * 0.42, 2.92, z, 0.92, 0.09, 0.12, poleBody);
+      builder.addBox(poleX - side * 0.72, 2.86, z, 0.48, 0.06, 0.14, lampHead);
+      // Glowing vertical strip down the lamp post for high-speed optic flow.
+      builder.addBox(poleX - side * 0.07, 1.38, z + 0.06, 0.04, 1.9, 0.04, theme.railGlow);
+
+      // Stylized 3D tiered evergreen tree (primary row, staggered across sides).
+      const treeZ = z + (side < 0 ? 4.0 : 2.0);
+      const treeX = side * 7.65;
+      builder.addBox(treeX, 0.48, treeZ, 0.24, 1.05, 0.24, theme.treeTrunk);
+      builder.addBox(treeX, 1.18, treeZ, 1.32, 0.62, 1.32, theme.treeLow);
+      builder.addBox(treeX, 1.72, treeZ, 0.98, 0.56, 0.98, theme.treeMid);
+      builder.addBox(treeX, 2.22, treeZ, 0.60, 0.48, 0.60, theme.treeTop);
+
+      // Outer roadside glass speed pylon / futuristic light tower rushing by in deep parallax.
+      const pylonZ = z + (side < 0 ? 1.5 : 5.5);
+      const pylonX = side * 11.4;
+      const pylonH = 3.8;
+      builder.addBox(pylonX, pylonH / 2 - 0.1, pylonZ, 1.35, pylonH, 1.35, towerGlass);
+      builder.addBox(pylonX - side * 0.70, pylonH / 2 - 0.1, pylonZ + 0.52, 0.08, pylonH * 0.84, 0.12, theme.cityGlow);
+      builder.addBox(pylonX - side * 0.68, pylonH - 0.22, pylonZ, 0.14, 0.16, 1.38, theme.cityGlow);
+    }
   }
   return builder;
 }
@@ -823,6 +876,9 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     modelZLocation: WebGLUniformLocation;
     speedEnergyLocation: WebGLUniformLocation;
     pulsePhaseLocation: WebGLUniformLocation;
+    carXLocation: WebGLUniformLocation;
+    headlightEnergyLocation: WebGLUniformLocation;
+    feedbackKindLocation: WebGLUniformLocation;
     worldMesh: Mesh;
     tunnelGlowMesh: Mesh;
     glowMesh: Mesh;
@@ -856,12 +912,16 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     const modelZLoc = gl.getUniformLocation(nextProgram, "uModelZ");
     const speedEnergyLoc = gl.getUniformLocation(nextProgram, "uSpeedEnergy");
     const pulsePhaseLoc = gl.getUniformLocation(nextProgram, "uPulsePhase");
+    const carXLoc = gl.getUniformLocation(nextProgram, "uCarX");
+    const headlightEnergyLoc = gl.getUniformLocation(nextProgram, "uHeadlightEnergy");
+    const feedbackKindLoc = gl.getUniformLocation(nextProgram, "uFeedbackKind");
 
     if (
       posLoc < 0 || normLoc < 0 || colLoc < 0 ||
       !mvpLoc || !tintLoc || !lightLoc || !opacityLoc ||
       !emissiveLoc || !fogColLoc || !fogNearLoc || !fogFarLoc ||
-      !curveLoc || !modelZLoc || !speedEnergyLoc || !pulsePhaseLoc
+      !curveLoc || !modelZLoc || !speedEnergyLoc || !pulsePhaseLoc ||
+      !carXLoc || !headlightEnergyLoc || !feedbackKindLoc
     ) {
       gl.deleteProgram(nextProgram);
       throw new Error("Required WebGL shader bindings are unavailable");
@@ -888,6 +948,9 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     gl.uniform1f(modelZLoc, 0);
     gl.uniform1f(speedEnergyLoc, 0);
     gl.uniform1f(pulsePhaseLoc, 0);
+    gl.uniform1f(carXLoc, 0);
+    gl.uniform1f(headlightEnergyLoc, 0.72);
+    gl.uniform1f(feedbackKindLoc, 0);
     blendAdditive = false;
     depthWriteEnabled = true;
 
@@ -905,6 +968,9 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
       modelZLocation: modelZLoc,
       speedEnergyLocation: speedEnergyLoc,
       pulsePhaseLocation: pulsePhaseLoc,
+      carXLocation: carXLoc,
+      headlightEnergyLocation: headlightEnergyLoc,
+      feedbackKindLocation: feedbackKindLoc,
       worldMesh: nextWorldMesh,
       tunnelGlowMesh: nextTunnelGlowMesh,
       glowMesh: nextGlowMesh,
@@ -1148,6 +1214,12 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
         gl.uniform3f(resources.fogColorLocation, blendedFog[0], blendedFog[1], blendedFog[2]);
         gl.uniform1f(resources.speedEnergyLocation, speedEnergy);
         gl.uniform1f(resources.pulsePhaseLocation, (frame.scrollOffset || 0) * 1.15);
+        gl.uniform1f(resources.carXLocation, safeCarX);
+        gl.uniform1f(resources.headlightEnergyLocation, boosting ? 1.15 : 0.78);
+        gl.uniform1f(
+          resources.feedbackKindLocation,
+          frame.feedback === "correct" ? 1 : frame.feedback === "wrong" ? -1 : 0,
+        );
 
         drawMesh(resources.worldMesh, viewProjectionMatrix, NORMAL_TINT, 1, 0, false, true, 0, curveAmount);
         drawMesh(resources.glowMesh, viewProjectionMatrix, blendedRoadGlow, 0.48, 1, true, false, 0, curveAmount);

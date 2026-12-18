@@ -166,8 +166,10 @@ const MCQWithGame = ({
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const backdropRef = useRef<HTMLImageElement | null>(null);
   const speedKmhRef = useRef<HTMLSpanElement | null>(null);
+  const gearRef = useRef<HTMLSpanElement | null>(null);
   const speedArcRef = useRef<SVGPathElement | null>(null);
   const nitroFillRef = useRef<HTMLSpanElement | null>(null);
+  const prevSpeedKmhRef = useRef(128);
   const dynamicsRef = useRef(createCarDynamicsState(MCQ_GAME_LANE_X[1]));
   const particleSystemRef = useRef(new MCQParticleSystem());
   const lastProjectionsRef = useRef<MCQGateProjection[]>([]);
@@ -642,6 +644,7 @@ const MCQWithGame = ({
         feedback,
         feedback === "correct" ? streakRef.current + 1 : 0,
       );
+      if (frameRef.current === null) drawCurrentFrameRef.current?.();
     }
     if (feedback === "correct") {
       setStreak((previous) => {
@@ -718,6 +721,10 @@ const MCQWithGame = ({
         `${Math.ceil(topbarBottom + questionGap)}px`,
       );
       questionPanelBottomRef.current = panel.getBoundingClientRect().bottom + 8;
+      stage.style.setProperty(
+        "--mcq-game-callout-top",
+        `${Math.ceil(panel.getBoundingClientRect().bottom + 8)}px`,
+      );
       const canvas = canvasRef.current;
       canvasSizeRef.current = {
         width: (canvas?.clientWidth || stage.clientWidth || window.innerWidth || 320),
@@ -746,6 +753,7 @@ const MCQWithGame = ({
       window.removeEventListener("resize", measureLayout);
       window.removeEventListener("orientationchange", measureLayout);
       stage.style.removeProperty("--mcq-game-question-top");
+      stage.style.removeProperty("--mcq-game-callout-top");
     };
   }, []);
 
@@ -820,6 +828,18 @@ const MCQWithGame = ({
       if (speedKmhEl) {
         const kmhText = String(dynamics.speedKmh);
         if (speedKmhEl.textContent !== kmhText) speedKmhEl.textContent = kmhText;
+      }
+      const gearEl = gearRef.current;
+      if (gearEl) {
+        const gearText = "G" + String(dynamics.gear);
+        if (gearEl.textContent !== gearText) gearEl.textContent = gearText;
+      }
+      const stageEl = stageRef.current;
+      const isBrakingNow = !boostingRef.current &&
+        (dynamics.speedKmh < prevSpeedKmhRef.current && actualSpeed > MCQ_GAME_BASE_SPEED_MULTIPLIER + 0.08);
+      prevSpeedKmhRef.current = dynamics.speedKmh;
+      if (stageEl) {
+        stageEl.classList.toggle("mcq-game-stage--braking", isBrakingNow || feedbackRef.current === "wrong");
       }
       const speedArc = speedArcRef.current;
       if (speedArc) {
@@ -942,6 +962,14 @@ const MCQWithGame = ({
             dynamics.driftIntensity,
             frameDt,
           );
+          fx.spawnSkidMarks(
+            anchor.x,
+            anchor.y,
+            anchor.width,
+            actualSpeed,
+            dynamics.driftIntensity,
+            frameDt,
+          );
           fx.spawnSpeedStreaks(
             viewWidth,
             viewHeight,
@@ -1003,6 +1031,12 @@ const MCQWithGame = ({
         if (element.style.opacity !== opacity) element.style.opacity = opacity;
         const visibility = shouldShow ? "visible" : "hidden";
         if (element.style.visibility !== visibility) element.style.visibility = visibility;
+        const isTargeted =
+          shouldShow &&
+          !feedbackRef.current &&
+          selectedOptionRef.current === null &&
+          index === laneRef.current;
+        element.classList.toggle("mcq-game-coin--targeted", isTargeted);
 
         const answer = gateAnswerRefs.current[index];
         if (answer) {
@@ -1557,6 +1591,8 @@ const MCQWithGame = ({
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
             <div ref={playerCarRef} className="mcq-game-player-car" aria-hidden="true">
               <span className="mcq-game-car-underglow" />
+              <span className="mcq-game-brake-flare mcq-game-brake-flare--left" />
+              <span className="mcq-game-brake-flare mcq-game-brake-flare--right" />
               <span className="mcq-game-nitro-plume mcq-game-nitro-plume--left" />
               <span className="mcq-game-nitro-plume mcq-game-nitro-plume--right" />
               <img
@@ -1679,12 +1715,6 @@ const MCQWithGame = ({
           <div className="mcq-game-topbar-stat mcq-game-topbar-stat--progress" aria-label={"Question " + (progressLabel || "—")}>
             <span>{progressLabel || "—"}</span>
           </div>
-          {streak >= 2 && (
-            <div className="mcq-game-topbar-stat mcq-game-topbar-stat--streak" data-testid="mcq-game-streak" aria-label={"Streak " + String(streak)}>
-              <Flame size={16} strokeWidth={2.6} aria-hidden="true" />
-              <span>×{streak}</span>
-            </div>
-          )}
           <div className="mcq-game-topbar-stat mcq-game-topbar-stat--speed" aria-label="Actual driving speed">
             <svg className="mcq-game-speed-arc" viewBox="0 0 32 20" aria-hidden="true">
               <path d="M 3 17 A 13 13 0 0 1 29 17" className="mcq-game-speed-arc-bg" />
@@ -1692,6 +1722,7 @@ const MCQWithGame = ({
             </svg>
             <span ref={speedKmhRef} className="mcq-game-speed-kmh">128</span>
             <span className="mcq-game-speed-unit" aria-hidden="true">KM/H</span>
+            <span ref={gearRef} className="mcq-game-speed-gear" aria-hidden="true">G2</span>
             <span ref={speedDisplayRef} className="sr-only">100%</span>
           </div>
           {(difficultyLabel || typeof bestScore === "number") && (
@@ -1764,6 +1795,12 @@ const MCQWithGame = ({
           </div>
         </div>
 
+        {streak >= 2 && (
+          <div className="mcq-game-floating-streak" data-testid="mcq-game-streak" aria-label={"Streak " + String(streak)}>
+            <Flame size={16} strokeWidth={2.6} aria-hidden="true" />
+            <span>×{streak}</span>
+          </div>
+        )}
         <div
           className={["mcq-game-question-panel", boosting ? "mcq-game-question-panel--boost" : ""].join(" ")}
           ref={questionPanelRef}

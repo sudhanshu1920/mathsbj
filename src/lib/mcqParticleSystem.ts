@@ -17,18 +17,33 @@ interface Particle {
   spin: number;
 }
 
-const MAX_PARTICLES = 108;
+const MAX_PARTICLES = 128;
+const MAX_SKID_MARKS = 36;
+
+interface SkidMark {
+  active: boolean;
+  x: number;
+  y: number;
+  width: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  alpha: number;
+}
 
 /**
  * Fixed-pool zero-allocation Canvas2D particle FX system for Android WebView.
- * Renders nitro exhaust embers, drift tire smoke/sparks, coin shatter bursts,
- * expanding shockwave rings, and radial speed streaks without CSS blur filters.
+ * Renders nitro exhaust embers, drift tire smoke/sparks/skid marks, coin shatter
+ * bursts, dual expanding shockwave rings, and radial speed streaks.
  */
 export class MCQParticleSystem {
   private readonly pool: Particle[];
+  private readonly skids: SkidMark[];
   private cursor = 0;
+  private skidCursor = 0;
   private emberAccum = 0;
   private driftAccum = 0;
+  private skidAccum = 0;
   private streakAccum = 0;
 
   constructor(maxParticles = MAX_PARTICLES) {
@@ -47,6 +62,16 @@ export class MCQParticleSystem {
       alpha: 1,
       rotation: 0,
       spin: 0,
+    }));
+    this.skids = Array.from({ length: MAX_SKID_MARKS }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      width: 6,
+      vy: 240,
+      life: 0,
+      maxLife: 0.45,
+      alpha: 0.4,
     }));
   }
 
@@ -78,9 +103,48 @@ export class MCQParticleSystem {
     for (let i = 0; i < this.pool.length; i += 1) {
       this.pool[i]!.active = false;
     }
+    for (let i = 0; i < this.skids.length; i += 1) {
+      this.skids[i]!.active = false;
+    }
     this.emberAccum = 0;
     this.driftAccum = 0;
+    this.skidAccum = 0;
     this.streakAccum = 0;
+  }
+
+  /** Leaves twin fading dark rubber tire tracks behind the rear tires during hard drifts. */
+  spawnSkidMarks(
+    carX: number,
+    carY: number,
+    carWidth: number,
+    speedMultiplier: number,
+    driftIntensity: number,
+    deltaMs: number,
+  ): void {
+    if (driftIntensity < 0.28) {
+      this.skidAccum = 0;
+      return;
+    }
+    const rate = 22 + driftIntensity * 32;
+    this.skidAccum += (deltaMs / 1000) * rate;
+    const tireOffset = carWidth * 0.34;
+    const tireY = carY - carWidth * 0.02;
+    const scrollVy = 180 + Math.max(1, speedMultiplier) * 145;
+    while (this.skidAccum >= 1) {
+      this.skidAccum -= 1;
+      for (const side of [-1, 1]) {
+        const s = this.skids[this.skidCursor]!;
+        this.skidCursor = (this.skidCursor + 1) % this.skids.length;
+        s.active = true;
+        s.x = carX + side * tireOffset;
+        s.y = tireY;
+        s.width = Math.max(4, carWidth * 0.055);
+        s.vy = scrollVy;
+        s.life = 0;
+        s.maxLife = 0.42 + driftIntensity * 0.22;
+        s.alpha = Math.min(0.46, 0.22 + driftIntensity * 0.26);
+      }
+    }
   }
 
   spawnNitroEmbers(
@@ -179,38 +243,54 @@ export class MCQParticleSystem {
   }
 
   spawnCoinBurst(x: number, y: number, kind: "correct" | "wrong", streak = 0): void {
+    // Primary fast shockwave ring + delayed inner echo ring for unmistakable arcade smash juice.
     const ring = this.allocate();
     ring.kind = "ring";
     ring.x = x;
     ring.y = y;
     ring.vx = 0;
     ring.vy = 0;
-    ring.size = 30;
-    ring.grow = kind === "correct" ? 260 : 185;
+    ring.size = 34;
+    ring.grow = kind === "correct" ? 310 : 215;
     ring.life = 0;
-    ring.maxLife = 0.44;
+    ring.maxLife = 0.50;
     ring.color = kind === "correct" ? "#6ee7b7" : "#fb7185";
     ring.alpha = 1;
     ring.rotation = 0;
     ring.spin = 0;
 
-    const count = kind === "correct" ? (streak >= 3 ? 28 : 20) : 14;
+    const echoRing = this.allocate();
+    echoRing.kind = "ring";
+    echoRing.x = x;
+    echoRing.y = y;
+    echoRing.vx = 0;
+    echoRing.vy = 0;
+    echoRing.size = 18;
+    echoRing.grow = kind === "correct" ? 210 : 155;
+    echoRing.life = 0;
+    echoRing.maxLife = 0.36;
+    echoRing.color = kind === "correct" ? "#ffe566" : "#fda4af";
+    echoRing.alpha = 0.9;
+    echoRing.rotation = 0;
+    echoRing.spin = 0;
+
+    const count = kind === "correct" ? (streak >= 3 ? 34 : 26) : 18;
     for (let i = 0; i < count; i += 1) {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      const speed = kind === "correct" ? (125 + Math.random() * 240) : (95 + Math.random() * 185);
+      const speed = kind === "correct" ? (145 + Math.random() * 270) : (105 + Math.random() * 200);
       const p = this.allocate();
-      p.kind = kind === "correct" && streak >= 2 && i % 3 === 0 ? "confetti" : "spark";
+      p.kind = kind === "correct" && (streak >= 2 || i % 4 === 0) && i % 2 === 0 ? "confetti" : "spark";
       p.x = x;
       p.y = y;
       p.vx = Math.cos(angle) * speed;
-      p.vy = Math.sin(angle) * speed - 48;
-      p.size = p.kind === "confetti" ? 8.5 : 4.2 + Math.random() * 2.8;
-      p.grow = p.kind === "confetti" ? -2.2 : -3.4;
+      p.vy = Math.sin(angle) * speed - 62;
+      p.size = p.kind === "confetti" ? 10.5 : 5.2 + Math.random() * 3.2;
+      p.grow = p.kind === "confetti" ? -2.2 : -3.8;
       p.life = 0;
-      p.maxLife = p.kind === "confetti" ? 0.62 + Math.random() * 0.18 : 0.42 + Math.random() * 0.20;
+      p.maxLife = p.kind === "confetti" ? 0.68 + Math.random() * 0.20 : 0.46 + Math.random() * 0.22;
       p.alpha = 1;
       p.rotation = Math.random() * Math.PI * 2;
-      p.spin = (Math.random() - 0.5) * 14;
+      p.spin = (Math.random() - 0.5) * 16;
       if (kind === "correct") {
         p.color = i % 3 === 0 ? "#ffe566" : i % 3 === 1 ? "#34d399" : "#e0faff";
       } else {
@@ -299,6 +379,20 @@ export class MCQParticleSystem {
       return;
     }
     const dt = Math.min(0.08, Math.max(0, deltaMs / 1000));
+    // Draw fading tire skid marks underneath bursts/smoke for realistic drift traction feedback.
+    ctx.fillStyle = "#020617";
+    for (let i = 0; i < this.skids.length; i += 1) {
+      const s = this.skids[i]!;
+      if (!s.active) continue;
+      s.life += dt;
+      if (s.life >= s.maxLife) {
+        s.active = false;
+        continue;
+      }
+      s.y += s.vy * dt;
+      ctx.globalAlpha = Math.max(0, (1 - s.life / s.maxLife) * s.alpha);
+      ctx.fillRect(s.x - s.width * 0.5, s.y, s.width, Math.max(12, s.vy * 0.065));
+    }
     for (let i = 0; i < this.pool.length; i += 1) {
       const p = this.pool[i]!;
       if (!p.active) continue;
