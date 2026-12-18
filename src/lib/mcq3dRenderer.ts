@@ -90,7 +90,7 @@ const NORMAL_TINT: Color = [1, 1, 1];
 const FLOATS_PER_VERTEX = 9;
 const BYTES_PER_VERTEX = FLOATS_PER_VERTEX * Float32Array.BYTES_PER_ELEMENT;
 const MAX_RENDER_PIXEL_RATIO = 1.5;
-const MIN_ADAPTIVE_RENDER_SCALE = 0.72;
+const MIN_ADAPTIVE_RENDER_SCALE = 0.68;
 const CAMERA_BASE_EYE: Point3 = [0, 3.45, 7.2];
 const CAMERA_BASE_TARGET: Point3 = [0, 0.92, -4.85];
 const COIN_CENTER_Y = 0.92;
@@ -416,13 +416,17 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
     "  float beamSpread = 0.65 + aheadDist * 0.11;",
     "  float dxL = (vWorldX - (uCarX - 0.56)) / beamSpread;",
     "  float dxR = (vWorldX - (uCarX + 0.56)) / beamSpread;",
-    "  float beamL = exp(-(dxL * dxL));",
-    "  float beamR = exp(-(dxR * dxR));",
-    "  float beamFade = smoothstep(0.0, 1.4, aheadDist) * exp(-aheadDist * 0.14);",
-    "  litColor += vec3(0.82, 0.94, 1.0) * roadMask * (beamL + beamR) * beamFade * uHeadlightEnergy * 0.26;",
+    "  float dxL2 = dxL * dxL;",
+    "  float dxR2 = dxR * dxR;",
+    "  float beamL = 1.0 / (1.0 + dxL2 * (1.0 + 0.5 * dxL2));",
+    "  float beamR = 1.0 / (1.0 + dxR2 * (1.0 + 0.5 * dxR2));",
+    "  float dzFade = aheadDist * 0.36;",
+    "  float beamFade = smoothstep(0.0, 1.4, aheadDist) / (1.0 + dzFade * dzFade);",
+    "  litColor += vec3(0.82, 0.94, 1.0) * roadMask * (beamL + beamR) * beamFade * uHeadlightEnergy * 0.25;",
     "  float dzRear = (vWorldZ - 2.65) / 1.5;",
     "  float dxRear = (vWorldX - uCarX) / 1.15;",
-    "  float rearGlow = exp(-(dzRear * dzRear)) * exp(-(dxRear * dxRear));",
+    "  float rearD2 = dzRear * dzRear + dxRear * dxRear;",
+    "  float rearGlow = 1.0 / (1.0 + rearD2 * (1.0 + 0.5 * rearD2));",
     "  vec3 rearColor = uFeedbackKind > 0.5 ? vec3(0.20, 0.96, 0.58) : vec3(1.0, 0.22, 0.34);",
     "  litColor += rearColor * roadMask * rearGlow * (uFeedbackKind < -0.5 ? 0.48 : (uFeedbackKind > 0.5 ? 0.42 : 0.14));",
     "  float fogRange = max(0.001, uFogFar - uFogNear);",
@@ -630,10 +634,12 @@ function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   addSegmentedBoxZ(builder, 1.15, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.086, 0.128, 0.205], 8);
   addSegmentedBoxZ(builder, 3.45, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.095, 0.145, 0.235], 8);
 
-  // Sleek low-profile side curbs & continuous guardrail housings.
+  // Sleek low-profile side curbs, viaduct deck aprons & continuous guardrail housings.
   addSegmentedBoxZ(builder, -4.85, -0.064, zMin, zMax, 0.34, 0.048, theme.rail, 8);
   addSegmentedBoxZ(builder, 4.85, -0.064, zMin, zMax, 0.34, 0.048, theme.rail, 8);
   for (const side of [-1, 1]) {
+    // Structural bridge shoulder ledge grounds guardrails & light masts to the viaduct.
+    addSegmentedBoxZ(builder, side * 5.42, -0.22, zMin, zMax, 0.92, 0.24, [0.045, 0.072, 0.135], 8);
     addSegmentedBoxZ(builder, side * 5.20, 0.10, zMin + 1, zMax - 1, 0.14, 0.42, [0.10, 0.16, 0.30], 8);
     addSegmentedBoxZ(builder, side * 5.20, 0.34, zMin + 1, zMax - 1, 0.10, 0.05, theme.railGlow, 8);
   }
@@ -672,9 +678,9 @@ function buildTunnelGlowMesh(): MeshBuilder {
 function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   const laneSeparators = [-2.30, 0, 2.30];
-  const poleBody: Color = [0.10, 0.15, 0.26];
-  const lampHead: Color = [0.84, 0.96, 1.0];
-  const towerGlass: Color = [0.09, 0.16, 0.32];
+  const poleBody: Color = [0.09, 0.14, 0.25];
+  const poleBase: Color = [0.13, 0.22, 0.38];
+  const lampHead: Color = [0.90, 0.98, 1.0];
   // Every pattern repeats cleanly modulo 8 world units so scrolling wraps seamlessly with zero pop-in.
   for (let z = -60; z <= 20; z += 2.0) {
     const segmentIndex = Math.trunc((z + 60) / 2);
@@ -689,40 +695,28 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
       builder.addBox(x, -0.066, z, 0.08, 0.012, 2.05, theme.laneDash);
     }
 
-    // Recessed guardrail speed chevron markers rushing along both shoulders.
+    // Recessed guardrail speed chevron markers + curb reflector studs rushing along both shoulders.
     for (const side of [-1, 1]) {
       const panelX = side * 5.08;
       builder.addBox(panelX, 0.21, z + 0.5, 0.05, 0.19, 0.92, theme.railGlow);
       builder.addBox(panelX, 0.21, z + 1.55, 0.04, 0.11, 0.36, theme.laneDash);
+      builder.addBox(side * 4.38, -0.052, z + 1.0, 0.09, 0.018, 0.24, theme.railGlow);
     }
   }
 
-  // Real 3D parallax roadside world (streetlamps, pine trees & light pylons) — NO foreground arches blocking the view.
+  // Sleek cyber viaduct highway light masts anchored onto the bridge shoulder — zero floating cubes, zero skyline clutter.
   for (let z = -56; z <= 16; z += 8.0) {
     for (const side of [-1, 1]) {
-      // Sleek cyber streetlamp outside the guardrail.
-      const poleX = side * 5.75;
-      builder.addBox(poleX, 1.45, z, 0.11, 3.0, 0.11, poleBody);
-      builder.addBox(poleX - side * 0.42, 2.92, z, 0.92, 0.09, 0.12, poleBody);
-      builder.addBox(poleX - side * 0.72, 2.86, z, 0.48, 0.06, 0.14, lampHead);
-      // Glowing vertical strip down the lamp post for high-speed optic flow.
-      builder.addBox(poleX - side * 0.07, 1.38, z + 0.06, 0.04, 1.9, 0.04, theme.railGlow);
-
-      // Stylized 3D tiered evergreen tree (primary row, staggered across sides).
-      const treeZ = z + (side < 0 ? 4.0 : 2.0);
-      const treeX = side * 7.65;
-      builder.addBox(treeX, 0.48, treeZ, 0.24, 1.05, 0.24, theme.treeTrunk);
-      builder.addBox(treeX, 1.18, treeZ, 1.32, 0.62, 1.32, theme.treeLow);
-      builder.addBox(treeX, 1.72, treeZ, 0.98, 0.56, 0.98, theme.treeMid);
-      builder.addBox(treeX, 2.22, treeZ, 0.60, 0.48, 0.60, theme.treeTop);
-
-      // Outer roadside glass speed pylon / futuristic light tower rushing by in deep parallax.
-      const pylonZ = z + (side < 0 ? 1.5 : 5.5);
-      const pylonX = side * 11.4;
-      const pylonH = 3.8;
-      builder.addBox(pylonX, pylonH / 2 - 0.1, pylonZ, 1.35, pylonH, 1.35, towerGlass);
-      builder.addBox(pylonX - side * 0.70, pylonH / 2 - 0.1, pylonZ + 0.52, 0.08, pylonH * 0.84, 0.12, theme.cityGlow);
-      builder.addBox(pylonX - side * 0.68, pylonH - 0.22, pylonZ, 0.14, 0.16, 1.38, theme.cityGlow);
+      const baseX = side * 5.44;
+      // Anchor pedestal on viaduct deck.
+      builder.addBox(baseX, -0.02, z, 0.28, 0.28, 0.28, poleBase);
+      // Slim upward mast hugging the outer rail line.
+      builder.addBox(baseX, 1.55, z, 0.09, 2.95, 0.10, poleBody);
+      // Thin vertical neon spine strip facing traffic.
+      builder.addBox(baseX - side * 0.05, 1.50, z + 0.05, 0.035, 2.45, 0.035, theme.railGlow);
+      // Sleek tapered cantilever arm extending slightly over the shoulder curb (clear of lanes/skyline).
+      builder.addBox(baseX - side * 0.38, 3.04, z, 0.84, 0.075, 0.10, poleBody);
+      builder.addBox(baseX - side * 0.68, 2.97, z, 0.38, 0.045, 0.14, lampHead);
     }
   }
   return builder;
@@ -980,8 +974,8 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
   };
 
   let resources = initResources();
-  // Cap initial resolution slightly on high-DPR tablets so WebGL stays locked at 60fps.
-  let adaptiveRenderScale = typeof window !== "undefined" && (window.devicePixelRatio || 1) >= 2 ? 0.85 : 1;
+  // Cap initial internal backing store cleanly on HiDPI Android tablets so GPU maintains locked 60fps.
+  let adaptiveRenderScale = typeof window !== "undefined" && (window.devicePixelRatio || 1) >= 2 ? 0.78 : 1;
   let lastRenderTimestamp = 0;
   let smoothedFrameMs = 16.7;
   let lastQualityAdjustmentAt = 0;
@@ -1061,8 +1055,8 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     lastRenderTimestamp = timestamp;
     if (timestamp - lastQualityAdjustmentAt < 1_500) return;
     lastQualityAdjustmentAt = timestamp;
-    if (smoothedFrameMs > 21.5 && adaptiveRenderScale > MIN_ADAPTIVE_RENDER_SCALE) {
-      adaptiveRenderScale = Math.max(MIN_ADAPTIVE_RENDER_SCALE, adaptiveRenderScale - 0.12);
+    if (smoothedFrameMs > 19.0 && adaptiveRenderScale > MIN_ADAPTIVE_RENDER_SCALE) {
+      adaptiveRenderScale = Math.max(MIN_ADAPTIVE_RENDER_SCALE, adaptiveRenderScale - 0.10);
       applyCanvasResolution();
       return;
     }

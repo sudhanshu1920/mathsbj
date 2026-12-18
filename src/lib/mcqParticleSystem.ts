@@ -366,6 +366,61 @@ export class MCQParticleSystem {
     ctx.globalAlpha = 1;
   }
 
+  /**
+   * Renders active-lane lock-on reticle & metallic coin glint in one Canvas2D pass,
+   * avoiding per-frame DOM mask & box-shadow compositor stalls on Android WebView.
+   */
+  drawTargetReticlesAndSheen(
+    ctx: CanvasRenderingContext2D,
+    projections: ReadonlyArray<{ x: number; y: number; width: number; height: number; visible: boolean }>,
+    targetLane: number,
+    phaseSec: number,
+    feedback: "correct" | "wrong" | null,
+    selectedIndex: number | null,
+    reducedMotion: boolean,
+  ): void {
+    for (let i = 0; i < projections.length; i += 1) {
+      const proj = projections[i];
+      if (!proj || !proj.visible) continue;
+      const radius = Math.min(proj.width, proj.height) * 0.5;
+      if (radius < 10) continue;
+
+      if (!reducedMotion && selectedIndex === null && feedback === null) {
+        const sweep = ((phaseSec * 0.85 + i * 0.23) % 2.2) - 0.6;
+        if (sweep > 0 && sweep < 1) {
+          const offset = (sweep - 0.5) * radius * 1.15;
+          ctx.save();
+          ctx.globalAlpha = Math.sin(sweep * Math.PI) * 0.34;
+          ctx.strokeStyle = "#fffde7";
+          ctx.lineWidth = Math.max(1.5, radius * 0.12);
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, radius * 0.72, -1.1 + offset * 0.02, -0.25 + offset * 0.02);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (i === targetLane && selectedIndex === null && feedback === null) {
+        const pulse = reducedMotion ? 1 : 1 + Math.sin(phaseSec * 7.5) * 0.055;
+        const lockR = radius * 1.14 * pulse;
+        const spin = reducedMotion ? 0 : phaseSec * 1.9;
+        ctx.save();
+        ctx.translate(proj.x, proj.y);
+        ctx.rotate(spin);
+        ctx.globalAlpha = 0.88;
+        ctx.strokeStyle = "#38dbff";
+        ctx.lineWidth = Math.max(2, radius * 0.09);
+        for (let q = 0; q < 4; q += 1) {
+          const a0 = q * (Math.PI * 0.5) + 0.18;
+          ctx.beginPath();
+          ctx.arc(0, 0, lockR, a0, a0 + 0.42);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   stepAndDraw(
     ctx: CanvasRenderingContext2D,
     width: number,

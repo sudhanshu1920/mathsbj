@@ -201,6 +201,12 @@
   pointer-events: none;
 }
 
+.mcq-game-player-car:not(.is-sprite-ready) .mcq-game-car-underglow,
+.mcq-game-player-car:not(.is-sprite-ready) .mcq-game-nitro-plume,
+.mcq-game-player-car:not(.is-sprite-ready) .mcq-game-brake-flare {
+  opacity: 0 !important;
+}
+
 .mcq-game-nitro-plume {
   position: absolute;
   z-index: 0;
@@ -211,27 +217,14 @@
   background: linear-gradient(180deg, #e0faff 0%, #38dbff 32%, rgb(37 99 235 / 0.72) 68%, transparent 100%);
   transform-origin: 50% 0%;
   opacity: 0.72;
-  transition: transform 110ms ease, opacity 110ms ease;
-  animation: mcq-exhaust-flicker 110ms ease-in-out infinite alternate;
+  will-change: transform, opacity;
 }
 
 .mcq-game-nitro-plume--left { left: 58px; }
-.mcq-game-nitro-plume--right { right: 58px; animation-delay: 55ms; }
-
-@keyframes mcq-exhaust-flicker {
-  from { transform: scaleY(0.94) scaleX(0.96); }
-  to { transform: scaleY(1.08) scaleX(1.04); }
-}
+.mcq-game-nitro-plume--right { right: 58px; }
 
 .mcq-game-stage--boost .mcq-game-nitro-plume {
   background: linear-gradient(180deg, #ffffff 0%, #a5f3fc 26%, #38dbff 58%, rgb(139 92 246 / 0.55) 84%, transparent 100%);
-  opacity: 0.98;
-  animation: mcq-exhaust-flicker-boost 85ms ease-in-out infinite alternate;
-}
-
-@keyframes mcq-exhaust-flicker-boost {
-  from { transform: scaleY(1.38) scaleX(1.12); }
-  to { transform: scaleY(1.62) scaleX(1.22); }
 }
 
 .mcq-game-brake-flare {
@@ -320,39 +313,44 @@
   to { transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, 0, 0); }
 }
 
-/* Non-blocking branded intro stamp positioned cleanly below the card tip and above all 4 coins. */
+.mcq-game-stage--paused .mcq-game-speed-lines::before,
+.mcq-game-stage--paused .mcq-game-speed-lines::after {
+  animation-play-state: paused;
+}
+
+/* Non-blocking compact intro pill tucked cleanly above the approaching coin row. */
 .mcq-game-ready-banner {
   position: absolute;
   z-index: 9;
-  top: calc(var(--mcq-game-callout-top, 30%) + 12px);
+  top: max(env(safe-area-inset-top), calc(var(--mcq-game-callout-top, 26%) - 2px));
   left: 50%;
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.34rem 1.05rem;
+  gap: 0.45rem;
+  padding: 0.2rem 0.78rem;
   transform: translate(-50%, 0);
-  border: 1.5px solid rgb(53 217 255 / 0.78);
+  border: 1.5px solid rgb(53 217 255 / 0.82);
   border-radius: 999px;
   color: var(--race-text);
   background: linear-gradient(120deg, rgb(7 16 32 / 0.92), rgb(16 32 58 / 0.90));
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.34);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.34);
   pointer-events: none;
   white-space: nowrap;
   text-align: center;
-  animation: mcq-game-ready-fade 1.25s ease-out forwards;
+  animation: mcq-game-ready-fade 1.05s ease-out forwards;
   will-change: opacity, transform;
 }
 
 .mcq-game-ready-banner span {
   color: var(--race-cyan);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 950;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.2em;
   line-height: 1;
 }
 
 .mcq-game-ready-banner strong {
-  font-size: clamp(0.86rem, 2.3vw, 1.12rem);
+  font-size: clamp(0.74rem, 1.9vw, 0.92rem);
   font-weight: 950;
   letter-spacing: 0.08em;
   line-height: 1.05;
@@ -632,37 +630,9 @@
   display: none;
 }
 
+/* Coin sheen & lock-on reticle are rendered in one Canvas2D pass to eliminate WebView layer thrashing. */
 .mcq-game-coin-shine {
-  position: absolute;
-  inset: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.mcq-game-coin-shine::before {
-  position: absolute;
-  top: -20%;
-  left: -35%;
-  width: 34%;
-  height: 140%;
-  content: "";
-  background: linear-gradient(90deg, transparent, rgb(255 255 240 / 0.56), transparent);
-  transform: rotate(22deg) translateX(0);
-  animation: mcq-coin-sheen 2.4s ease-in-out infinite;
-}
-
-@keyframes mcq-coin-sheen {
-  0%, 42% { transform: rotate(22deg) translateX(0); opacity: 0; }
-  55% { opacity: 0.9; }
-  78%, 100% { transform: rotate(22deg) translateX(460%); opacity: 0; }
-}
-
-/* Crisp lock-on halo around whichever coin aligns with the player car's current lane. */
-.mcq-game-coin--targeted {
-  box-shadow:
-    0 0 0 4px rgb(56 219 255 / 0.95),
-    0 0 18px rgb(56 219 255 / 0.62);
+  display: none;
 }
 
 /* Native 36px base glyph size stays sharp on Android WebView across coin depths. */
@@ -975,6 +945,31 @@
   font-weight: 950;
   letter-spacing: 0.04em;
   line-height: 1.1;
+}
+
+.mcq-game-rpm-bar {
+  position: relative;
+  display: inline-block;
+  width: clamp(2.1rem, 4.4vw, 3.3rem);
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  vertical-align: middle;
+}
+
+.mcq-game-rpm-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38dbff 0%, #34d399 60%, #fde047 85%, #fb7185 100%);
+  transform: scaleX(0.34);
+  transform-origin: 0% 50%;
+  will-change: transform;
+}
+
+.mcq-game-rpm-bar-fill.is-redline {
+  background: linear-gradient(90deg, #fde047 0%, #fb7185 65%, #ffffff 100%);
 }
 .mcq-game-topbar-stat--timer.is-low-time { color: #ff8aa0; }
 
@@ -1437,6 +1432,7 @@
 }
 
 @media (max-width: 480px) {
+  .mcq-game-rpm-bar { display: none; }
   .mcq-game-topbar {
     width: calc(100vw - max(0.5rem, env(safe-area-inset-left)) - max(0.5rem, env(safe-area-inset-right)));
     gap: 0.25rem;
@@ -1623,8 +1619,6 @@
   .mcq-game-speed-lines::after,
   .mcq-game-ready-banner,
   .mcq-game-coin::after,
-  .mcq-game-coin-shine::before,
-  .mcq-game-nitro-plume,
   .mcq-game-coin-burst,
   .mcq-game-callout,
   .mcq-game-score-pop,

@@ -148,8 +148,8 @@ const MCQWithGame = ({
   onRestartGame,
   onPauseChange,
 }: MCQWithGameProps) => {
-  const [lane, setLane] = useState(1);
   const [phase, setPhase] = useState<GamePhase>("INITIALIZING");
+  const [carSpriteReady, setCarSpriteReady] = useState(false);
   const [showRestartConfirmation, setShowRestartConfirmation] = useState(false);
   const [showExitConfirmation, setShowExitConfirmation] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => getSettings().sound);
@@ -167,8 +167,13 @@ const MCQWithGame = ({
   const backdropRef = useRef<HTMLImageElement | null>(null);
   const speedKmhRef = useRef<HTMLSpanElement | null>(null);
   const gearRef = useRef<HTMLSpanElement | null>(null);
+  const rpmFillRef = useRef<HTMLSpanElement | null>(null);
   const speedArcRef = useRef<SVGPathElement | null>(null);
   const nitroFillRef = useRef<HTMLSpanElement | null>(null);
+  const plumeLeftRef = useRef<HTMLSpanElement | null>(null);
+  const plumeRightRef = useRef<HTMLSpanElement | null>(null);
+  const carImgRef = useRef<HTMLImageElement | null>(null);
+  const laneReadoutRef = useRef<HTMLSpanElement | null>(null);
   const prevSpeedKmhRef = useRef(128);
   const dynamicsRef = useRef(createCarDynamicsState(MCQ_GAME_LANE_X[1]));
   const particleSystemRef = useRef(new MCQParticleSystem());
@@ -197,9 +202,14 @@ const MCQWithGame = ({
   const drawCurrentFrameRef = useRef<((timestamp?: number) => void) | null>(null);
   const scheduleFrameRef = useRef<(() => void) | null>(null);
 
-  const laneRef = useRef(lane);
-  const targetCarXRef = useRef<number>(MCQ_GAME_LANE_X[lane]);
-  const carXRef = useRef<number>(MCQ_GAME_LANE_X[lane]);
+  const laneRef = useRef(1);
+  const targetCarXRef = useRef<number>(MCQ_GAME_LANE_X[1]);
+  const carXRef = useRef<number>(MCQ_GAME_LANE_X[1]);
+  const updateLaneReadout = useCallback((nextLane: number) => {
+    const node = laneReadoutRef.current;
+    const label = "Lane " + String(nextLane + 1);
+    if (node && node.textContent !== label) node.textContent = label;
+  }, []);
   const submittedRef = useRef(false);
   const phaseRef = useRef<GamePhase>("INITIALIZING");
   const disabledRef = useRef(disabled);
@@ -441,8 +451,8 @@ const MCQWithGame = ({
     if (nextLane === laneRef.current) return;
     laneRef.current = nextLane;
     targetCarXRef.current = MCQ_GAME_LANE_X[nextLane];
-    setLane(nextLane);
-  }, []);
+    updateLaneReadout(nextLane);
+  }, [updateLaneReadout]);
 
   const selectLaneAnswer = useCallback((mappingIndex: number, contactTimestampMs?: number) => {
     const mapping = gateMappingsRef.current[mappingIndex];
@@ -503,8 +513,8 @@ const MCQWithGame = ({
     setOptimisticSelection(mapping.laneIndex);
     targetCarXRef.current = MCQ_GAME_LANE_X[mapping.laneIndex];
     laneRef.current = mapping.laneIndex;
-    setLane(mapping.laneIndex);
-  }, [clearSteeringControls]);
+    updateLaneReadout(mapping.laneIndex);
+  }, [clearSteeringControls, updateLaneReadout]);
 
   const handleStagePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (
@@ -587,6 +597,12 @@ const MCQWithGame = ({
     setShowExitConfirmation(false);
     exitRequestedFromPausedRef.current = false;
     latestPropsRef.current.onChangeGame?.();
+  }, []);
+
+  useEffect(() => {
+    if (carImgRef.current?.complete && carImgRef.current.naturalWidth > 0) {
+      setCarSpriteReady(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -834,6 +850,12 @@ const MCQWithGame = ({
         const gearText = "G" + String(dynamics.gear);
         if (gearEl.textContent !== gearText) gearEl.textContent = gearText;
       }
+      const rpmFill = rpmFillRef.current;
+      if (rpmFill) {
+        const rpmScale = "scaleX(" + Math.min(1, Math.max(0.08, dynamics.rpmProgress)).toFixed(3) + ")";
+        if (rpmFill.style.transform !== rpmScale) rpmFill.style.transform = rpmScale;
+        rpmFill.classList.toggle("is-redline", dynamics.rpmProgress > 0.86);
+      }
       const stageEl = stageRef.current;
       const isBrakingNow = !boostingRef.current &&
         (dynamics.speedKmh < prevSpeedKmhRef.current && actualSpeed > MCQ_GAME_BASE_SPEED_MULTIPLIER + 0.08);
@@ -941,6 +963,29 @@ const MCQWithGame = ({
         if (playerCar.style.opacity !== carOpacity) playerCar.style.opacity = carOpacity;
       }
 
+      // Direct GPU-ref exhaust flicker eliminates infinite CSS keyframe compositor churn.
+      const plumeLeft = plumeLeftRef.current;
+      const plumeRight = plumeRightRef.current;
+      if (plumeLeft && plumeRight) {
+        const boostNorm = Math.max(0, Math.min(1, (actualSpeed - MCQ_GAME_BASE_SPEED_MULTIPLIER) / (MCQ_GAME_MAX_SPEED_MULTIPLIER - MCQ_GAME_BASE_SPEED_MULTIPLIER)));
+        const tSec = activeRaceElapsedMsRef.current * 0.001;
+        const baseScaleY = feedbackRef.current === "wrong"
+          ? 0.65
+          : feedbackRef.current === "correct"
+            ? 1.56
+            : 0.92 + boostNorm * 0.56 + (boostingRef.current ? 0.22 : 0);
+        const flickerL = prefersReducedMotion ? 1 : 0.92 + Math.sin(tSec * 44) * 0.09;
+        const flickerR = prefersReducedMotion ? 1 : 0.92 + Math.cos(tSec * 47 + 0.8) * 0.09;
+        const scaleX = (boostingRef.current ? 1.18 : 0.98 + boostNorm * 0.14).toFixed(3);
+        const leftTf = "scale(" + scaleX + "," + (baseScaleY * flickerL).toFixed(3) + ")";
+        const rightTf = "scale(" + scaleX + "," + (baseScaleY * flickerR).toFixed(3) + ")";
+        if (plumeLeft.style.transform !== leftTf) plumeLeft.style.transform = leftTf;
+        if (plumeRight.style.transform !== rightTf) plumeRight.style.transform = rightTf;
+        const pOp = feedbackRef.current === "wrong" ? "0.52" : boostingRef.current ? "0.98" : (0.68 + boostNorm * 0.22).toFixed(2);
+        if (plumeLeft.style.opacity !== pOp) plumeLeft.style.opacity = pOp;
+        if (plumeRight.style.opacity !== pOp) plumeRight.style.opacity = pOp;
+      }
+
       if (fxCtx) {
         syncFxCanvasSize(viewWidth, viewHeight);
         const fx = particleSystemRef.current;
@@ -986,6 +1031,15 @@ const MCQWithGame = ({
         } else {
           fx.drawCoinShadows(fxCtx, projections, selectedOptionRef.current, feedbackRef.current);
         }
+        fx.drawTargetReticlesAndSheen(
+          fxCtx,
+          projections,
+          laneRef.current,
+          activeRaceElapsedMsRef.current * 0.001,
+          feedbackRef.current,
+          selectedOptionRef.current,
+          prefersReducedMotion,
+        );
       }
 
       const panelBottom = questionPanelBottomRef.current;
@@ -1031,12 +1085,6 @@ const MCQWithGame = ({
         if (element.style.opacity !== opacity) element.style.opacity = opacity;
         const visibility = shouldShow ? "visible" : "hidden";
         if (element.style.visibility !== visibility) element.style.visibility = visibility;
-        const isTargeted =
-          shouldShow &&
-          !feedbackRef.current &&
-          selectedOptionRef.current === null &&
-          index === laneRef.current;
-        element.classList.toggle("mcq-game-coin--targeted", isTargeted);
 
         const answer = gateAnswerRefs.current[index];
         if (answer) {
@@ -1100,7 +1148,7 @@ const MCQWithGame = ({
       const nextLane = resolveMCQGameLaneIndex(targetX);
       if (nextLane !== laneRef.current) {
         laneRef.current = nextLane;
-        setLane(nextLane);
+        updateLaneReadout(nextLane);
       }
       lastFrameDeltaRef.current = deltaMs;
       const dynamics = dynamicsRef.current;
@@ -1317,7 +1365,7 @@ const MCQWithGame = ({
       gateLabelRefs.current = [];
       gateAnswerRefs.current = [];
     };
-  }, [clearActiveControls, selectLaneAnswer, setPausedState, triggerCallout]);
+  }, [clearActiveControls, selectLaneAnswer, setPausedState, triggerCallout, updateLaneReadout]);
 
   useLayoutEffect(() => {
     const nextKey = String(questionKey);
@@ -1356,7 +1404,7 @@ const MCQWithGame = ({
       laneRef.current = 1;
       targetCarXRef.current = MCQ_GAME_LANE_X[1];
       carXRef.current = MCQ_GAME_LANE_X[1];
-      setLane(1);
+      updateLaneReadout(1);
       speedMultiplierRef.current = MCQ_GAME_BASE_SPEED_MULTIPLIER;
       steerAngleRef.current = 0;
       boostingRef.current = false;
@@ -1383,7 +1431,7 @@ const MCQWithGame = ({
     setPhase(nextPhase);
     drawCurrentFrameRef.current?.();
     scheduleFrameRef.current?.();
-  }, [questionKey, sessionKey, clearActiveControls]);
+  }, [questionKey, sessionKey, clearActiveControls, updateLaneReadout]);
 
   useLayoutEffect(() => {
     // Measure each option's natural DOM box once per question/options change so stacked
@@ -1463,7 +1511,6 @@ const MCQWithGame = ({
     : typeof questionNumber === "number" && typeof totalQuestions === "number" && totalQuestions > 0
       ? Math.max(0, Math.min(100, Math.round((questionNumber / totalQuestions) * 100)))
       : 0;
-  const laneAnnouncement = "Lane " + String(lane + 1);
   const heldThrottle = hasActiveMCQSpeedBoost(activePointersRef.current);
   const speedControlDisabled =
     finalSubmitReady ||
@@ -1490,6 +1537,7 @@ const MCQWithGame = ({
 
   const stageClassName = [
     "mcq-game-stage",
+    phase === "PAUSED" ? "mcq-game-stage--paused" : "",
     feedback === "correct" ? "mcq-game-stage--correct" : "",
     feedback === "wrong" ? "mcq-game-stage--wrong" : "",
     boosting ? "mcq-game-stage--boost" : "",
@@ -1570,7 +1618,7 @@ const MCQWithGame = ({
               aria-hidden="true"
               className="mcq-game-backdrop"
               draggable={false}
-              decoding="async"
+              decoding="sync"
             />
             <div className={"mcq-game-theme-wash mcq-game-theme-wash--" + String(themeIndex)} aria-hidden="true" />
             <canvas
@@ -1589,18 +1637,21 @@ const MCQWithGame = ({
               <strong>GRID READY</strong>
             </div>
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
-            <div ref={playerCarRef} className="mcq-game-player-car" aria-hidden="true">
+            <div ref={playerCarRef} className={"mcq-game-player-car" + (carSpriteReady ? " is-sprite-ready" : "")} aria-hidden="true">
               <span className="mcq-game-car-underglow" />
               <span className="mcq-game-brake-flare mcq-game-brake-flare--left" />
               <span className="mcq-game-brake-flare mcq-game-brake-flare--right" />
-              <span className="mcq-game-nitro-plume mcq-game-nitro-plume--left" />
-              <span className="mcq-game-nitro-plume mcq-game-nitro-plume--right" />
+              <span ref={plumeLeftRef} className="mcq-game-nitro-plume mcq-game-nitro-plume--left" />
+              <span ref={plumeRightRef} className="mcq-game-nitro-plume mcq-game-nitro-plume--right" />
               <img
+                ref={carImgRef}
                 src={CAR_ASSET_URL}
                 alt=""
                 className="mcq-game-car-sprite"
                 draggable={false}
-                decoding="async"
+                decoding="sync"
+                onLoad={() => setCarSpriteReady(true)}
+                onError={() => setCarSpriteReady(true)}
               />
             </div>
             <div
@@ -1723,6 +1774,9 @@ const MCQWithGame = ({
             <span ref={speedKmhRef} className="mcq-game-speed-kmh">128</span>
             <span className="mcq-game-speed-unit" aria-hidden="true">KM/H</span>
             <span ref={gearRef} className="mcq-game-speed-gear" aria-hidden="true">G2</span>
+            <span className="mcq-game-rpm-bar" aria-hidden="true">
+              <span ref={rpmFillRef} className="mcq-game-rpm-bar-fill" />
+            </span>
             <span ref={speedDisplayRef} className="sr-only">100%</span>
           </div>
           {(difficultyLabel || typeof bestScore === "number") && (
@@ -1975,7 +2029,7 @@ const MCQWithGame = ({
             </div>
           </div>
         )}
-        <span className="mcq-game-lane-readout sr-only" data-testid="mcq-game-lane-readout" aria-live="polite">{laneAnnouncement}</span>
+        <span ref={laneReadoutRef} className="mcq-game-lane-readout sr-only" data-testid="mcq-game-lane-readout" aria-live="polite">Lane 2</span>
         <p className="mcq-game-status sr-only" role="status" aria-live="polite">{phaseStatus}</p>
       </div>
     </section>
