@@ -41,7 +41,7 @@ const SPRING_STIFFNESS = 230;
 const SPRING_DAMPING = 26;
 const MIN_SPEED_KMH = 128;
 const MAX_SPEED_KMH = 368;
-const MAX_ROAD_CURVE = 0.24;
+const MAX_ROAD_CURVE = 0.11;
 
 export function clampCarWorldX(value: number): number {
   if (!Number.isFinite(value)) return 0;

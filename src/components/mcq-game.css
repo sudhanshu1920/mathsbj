@@ -87,12 +87,12 @@
 .mcq-game-backdrop {
   position: absolute;
   z-index: 0;
-  top: -20%;
-  left: -8%;
-  width: 116%;
-  height: 140%;
+  top: -5%;
+  left: -4%;
+  width: 108%;
+  height: 110%;
   object-fit: cover;
-  object-position: 50% 50%;
+  object-position: 50% 32%;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -110,20 +110,20 @@
 
 .mcq-game-theme-wash--0 { opacity: 0; }
 .mcq-game-theme-wash--1 {
-  opacity: 0.42;
-  background: linear-gradient(180deg, rgb(120 22 48 / 0.85) 0%, rgb(255 110 42 / 0.42) 48%, transparent 72%);
+  opacity: 0.62;
+  background: linear-gradient(180deg, rgb(146 28 56 / 0.85) 0%, rgb(255 120 48 / 0.56) 38%, transparent 66%);
 }
 .mcq-game-theme-wash--2 {
-  opacity: 0.34;
-  background: linear-gradient(180deg, rgb(6 78 148 / 0.72) 0%, rgb(125 228 255 / 0.36) 48%, transparent 72%);
+  opacity: 0.52;
+  background: linear-gradient(180deg, rgb(8 82 158 / 0.78) 0%, rgb(135 232 255 / 0.44) 38%, transparent 66%);
 }
 .mcq-game-theme-wash--3 {
-  opacity: 0.36;
-  background: linear-gradient(180deg, rgb(6 78 58 / 0.76) 0%, rgb(52 211 153 / 0.32) 48%, transparent 72%);
+  opacity: 0.54;
+  background: linear-gradient(180deg, rgb(6 82 60 / 0.82) 0%, rgb(52 211 153 / 0.42) 38%, transparent 66%);
 }
 .mcq-game-theme-wash--4 {
-  opacity: 0.42;
-  background: linear-gradient(180deg, rgb(48 16 102 / 0.84) 0%, rgb(168 85 247 / 0.38) 48%, transparent 72%);
+  opacity: 0.60;
+  background: linear-gradient(180deg, rgb(52 16 108 / 0.86) 0%, rgb(168 85 247 / 0.48) 38%, transparent 66%);
 }
 
 .mcq-game-canvas {
@@ -168,6 +168,27 @@
   transform: translate3d(50vw, 76vh, 0) translate(-50%, -88%);
   transform-origin: 50% 88%;
   will-change: transform, opacity;
+}
+
+.mcq-game-car-underglow {
+  position: absolute;
+  z-index: 0;
+  right: 8px;
+  bottom: -4px;
+  left: 8px;
+  height: 44px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 50%, rgb(56 219 255 / 0.78) 0%, rgb(37 99 235 / 0.38) 50%, transparent 76%);
+  pointer-events: none;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+
+.mcq-game-stage--correct .mcq-game-car-underglow {
+  background: radial-gradient(ellipse at 50% 50%, rgb(52 240 150 / 0.88) 0%, rgb(16 185 129 / 0.45) 52%, transparent 76%);
+}
+
+.mcq-game-stage--wrong .mcq-game-car-underglow {
+  background: radial-gradient(ellipse at 50% 50%, rgb(251 113 133 / 0.90) 0%, rgb(225 29 72 / 0.48) 52%, transparent 76%);
 }
 
 .mcq-game-car-sprite {
@@ -264,11 +285,11 @@
   to { transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, 0, 0); }
 }
 
-/* Non-blocking branded intro stamp that fades away while the race is already live. */
+/* Non-blocking branded intro stamp positioned below the 4-coin row so options stay 100% readable. */
 .mcq-game-ready-banner {
   position: absolute;
-  z-index: 4;
-  top: 44%;
+  z-index: 7;
+  top: 61%;
   left: 50%;
   display: flex;
   flex-direction: column;
@@ -467,9 +488,9 @@
 
 .mcq-game-nitro-bar {
   position: absolute;
-  right: 12%;
-  bottom: 4px;
-  left: 12%;
+  right: 22%;
+  bottom: 6px;
+  left: 22%;
   height: 3.5px;
   overflow: hidden;
   border-radius: 999px;
@@ -490,7 +511,7 @@
 .mcq-game-callout {
   position: absolute;
   z-index: 11;
-  top: 38%;
+  top: 60%;
   left: 50%;
   padding: 0.24rem 0.85rem;
   border: 2px solid #38dbff;
@@ -825,29 +846,24 @@
 }
 
 .mcq-game-speed-arc {
-  width: 24px;
-  height: 20px;
+  width: 28px;
+  height: 17px;
   flex: 0 0 auto;
   overflow: visible;
 }
 
 .mcq-game-speed-arc-bg {
   fill: none;
-  stroke: rgb(148 214 255 / 0.22);
-  stroke-width: 3;
+  stroke: rgb(148 214 255 / 0.28);
+  stroke-width: 3.2;
   stroke-linecap: round;
-  stroke-dasharray: 62.8;
-  transform: rotate(180deg);
-  transform-origin: 14px 14px;
 }
 
 .mcq-game-speed-arc-fill {
   fill: none;
   stroke: #38dbff;
-  stroke-width: 3;
+  stroke-width: 3.2;
   stroke-linecap: round;
-  transform: rotate(180deg);
-  transform-origin: 14px 14px;
   transition: stroke 160ms ease;
 }
 
