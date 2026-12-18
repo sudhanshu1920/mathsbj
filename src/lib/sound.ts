@@ -230,13 +230,15 @@ export const createRacingAudioController = (baseSpeedMultiplier: number, maximum
     if (!shouldUpdate) return;
 
     // Pitch, engine brightness and wind all follow the same speed used by road motion/collision.
-    const pitch = 44 + normalizedSpeed * 76 + (accelerating ? 5 : 0);
+    // Keep cruise hum warm and subdued so coin chimes and nitro whoosh lead the mix.
+    const pitch = 46 + normalizedSpeed * 74 + (accelerating ? 6 : 0);
     setSmoothTarget(currentNodes.engine.frequency, pitch, context, accelerating ? 0.065 : 0.16);
-    setSmoothTarget(currentNodes.harmonic.frequency, pitch * 2.02, context, accelerating ? 0.065 : 0.16);
-    setSmoothTarget(currentNodes.engineFilter.frequency, 620 + normalizedSpeed * 1120, context, 0.12);
-    setSmoothTarget(currentNodes.engineGain.gain, 0.032 + normalizedSpeed * 0.034 + (accelerating ? 0.012 : 0), context, 0.12);
-    setSmoothTarget(currentNodes.windFilter.frequency, 780 + normalizedSpeed * 700, context, 0.14);
-    setSmoothTarget(currentNodes.windGain.gain, 0.002 + normalizedSpeed * 0.016, context, 0.18);
+    setSmoothTarget(currentNodes.harmonic.frequency, pitch * 1.98, context, accelerating ? 0.065 : 0.16);
+    setSmoothTarget(currentNodes.engineFilter.frequency, 360 + normalizedSpeed * 620 + (accelerating ? 160 : 0), context, 0.12);
+    setSmoothTarget(currentNodes.engineGain.gain, 0.014 + normalizedSpeed * 0.022 + (accelerating ? 0.008 : 0), context, 0.12);
+    setSmoothTarget(currentNodes.harmonicGain.gain, 0.008 + normalizedSpeed * 0.012, context, 0.12);
+    setSmoothTarget(currentNodes.windFilter.frequency, 680 + normalizedSpeed * 740, context, 0.14);
+    setSmoothTarget(currentNodes.windGain.gain, 0.0015 + normalizedSpeed * 0.014, context, 0.18);
 
     lastUpdateAt = now;
     lastSpeed = safeSpeed;

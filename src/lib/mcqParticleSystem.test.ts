@@ -50,4 +50,20 @@ describe("MCQParticleSystem", () => {
     fx.stepAndDraw(ctx, 400, 800, 16, true);
     expect(fx.activeCount()).toBe(0);
   });
+
+  it("draws soft grounded contact shadows beneath visible coins", () => {
+    const fx = new MCQParticleSystem(16);
+    const ctx = createMockCtx();
+    fx.drawCoinShadows(
+      ctx,
+      [
+        { x: 100, y: 300, width: 64, height: 64, visible: true },
+        { x: 200, y: 300, width: 64, height: 64, visible: false },
+      ],
+      0,
+      "correct",
+    );
+    expect(ctx.ellipse).toHaveBeenCalledTimes(1);
+    expect(ctx.fill).toHaveBeenCalledTimes(1);
+  });
 });

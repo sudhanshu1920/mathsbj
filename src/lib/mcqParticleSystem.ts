@@ -104,11 +104,11 @@ export class MCQParticleSystem {
         p.y = exhaustY;
         p.vx = side * (8 + Math.random() * 14) + (Math.random() - 0.5) * 20;
         p.vy = 140 + intensity * 210 + Math.random() * 80;
-        p.size = 2.6 + intensity * 2.8 + Math.random() * 1.5;
-        p.grow = -3.2;
+        p.size = 3.4 + intensity * 3.8 + Math.random() * 1.8;
+        p.grow = -3.6;
         p.life = 0;
-        p.maxLife = 0.16 + Math.random() * 0.12;
-        p.alpha = 0.72 + intensity * 0.24;
+        p.maxLife = 0.20 + Math.random() * 0.14;
+        p.alpha = 0.85 + intensity * 0.15;
         p.rotation = 0;
         p.spin = 0;
         if (feedback === "correct") {
@@ -185,29 +185,29 @@ export class MCQParticleSystem {
     ring.y = y;
     ring.vx = 0;
     ring.vy = 0;
-    ring.size = 22;
-    ring.grow = kind === "correct" ? 210 : 145;
+    ring.size = 30;
+    ring.grow = kind === "correct" ? 260 : 185;
     ring.life = 0;
-    ring.maxLife = 0.38;
-    ring.color = kind === "correct" ? "#4ade80" : "#fb7185";
-    ring.alpha = 0.95;
+    ring.maxLife = 0.44;
+    ring.color = kind === "correct" ? "#6ee7b7" : "#fb7185";
+    ring.alpha = 1;
     ring.rotation = 0;
     ring.spin = 0;
 
-    const count = kind === "correct" ? (streak >= 3 ? 22 : 16) : 12;
+    const count = kind === "correct" ? (streak >= 3 ? 28 : 20) : 14;
     for (let i = 0; i < count; i += 1) {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      const speed = kind === "correct" ? (90 + Math.random() * 190) : (75 + Math.random() * 150);
+      const speed = kind === "correct" ? (125 + Math.random() * 240) : (95 + Math.random() * 185);
       const p = this.allocate();
       p.kind = kind === "correct" && streak >= 2 && i % 3 === 0 ? "confetti" : "spark";
       p.x = x;
       p.y = y;
       p.vx = Math.cos(angle) * speed;
-      p.vy = Math.sin(angle) * speed - 35;
-      p.size = p.kind === "confetti" ? 6.5 : 2.8 + Math.random() * 2.2;
-      p.grow = p.kind === "confetti" ? -2 : -3;
+      p.vy = Math.sin(angle) * speed - 48;
+      p.size = p.kind === "confetti" ? 8.5 : 4.2 + Math.random() * 2.8;
+      p.grow = p.kind === "confetti" ? -2.2 : -3.4;
       p.life = 0;
-      p.maxLife = p.kind === "confetti" ? 0.56 + Math.random() * 0.16 : 0.34 + Math.random() * 0.18;
+      p.maxLife = p.kind === "confetti" ? 0.62 + Math.random() * 0.18 : 0.42 + Math.random() * 0.20;
       p.alpha = 1;
       p.rotation = Math.random() * Math.PI * 2;
       p.spin = (Math.random() - 0.5) * 14;
@@ -258,6 +258,32 @@ export class MCQParticleSystem {
       p.rotation = angle;
       p.spin = 0;
     }
+  }
+
+  /** Draws crisp soft contact shadows right under each visible coin (replaces flat WebGL yellow plates). */
+  drawCoinShadows(
+    ctx: CanvasRenderingContext2D,
+    projections: ReadonlyArray<{ x: number; y: number; width: number; height: number; visible: boolean }>,
+    selectedIndex: number | null,
+    feedback: "correct" | "wrong" | null,
+  ): void {
+    for (let i = 0; i < projections.length; i += 1) {
+      const proj = projections[i];
+      if (!proj || !proj.visible) continue;
+      const rx = Math.max(8, Math.min(proj.width, proj.height) * 0.36);
+      const ry = Math.max(3, rx * 0.28);
+      const shadowY = proj.y + Math.min(proj.width, proj.height) * 0.52;
+      ctx.globalAlpha = selectedIndex === i && feedback ? 0.58 : 0.36;
+      ctx.fillStyle = selectedIndex === i && feedback === "correct"
+        ? "#10b981"
+        : selectedIndex === i && feedback === "wrong"
+          ? "#e11d48"
+          : "#020617";
+      ctx.beginPath();
+      ctx.ellipse(proj.x, shadowY, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   stepAndDraw(

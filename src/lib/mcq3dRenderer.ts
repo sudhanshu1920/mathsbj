@@ -1,7 +1,6 @@
 import { computeRoadCurveOffsetX } from "@/lib/mcqCarDynamics";
 import {
   MCQ_GAME_CAR_CENTER_Z,
-  MCQ_GAME_COIN_ROW_START_Z,
   MCQ_GAME_GATE_START_Z,
   MCQ_GAME_LANE_X,
   MCQ_GAME_MAX_SPEED_MULTIPLIER,
@@ -88,10 +87,6 @@ interface Mesh {
 }
 
 const NORMAL_TINT: Color = [1, 1, 1];
-const CAR_UNDERGLOW_TINT: Color = [0.22, 0.86, 1.0];
-const CAR_CORRECT_UNDERGLOW_TINT: Color = [0.24, 1.0, 0.58];
-const CAR_WRONG_UNDERGLOW_TINT: Color = [1.0, 0.24, 0.34];
-const COIN_IDLE_TINT: Color = [1.0, 0.92, 0.45];
 const FLOATS_PER_VERTEX = 9;
 const BYTES_PER_VERTEX = FLOATS_PER_VERTEX * Float32Array.BYTES_PER_ELEMENT;
 const MAX_RENDER_PIXEL_RATIO = 1.5;
@@ -293,22 +288,51 @@ class MeshBuilder {
     this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], color);
   }
 
-  /** Flat horizontal glowing pad/disc placed directly on the road plane (Y up). */
-  addFlatDiscY(
-    centerX: number,
-    y: number,
-    centerZ: number,
-    radius: number,
+  /** True rotated tubular arch spanning 0..PI along an ellipse with zero staircase stepping. */
+  addSmoothArch(
+    z: number,
+    radiusX: number,
+    radiusY: number,
+    thickness: number,
+    depth: number,
     color: Color,
-    segments = 20,
+    segments = 24,
+    baseY = 0.0,
   ): void {
-    const center: Point3 = [centerX, y, centerZ];
-    for (let index = 0; index < segments; index += 1) {
-      const angleA = (index / segments) * Math.PI * 2;
-      const angleB = ((index + 1) / segments) * Math.PI * 2;
-      const a: Point3 = [centerX + Math.cos(angleA) * radius, y, centerZ + Math.sin(angleA) * radius];
-      const b: Point3 = [centerX + Math.cos(angleB) * radius, y, centerZ + Math.sin(angleB) * radius];
-      this.triangle(center, b, a, [0, 1, 0], color);
+    const z0 = z - depth / 2;
+    const z1 = z + depth / 2;
+    const halfT = thickness / 2;
+    const innerRx = Math.max(0.1, radiusX - halfT);
+    const outerRx = radiusX + halfT;
+    const innerRy = Math.max(0.1, radiusY - halfT);
+    const outerRy = radiusY + halfT;
+
+    for (let i = 0; i < segments; i += 1) {
+      const a0 = (i / segments) * Math.PI;
+      const a1 = ((i + 1) / segments) * Math.PI;
+      const c0 = Math.cos(a0);
+      const s0 = Math.sin(a0);
+      const c1 = Math.cos(a1);
+      const s1 = Math.sin(a1);
+      const midAngle = (a0 + a1) * 0.5;
+      const nx = Math.cos(midAngle);
+      const ny = Math.sin(midAngle);
+
+      const in0: Point3 = [c0 * innerRx, baseY + s0 * innerRy, z1];
+      const out0: Point3 = [c0 * outerRx, baseY + s0 * outerRy, z1];
+      const out1: Point3 = [c1 * outerRx, baseY + s1 * outerRy, z1];
+      const in1: Point3 = [c1 * innerRx, baseY + s1 * innerRy, z1];
+
+      const in0b: Point3 = [c0 * innerRx, baseY + s0 * innerRy, z0];
+      const out0b: Point3 = [c0 * outerRx, baseY + s0 * outerRy, z0];
+      const out1b: Point3 = [c1 * outerRx, baseY + s1 * outerRy, z0];
+      const in1b: Point3 = [c1 * innerRx, baseY + s1 * innerRy, z0];
+
+      // Front face, back face, inner soffit, outer ridge — seamless mitered joints.
+      this.quad(in0, out0, out1, in1, [0, 0, 1], color);
+      this.quad(out0b, in0b, in1b, out1b, [0, 0, -1], color);
+      this.quad(in0b, in0, in1, in1b, [-nx, -ny, 0], color);
+      this.quad(out0, out0b, out1b, out1, [nx, ny, 0], color);
     }
   }
 
@@ -508,41 +532,6 @@ function setTranslationMatrix(output: Float32Array, x: number, y: number, z: num
   output[12] = x; output[13] = y; output[14] = z; output[15] = 1;
 }
 
-function setScaledTranslationMatrix(
-  output: Float32Array,
-  x: number,
-  y: number,
-  z: number,
-  scaleX: number,
-  scaleY: number,
-  scaleZ: number,
-): void {
-  output[0] = scaleX; output[1] = 0; output[2] = 0; output[3] = 0;
-  output[4] = 0; output[5] = scaleY; output[6] = 0; output[7] = 0;
-  output[8] = 0; output[9] = 0; output[10] = scaleZ; output[11] = 0;
-  output[12] = x; output[13] = y; output[14] = z; output[15] = 1;
-}
-
-function setRotationYMatrix(output: Float32Array, radians: number): void {
-  const angle = Number.isFinite(radians) ? Math.max(-0.28, Math.min(0.28, radians)) : 0;
-  const cosine = Math.cos(angle);
-  const sine = Math.sin(angle);
-  output[0] = cosine; output[1] = 0; output[2] = -sine; output[3] = 0;
-  output[4] = 0; output[5] = 1; output[6] = 0; output[7] = 0;
-  output[8] = sine; output[9] = 0; output[10] = cosine; output[11] = 0;
-  output[12] = 0; output[13] = 0; output[14] = 0; output[15] = 1;
-}
-
-function setRotationZMatrix(output: Float32Array, radians: number): void {
-  const angle = Number.isFinite(radians) ? Math.max(-0.12, Math.min(0.12, radians)) : 0;
-  const cosine = Math.cos(angle);
-  const sine = Math.sin(angle);
-  output[0] = cosine; output[1] = sine; output[2] = 0; output[3] = 0;
-  output[4] = -sine; output[5] = cosine; output[6] = 0; output[7] = 0;
-  output[8] = 0; output[9] = 0; output[10] = 1; output[11] = 0;
-  output[12] = 0; output[13] = 0; output[14] = 0; output[15] = 1;
-}
-
 const projectionScratchX = new Float32Array(6);
 const projectionScratchY = new Float32Array(6);
 const projectionScratchW = new Float32Array(6);
@@ -581,33 +570,6 @@ function projectPointToScratch(
     normalizedZ >= -1.1 && normalizedZ <= 1.1 ? 1 : 0;
 }
 
-function addArchRing(
-  builder: MeshBuilder,
-  z: number,
-  radiusX: number,
-  radiusY: number,
-  thickness: number,
-  depth: number,
-  color: Color,
-  segments = 14,
-): void {
-  for (let index = 0; index < segments; index += 1) {
-    const thetaA = (index / segments) * Math.PI;
-    const thetaB = ((index + 1) / segments) * Math.PI;
-    const midTheta = (thetaA + thetaB) * 0.5;
-    const ax = Math.cos(thetaA) * radiusX;
-    const ay = Math.sin(thetaA) * radiusY;
-    const bx = Math.cos(thetaB) * radiusX;
-    const by = Math.sin(thetaB) * radiusY;
-    const segLen = Math.hypot(bx - ax, by - ay);
-    const centerX = Math.cos(midTheta) * radiusX;
-    const centerY = Math.sin(midTheta) * radiusY;
-    const w = Math.max(thickness, segLen * 0.92);
-    const h = Math.max(thickness, Math.abs(by - ay) + thickness * 0.72);
-    builder.addBox(centerX, centerY + 0.08, z, w, h, depth, color);
-  }
-}
-
 function addSegmentedBoxZ(
   builder: MeshBuilder,
   centerX: number,
@@ -624,9 +586,10 @@ function addSegmentedBoxZ(
   const span = maxZ - minZ;
   const count = Math.max(1, Math.ceil(span / segmentLength));
   const step = span / count;
+  // Exact flush segments eliminate Z-fighting bands across curved road decks.
   for (let i = 0; i < count; i += 1) {
     const cz = minZ + (i + 0.5) * step;
-    builder.addBox(centerX, centerY, cz, width, height, step + 0.04, color);
+    builder.addBox(centerX, centerY, cz, width, height, step, color);
   }
 }
 
@@ -634,34 +597,30 @@ function buildWorldMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   const builder = new MeshBuilder();
   const zMin = ROAD_CENTER_Z - ROAD_DEPTH / 2;
   const zMax = ROAD_CENTER_Z + ROAD_DEPTH / 2;
-  // Subdivided road geometry curves smoothly with the vertex shader horizon bend.
-  addSegmentedBoxZ(builder, 0, -0.18, zMin, zMax, 9.8, 0.2, theme.road, 6);
-  addSegmentedBoxZ(builder, 0, -0.184, zMin, zMax, 8.5, 0.204, [0.068, 0.095, 0.155], 6);
+  // Clean vertically separated asphalt layers eliminate Z-fighting & railroad-track stripes.
+  addSegmentedBoxZ(builder, 0, -0.22, zMin, zMax, 10.2, 0.22, [0.055, 0.082, 0.145], 8);
+  addSegmentedBoxZ(builder, 0, -0.102, zMin, zMax, 8.95, 0.04, [0.078, 0.108, 0.172], 8);
 
-  // Subtle wet-highway reflection sheen strips along the four racing lanes.
-  addSegmentedBoxZ(builder, -3.45, -0.072, zMin + 1, zMax - 1, 1.35, 0.012, [0.11, 0.24, 0.44], 6);
-  addSegmentedBoxZ(builder, -1.15, -0.072, zMin + 1, zMax - 1, 1.35, 0.012, [0.09, 0.18, 0.34], 6);
-  addSegmentedBoxZ(builder, 1.15, -0.072, zMin + 1, zMax - 1, 1.35, 0.012, [0.09, 0.18, 0.34], 6);
-  addSegmentedBoxZ(builder, 3.45, -0.072, zMin + 1, zMax - 1, 1.35, 0.012, [0.11, 0.24, 0.44], 6);
+  // Subtle wet-highway glossy reflection sheen (dark slate, never opaque blue tracks).
+  addSegmentedBoxZ(builder, -3.45, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.095, 0.145, 0.235], 8);
+  addSegmentedBoxZ(builder, -1.15, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.086, 0.128, 0.205], 8);
+  addSegmentedBoxZ(builder, 1.15, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.086, 0.128, 0.205], 8);
+  addSegmentedBoxZ(builder, 3.45, -0.078, zMin + 1, zMax - 1, 1.85, 0.006, [0.095, 0.145, 0.235], 8);
 
-  // Outer road decks and glowing neon blue highway edge strips.
-  addSegmentedBoxZ(builder, -4.82, -0.065, zMin, zMax, 0.24, 0.06, theme.rail, 6);
-  addSegmentedBoxZ(builder, 4.82, -0.065, zMin, zMax, 0.24, 0.06, theme.rail, 6);
-  addSegmentedBoxZ(builder, -4.66, -0.052, zMin, zMax, 0.09, 0.026, theme.roadGlow, 6);
-  addSegmentedBoxZ(builder, 4.66, -0.052, zMin, zMax, 0.09, 0.026, theme.roadGlow, 6);
-
+  // Sleek low-profile side curbs & continuous guardrail housings.
+  addSegmentedBoxZ(builder, -4.85, -0.064, zMin, zMax, 0.34, 0.048, theme.rail, 8);
+  addSegmentedBoxZ(builder, 4.85, -0.064, zMin, zMax, 0.34, 0.048, theme.rail, 8);
   for (const side of [-1, 1]) {
-    addSegmentedBoxZ(builder, side * 5.14, 0.04, zMin + 1, zMax - 1, 0.14, 0.48, theme.rail, 6);
-    addSegmentedBoxZ(builder, side * 5.14, 0.30, zMin + 1, zMax - 1, 0.12, 0.065, theme.railGlow, 6);
-    addSegmentedBoxZ(builder, side * 5.24, 0.13, zMin + 1, zMax - 1, 0.045, 0.055, theme.railGlow, 6);
+    addSegmentedBoxZ(builder, side * 5.20, 0.10, zMin + 1, zMax - 1, 0.14, 0.42, [0.10, 0.16, 0.30], 8);
+    addSegmentedBoxZ(builder, side * 5.20, 0.34, zMin + 1, zMax - 1, 0.10, 0.05, theme.railGlow, 8);
   }
 
-  // Real 3D Neon Tunnel housing anchored to the WebGL highway (matches every aspect ratio & curve).
-  const tunnelShell: Color = [0.09, 0.14, 0.32];
-  addArchRing(builder, TUNNEL_PORTAL_Z, 5.75, 4.15, 0.56, 1.35, tunnelShell, 16);
-  addArchRing(builder, TUNNEL_PORTAL_Z - 3.6, 5.52, 3.92, 0.44, 0.9, tunnelShell, 14);
+  // Smooth mitered curved tunnel portal housing (zero staircase blockiness).
+  const tunnelShell: Color = [0.085, 0.135, 0.295];
+  builder.addSmoothArch(TUNNEL_PORTAL_Z, 5.95, 4.35, 0.62, 1.4, tunnelShell, 24, -0.04);
+  builder.addSmoothArch(TUNNEL_PORTAL_Z - 4.0, 5.72, 4.10, 0.48, 1.0, tunnelShell, 22, -0.04);
   for (const side of [-1, 1]) {
-    addSegmentedBoxZ(builder, side * 5.58, 1.05, TUNNEL_PORTAL_Z - 36, TUNNEL_PORTAL_Z, 0.62, 2.2, [0.06, 0.10, 0.24], 6);
+    addSegmentedBoxZ(builder, side * 5.82, 0.95, TUNNEL_PORTAL_Z - 38, TUNNEL_PORTAL_Z, 0.56, 2.0, [0.055, 0.095, 0.22], 8);
   }
   return builder;
 }
@@ -670,21 +629,18 @@ function buildTunnelGlowMesh(): MeshBuilder {
   const builder = new MeshBuilder();
   const pureWhite: Color = [1, 1, 1];
   const innerRibs = [
-    { z: TUNNEL_PORTAL_Z + 0.62, rx: 5.72, ry: 4.12, t: 0.22 },
-    { z: TUNNEL_PORTAL_Z + 0.15, rx: 5.42, ry: 3.82, t: 0.18 },
-    { z: TUNNEL_PORTAL_Z - 4.0, rx: 5.38, ry: 3.74, t: 0.16 },
-    { z: TUNNEL_PORTAL_Z - 8.5, rx: 5.34, ry: 3.68, t: 0.15 },
-    { z: TUNNEL_PORTAL_Z - 13.5, rx: 5.30, ry: 3.62, t: 0.14 },
-    { z: TUNNEL_PORTAL_Z - 19.0, rx: 5.28, ry: 3.56, t: 0.14 },
-    { z: TUNNEL_PORTAL_Z - 25.0, rx: 5.26, ry: 3.52, t: 0.14 },
-    { z: TUNNEL_PORTAL_Z - 32.0, rx: 5.24, ry: 3.48, t: 0.14 },
-    { z: TUNNEL_PORTAL_Z - 40.0, rx: 5.24, ry: 3.45, t: 0.16 },
+    { z: TUNNEL_PORTAL_Z + 0.72, rx: 5.95, ry: 4.35, t: 0.19 },
+    { z: TUNNEL_PORTAL_Z + 0.12, rx: 5.60, ry: 4.02, t: 0.15 },
+    { z: TUNNEL_PORTAL_Z - 4.2, rx: 5.52, ry: 3.92, t: 0.14 },
+    { z: TUNNEL_PORTAL_Z - 9.0, rx: 5.46, ry: 3.84, t: 0.13 },
+    { z: TUNNEL_PORTAL_Z - 14.5, rx: 5.42, ry: 3.78, t: 0.12 },
+    { z: TUNNEL_PORTAL_Z - 20.5, rx: 5.38, ry: 3.72, t: 0.12 },
+    { z: TUNNEL_PORTAL_Z - 27.0, rx: 5.34, ry: 3.66, t: 0.12 },
+    { z: TUNNEL_PORTAL_Z - 34.0, rx: 5.32, ry: 3.60, t: 0.13 },
   ];
   for (const rib of innerRibs) {
-    addArchRing(builder, rib.z, rib.rx, rib.ry, rib.t, 0.26, pureWhite, 14);
+    builder.addSmoothArch(rib.z, rib.rx, rib.ry, rib.t, 0.22, pureWhite, 24, -0.04);
   }
-  // Glowing apex beacon diamond crowning the tunnel entrance.
-  builder.addBox(0, 4.15, TUNNEL_PORTAL_Z + 0.72, 0.62, 0.62, 0.28, pureWhite);
   return builder;
 }
 
@@ -694,52 +650,28 @@ function buildScrollingMesh(theme: MCQ3DEnvironmentTheme): MeshBuilder {
   // Every pattern repeats cleanly modulo 8 world units so scrolling wraps seamlessly.
   for (let z = -60; z <= 20; z += 2.0) {
     const segmentIndex = Math.trunc((z + 60) / 2);
-    // Crisp yellow-and-black alternating rumble curbs along both highway edges.
     const curbColor = segmentIndex % 2 === 0 ? theme.curbPrimary : theme.curbSecondary;
     for (const side of [-1, 1]) {
-      builder.addBox(side * 4.44, -0.056, z, 0.34, 0.06, 1.88, curbColor);
+      builder.addBox(side * 4.54, -0.060, z, 0.22, 0.032, 1.92, curbColor);
     }
   }
 
   for (let z = -56; z <= 20; z += 4.0) {
     for (const x of laneSeparators) {
-      builder.addBox(x, -0.060, z, 0.08, 0.024, 2.0, theme.laneDash);
-      builder.addBox(x, -0.048, z, 0.14, 0.018, 0.42, theme.roadGlow);
+      builder.addBox(x, -0.066, z, 0.08, 0.012, 2.05, theme.laneDash);
     }
 
-    // Blue neon chevron barrier panels scrolling along both guardrails.
+    // Sleek low-profile neon chevron markers recessed along the guardrail face.
     for (const side of [-1, 1]) {
-      const panelX = side * 5.02;
-      builder.addBox(panelX, 0.46, z + 0.6, 0.09, 0.62, 1.24, theme.rail);
-      builder.addBox(panelX - side * 0.055, 0.56, z + 0.62, 0.04, 0.14, 0.72, theme.railGlow);
-      builder.addBox(panelX - side * 0.055, 0.36, z + 0.62, 0.04, 0.14, 0.72, theme.railGlow);
-      builder.addBox(side * 4.62, -0.048, z + 1.0, 0.12, 0.032, 1.25, theme.curbPrimary);
+      const panelX = side * 5.08;
+      builder.addBox(panelX, 0.20, z + 0.6, 0.05, 0.18, 0.85, theme.railGlow);
     }
   }
 
-  for (let z = -22; z <= 18; z += 8) {
-    for (const side of [-1, 1]) {
-      const x = side * 5.48;
-      builder.addBox(x, 0.68, z, 0.10, 1.38, 0.10, theme.rail);
-      builder.addBox(x - side * 0.08, 1.18, z + 0.04, 0.12, 0.22, 0.12, theme.curbPrimary);
-    }
+  // Smooth curved overhead neon gantry arches replacing boxy grey sticks.
+  for (let z = -50; z <= 14; z += 16) {
+    builder.addSmoothArch(z, 5.58, 4.45, 0.12, 0.18, theme.railGlow, 20, -0.04);
   }
-  // Overhead neon speed gantries rushing past for visceral KM/H arcade sensation.
-  for (let z = -54; z <= 14; z += 16) {
-    for (const side of [-1, 1]) {
-      builder.addBox(side * 5.56, 2.25, z, 0.18, 4.4, 0.22, theme.rail);
-    }
-    builder.addBox(0, 4.42, z, 11.3, 0.18, 0.26, theme.railGlow);
-    builder.addBox(0, 4.30, z + 0.08, 8.8, 0.08, 0.16, theme.tunnelGlow);
-  }
-  return builder;
-}
-
-function buildCarUnderglowMesh(): MeshBuilder {
-  const builder = new MeshBuilder();
-  const glow: Color = [0.28, 0.88, 1.0];
-  builder.addBox(0, -0.058, 0.10, 1.08, 0.014, 2.24, glow);
-  builder.addBox(0, -0.052, 1.08, 0.88, 0.014, 0.36, glow);
   return builder;
 }
 
@@ -748,21 +680,12 @@ function buildGlowMesh(): MeshBuilder {
   const pureWhite: Color = [1, 1, 1];
   const zMin = ROAD_CENTER_Z - ROAD_DEPTH / 2;
   const zMax = ROAD_CENTER_Z + ROAD_DEPTH / 2;
-  // Subdivided additive neon strips tinted smoothly by the live rotating theme.
-  addSegmentedBoxZ(builder, 0, -0.03, zMin, zMax, 0.075, 0.014, pureWhite, 6);
-  addSegmentedBoxZ(builder, -4.66, -0.03, zMin, zMax, 0.10, 0.014, pureWhite, 6);
-  addSegmentedBoxZ(builder, 4.66, -0.03, zMin, zMax, 0.10, 0.014, pureWhite, 6);
-  addSegmentedBoxZ(builder, -5.14, 0.33, zMin + 1, zMax - 1, 0.08, 0.025, pureWhite, 6);
-  addSegmentedBoxZ(builder, 5.14, 0.33, zMin + 1, zMax - 1, 0.08, 0.025, pureWhite, 6);
-  return builder;
-}
-
-function buildCoinHaloMesh(): MeshBuilder {
-  const builder = new MeshBuilder();
-  const glowOuter: Color = [1.0, 0.76, 0.12];
-  const glowInner: Color = [1.0, 0.92, 0.45];
-  builder.addFlatDiscY(0, -0.042, 0, 0.74, glowOuter, 20);
-  builder.addFlatDiscY(0, -0.036, 0, 0.46, glowInner, 16);
+  // Subdivided additive neon strips elevated cleanly to avoid Z-fighting.
+  addSegmentedBoxZ(builder, 0, -0.044, zMin, zMax, 0.065, 0.010, pureWhite, 8);
+  addSegmentedBoxZ(builder, -4.72, -0.044, zMin, zMax, 0.11, 0.012, pureWhite, 8);
+  addSegmentedBoxZ(builder, 4.72, -0.044, zMin, zMax, 0.11, 0.012, pureWhite, 8);
+  addSegmentedBoxZ(builder, -5.20, 0.38, zMin + 1, zMax - 1, 0.08, 0.022, pureWhite, 8);
+  addSegmentedBoxZ(builder, 5.20, 0.38, zMin + 1, zMax - 1, 0.08, 0.022, pureWhite, 8);
   return builder;
 }
 
@@ -904,8 +827,6 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     tunnelGlowMesh: Mesh;
     glowMesh: Mesh;
     scrollingMesh: Mesh;
-    carUnderglowMesh: Mesh;
-    coinHaloMesh: Mesh;
     allMeshes: Mesh[];
   }
 
@@ -950,10 +871,8 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
     const nextTunnelGlowMesh = uploadMesh(gl, buildTunnelGlowMesh());
     const nextGlowMesh = uploadMesh(gl, buildGlowMesh());
     const nextScrollingMesh = uploadMesh(gl, buildScrollingMesh(initialEnvironment));
-    const nextCarUnderglowMesh = uploadMesh(gl, buildCarUnderglowMesh());
-    const nextCoinHaloMesh = uploadMesh(gl, buildCoinHaloMesh());
     const nextAllMeshes = [
-      nextWorldMesh, nextTunnelGlowMesh, nextGlowMesh, nextScrollingMesh, nextCarUnderglowMesh, nextCoinHaloMesh,
+      nextWorldMesh, nextTunnelGlowMesh, nextGlowMesh, nextScrollingMesh,
     ];
 
     gl.useProgram(nextProgram);
@@ -990,8 +909,6 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
       tunnelGlowMesh: nextTunnelGlowMesh,
       glowMesh: nextGlowMesh,
       scrollingMesh: nextScrollingMesh,
-      carUnderglowMesh: nextCarUnderglowMesh,
-      coinHaloMesh: nextCoinHaloMesh,
       allMeshes: nextAllMeshes,
     };
   };
@@ -1093,11 +1010,6 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
   const viewMatrix = new Float32Array(16);
   const viewProjectionMatrix = new Float32Array(16);
   const modelMatrix = new Float32Array(16);
-  const rotationYMatrix = new Float32Array(16);
-  const rotationZMatrix = new Float32Array(16);
-  const carRotationMatrix = new Float32Array(16);
-  const carTranslationMatrix = new Float32Array(16);
-  const scaledModelMatrix = new Float32Array(16);
   const mvpMatrix = new Float32Array(16);
   const projections = MCQ_GAME_LANE_X.map(() => ({
     x: 0,
@@ -1225,11 +1137,6 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
       mixColorInto(blendedTunnelGlow, themeA.tunnelGlow, themeB.tunnelGlow, themeMix);
 
       const fallbackGateZ = Number.isFinite(frame.gateZ) ? frame.gateZ : MCQ_GAME_GATE_START_Z;
-      const selectedLane = typeof frame.selectedLane === "number" && Number.isInteger(frame.selectedLane)
-        ? frame.selectedLane
-        : null;
-      const feedback = frame.feedback === "correct" || frame.feedback === "wrong" ? frame.feedback : null;
-      const selectedPulse = reducedMotion ? 1.045 : 1.045 + Math.sin(activeElapsedMs * 0.012) * 0.018;
       const gateZs = frame.gateZs;
       const gateActive = frame.gateActive;
 
@@ -1252,67 +1159,6 @@ export function createMCQ3DScene(canvas: HTMLCanvasElement, callbacks?: MCQ3DSce
         setTranslationMatrix(modelMatrix, 0, 0, safeScrollOffset);
         multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
         drawMesh(resources.scrollingMesh, mvpMatrix, NORMAL_TINT, 1, 0, false, true, safeScrollOffset, curveAmount);
-
-        for (let index = 0; index < MCQ_GAME_LANE_X.length; index += 1) {
-          const gateZ = gateZs?.[index];
-          const resolvedGateZ = typeof gateZ === "number" && Number.isFinite(gateZ) ? gateZ : fallbackGateZ;
-          const isActive = gateActive?.[index] !== false;
-          if (!isActive) continue;
-          const isSelected = selectedLane === index;
-          const emergeProgress = reducedMotion
-            ? 1
-            : Math.min(1, Math.max(0, (resolvedGateZ - MCQ_GAME_COIN_ROW_START_Z) / 1.4));
-          const spawnScale = 0.72 + emergeProgress * 0.28;
-          const coinScale = (isSelected ? selectedPulse : 1) * spawnScale;
-          const coinBob = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0052 + index * 1.1) * 0.045;
-          let haloTint: Color = COIN_IDLE_TINT;
-          if (isSelected && feedback === "correct") {
-            haloTint = CAR_CORRECT_UNDERGLOW_TINT;
-          } else if (isSelected && feedback === "wrong") {
-            haloTint = CAR_WRONG_UNDERGLOW_TINT;
-          }
-          const curvedCoinX = MCQ_GAME_LANE_X[index] + computeRoadCurveOffsetX(curveAmount, resolvedGateZ);
-          setScaledTranslationMatrix(
-            scaledModelMatrix,
-            curvedCoinX,
-            coinBob,
-            resolvedGateZ,
-            coinScale,
-            coinScale,
-            coinScale,
-          );
-          multiplyMatrices(viewProjectionMatrix, scaledModelMatrix, mvpMatrix);
-          drawMesh(resources.coinHaloMesh, mvpMatrix, haloTint, isSelected ? 0.85 : 0.56, 1, true, false, 0, 0);
-        }
-
-        const carBounce = reducedMotion ? 0 : Math.sin(activeElapsedMs * 0.0105) * 0.006;
-        const carRoll = reducedMotion
-          ? 0
-          : Math.max(-0.11, Math.min(0.11, typeof frame.bodyRoll === "number" && Number.isFinite(frame.bodyRoll) ? frame.bodyRoll : -safeSteerAngle * 0.22));
-        setRotationYMatrix(rotationYMatrix, safeSteerAngle);
-        setRotationZMatrix(rotationZMatrix, carRoll);
-        multiplyMatrices(rotationYMatrix, rotationZMatrix, carRotationMatrix);
-        setTranslationMatrix(carTranslationMatrix, safeCarX, carBounce, MCQ_GAME_CAR_CENTER_Z);
-        multiplyMatrices(carTranslationMatrix, carRotationMatrix, modelMatrix);
-        multiplyMatrices(viewProjectionMatrix, modelMatrix, mvpMatrix);
-
-        const activeUnderglowTint = feedback === "correct"
-          ? CAR_CORRECT_UNDERGLOW_TINT
-          : feedback === "wrong"
-            ? CAR_WRONG_UNDERGLOW_TINT
-            : CAR_UNDERGLOW_TINT;
-        const underglowPulse = reducedMotion ? 0.68 : 0.62 + Math.sin(activeElapsedMs * 0.009) * 0.10;
-        drawMesh(
-          resources.carUnderglowMesh,
-          mvpMatrix,
-          activeUnderglowTint,
-          Math.max(0.42, underglowPulse + (feedback ? 0.2 : 0) + (boosting ? 0.14 : 0)),
-          1,
-          true,
-          false,
-          0,
-          0,
-        );
       }
 
       // Labels mirror each circular golden coin's exact curved 3D center and non-overlapping diameter.

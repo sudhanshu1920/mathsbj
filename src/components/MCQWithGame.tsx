@@ -59,7 +59,7 @@ import "./mcq-game.css";
 const THEME_COUNT = 5;
 const THEME_HOLD_MS = 22_000;
 const THEME_FADE_MS = 3_600;
-const SPEED_ARC_CIRCUMFERENCE = 62.8;
+const SPEED_ARC_CIRCUMFERENCE = 40.84;
 const CALLOUT_COOLDOWN_MS = 2_400;
 
 const COIN_DOM_BASE_SIZE = 104;
@@ -166,7 +166,7 @@ const MCQWithGame = ({
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const backdropRef = useRef<HTMLImageElement | null>(null);
   const speedKmhRef = useRef<HTMLSpanElement | null>(null);
-  const speedArcRef = useRef<SVGCircleElement | null>(null);
+  const speedArcRef = useRef<SVGPathElement | null>(null);
   const nitroFillRef = useRef<HTMLSpanElement | null>(null);
   const dynamicsRef = useRef(createCarDynamicsState(MCQ_GAME_LANE_X[1]));
   const particleSystemRef = useRef(new MCQParticleSystem());
@@ -892,12 +892,12 @@ const MCQWithGame = ({
 
       const backdrop = backdropRef.current;
       if (backdrop && typeof anchor.horizonY === "number") {
-        // Align the SVG's 50%-mark horizon line to the live WebGL camera horizon + road curve sway.
-        const horizonOffsetPx = anchor.horizonY - viewHeight * 0.5;
-        const curveParallax = prefersReducedMotion ? 0 : dynamics.roadCurve * -38;
+        // Keep the full sky, mountain, hot-air balloon, skyline & waterfall visible on tablets and phones.
+        const horizonOffsetPx = Math.max(-24, Math.min(36, anchor.horizonY - viewHeight * 0.34));
+        const curveParallax = prefersReducedMotion ? 0 : dynamics.roadCurve * -18;
         const parallaxX = prefersReducedMotion
           ? 0
-          : Math.max(-32, Math.min(32, (vanishingX - viewWidth * 0.5) * 0.18 + curveParallax));
+          : Math.max(-22, Math.min(22, (vanishingX - viewWidth * 0.5) * 0.12 + curveParallax));
         const backdropTransform =
           "translate3d(" + parallaxX.toFixed(1) + "px," + horizonOffsetPx.toFixed(1) + "px,0)";
         if (backdrop.style.transform !== backdropTransform) backdrop.style.transform = backdropTransform;
@@ -953,6 +953,11 @@ const MCQWithGame = ({
           );
         }
         fx.stepAndDraw(fxCtx, viewWidth, viewHeight, phaseRef.current === "PAUSED" ? 0 : frameDt, prefersReducedMotion);
+        if (!feedbackRef.current) {
+          fx.drawCoinShadows(fxCtx, projections, selectedOptionRef.current, null);
+        } else {
+          fx.drawCoinShadows(fxCtx, projections, selectedOptionRef.current, feedbackRef.current);
+        }
       }
 
       const panelBottom = questionPanelBottomRef.current;
@@ -1551,6 +1556,7 @@ const MCQWithGame = ({
             </div>
             <div ref={speedLinesRef} className="mcq-game-speed-lines" aria-hidden="true" />
             <div ref={playerCarRef} className="mcq-game-player-car" aria-hidden="true">
+              <span className="mcq-game-car-underglow" />
               <span className="mcq-game-nitro-plume mcq-game-nitro-plume--left" />
               <span className="mcq-game-nitro-plume mcq-game-nitro-plume--right" />
               <img
@@ -1680,9 +1686,9 @@ const MCQWithGame = ({
             </div>
           )}
           <div className="mcq-game-topbar-stat mcq-game-topbar-stat--speed" aria-label="Actual driving speed">
-            <svg className="mcq-game-speed-arc" viewBox="0 0 28 24" aria-hidden="true">
-              <circle cx="14" cy="14" r="10" className="mcq-game-speed-arc-bg" />
-              <circle ref={speedArcRef} cx="14" cy="14" r="10" className="mcq-game-speed-arc-fill" style={{ strokeDasharray: String(SPEED_ARC_CIRCUMFERENCE), strokeDashoffset: String(SPEED_ARC_CIRCUMFERENCE) }} />
+            <svg className="mcq-game-speed-arc" viewBox="0 0 32 20" aria-hidden="true">
+              <path d="M 3 17 A 13 13 0 0 1 29 17" className="mcq-game-speed-arc-bg" />
+              <path ref={speedArcRef} d="M 3 17 A 13 13 0 0 1 29 17" className="mcq-game-speed-arc-fill" style={{ strokeDasharray: String(SPEED_ARC_CIRCUMFERENCE), strokeDashoffset: String(SPEED_ARC_CIRCUMFERENCE) }} />
             </svg>
             <span ref={speedKmhRef} className="mcq-game-speed-kmh">128</span>
             <span className="mcq-game-speed-unit" aria-hidden="true">KM/H</span>
