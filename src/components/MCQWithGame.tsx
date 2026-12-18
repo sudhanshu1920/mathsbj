@@ -783,7 +783,12 @@ const MCQWithGame = ({
       const fxCanvas = fxCanvasRef.current;
       if (!fxCanvas) return;
       try {
-        fxCtx = fxCanvas.getContext("2d");
+        const candidate = fxCanvas.getContext("2d");
+        fxCtx = candidate &&
+          typeof candidate.clearRect === "function" &&
+          typeof candidate.setTransform === "function"
+          ? candidate
+          : null;
       } catch {
         fxCtx = null;
       }

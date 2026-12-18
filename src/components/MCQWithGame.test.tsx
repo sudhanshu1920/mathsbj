@@ -783,7 +783,7 @@ describe("Full-screen continuous MCQ racing", () => {
       const approachingPositions = labels.map((element) => element.style.transform);
       expect(approachingPositions).not.toEqual(initialPositions);
       expect(onSelectOption).not.toHaveBeenCalled();
-      expect(renderer.mock.calls.every(([frame]) => Object.keys(frame as object).sort().join(",") === "activeElapsedMs,boosting,carX,feedback,gateActive,gateZ,gateZs,reducedMotion,scrollOffset,selectedLane,speedMultiplier,steerAngle")).toBe(true);
+      expect(renderer.mock.calls.every(([frame]) => Object.keys(frame as object).sort().join(",") === "activeElapsedMs,bodyRoll,boosting,carX,curveAmount,feedback,gateActive,gateZ,gateZs,reducedMotion,scrollOffset,selectedLane,shakeX,shakeY,speedMultiplier,steerAngle,targetThemeIndex,themeIndex,themeMix")).toBe(true);
       const gateDepths = renderer.mock.calls.map(([frame]) => (frame as { gateZ: number }).gateZ);
       expect(gateDepths.some((gateZ) => gateZ > -9)).toBe(true);
 
