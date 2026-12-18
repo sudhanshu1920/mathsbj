@@ -1,0 +1,329 @@
+export type MCQParticleKind = "ember" | "spark" | "smoke" | "confetti" | "ring" | "streak";
+
+interface Particle {
+  active: boolean;
+  kind: MCQParticleKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  grow: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  alpha: number;
+  rotation: number;
+  spin: number;
+}
+
+const MAX_PARTICLES = 108;
+
+/**
+ * Fixed-pool zero-allocation Canvas2D particle FX system for Android WebView.
+ * Renders nitro exhaust embers, drift tire smoke/sparks, coin shatter bursts,
+ * expanding shockwave rings, and radial speed streaks without CSS blur filters.
+ */
+export class MCQParticleSystem {
+  private readonly pool: Particle[];
+  private cursor = 0;
+  private emberAccum = 0;
+  private driftAccum = 0;
+  private streakAccum = 0;
+
+  constructor(maxParticles = MAX_PARTICLES) {
+    this.pool = Array.from({ length: maxParticles }, () => ({
+      active: false,
+      kind: "spark",
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      size: 2,
+      grow: 0,
+      life: 0,
+      maxLife: 1,
+      color: "#38dbff",
+      alpha: 1,
+      rotation: 0,
+      spin: 0,
+    }));
+  }
+
+  private allocate(): Particle {
+    for (let i = 0; i < this.pool.length; i += 1) {
+      const idx = (this.cursor + i) % this.pool.length;
+      const p = this.pool[idx]!;
+      if (!p.active) {
+        this.cursor = (idx + 1) % this.pool.length;
+        p.active = true;
+        return p;
+      }
+    }
+    const recycled = this.pool[this.cursor]!;
+    this.cursor = (this.cursor + 1) % this.pool.length;
+    recycled.active = true;
+    return recycled;
+  }
+
+  activeCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.pool.length; i += 1) {
+      if (this.pool[i]!.active) count += 1;
+    }
+    return count;
+  }
+
+  clear(): void {
+    for (let i = 0; i < this.pool.length; i += 1) {
+      this.pool[i]!.active = false;
+    }
+    this.emberAccum = 0;
+    this.driftAccum = 0;
+    this.streakAccum = 0;
+  }
+
+  spawnNitroEmbers(
+    carX: number,
+    carY: number,
+    carWidth: number,
+    intensity: number,
+    deltaMs: number,
+    feedback: "correct" | "wrong" | null,
+  ): void {
+    const rate = 24 + intensity * 48;
+    this.emberAccum += (deltaMs / 1000) * rate;
+    const exhaustOffset = carWidth * 0.21;
+    const exhaustY = carY - carWidth * 0.08;
+    while (this.emberAccum >= 1) {
+      this.emberAccum -= 1;
+      for (const side of [-1, 1]) {
+        const p = this.allocate();
+        p.kind = "ember";
+        p.x = carX + side * exhaustOffset + (Math.random() - 0.5) * 6;
+        p.y = exhaustY;
+        p.vx = side * (8 + Math.random() * 14) + (Math.random() - 0.5) * 20;
+        p.vy = 140 + intensity * 210 + Math.random() * 80;
+        p.size = 2.6 + intensity * 2.8 + Math.random() * 1.5;
+        p.grow = -3.2;
+        p.life = 0;
+        p.maxLife = 0.16 + Math.random() * 0.12;
+        p.alpha = 0.72 + intensity * 0.24;
+        p.rotation = 0;
+        p.spin = 0;
+        if (feedback === "correct") {
+          p.color = Math.random() > 0.35 ? "#6ee7b7" : "#ffe566";
+        } else if (feedback === "wrong") {
+          p.color = Math.random() > 0.4 ? "#fb7185" : "#fca5a5";
+        } else {
+          p.color = intensity > 0.55
+            ? (Math.random() > 0.45 ? "#e0faff" : "#38dbff")
+            : "#60c5ff";
+        }
+      }
+    }
+  }
+
+  spawnDriftFX(
+    carX: number,
+    carY: number,
+    carWidth: number,
+    lateralVel: number,
+    driftIntensity: number,
+    deltaMs: number,
+  ): void {
+    if (driftIntensity < 0.18) {
+      this.driftAccum = 0;
+      return;
+    }
+    this.driftAccum += (deltaMs / 1000) * (16 + driftIntensity * 34);
+    const tireOffset = carWidth * 0.34;
+    const tireY = carY - carWidth * 0.03;
+    const pushDir = lateralVel >= 0 ? -1 : 1;
+    while (this.driftAccum >= 1) {
+      this.driftAccum -= 1;
+      for (const side of [-1, 1]) {
+        const smoke = this.allocate();
+        smoke.kind = "smoke";
+        smoke.x = carX + side * tireOffset + (Math.random() - 0.5) * 8;
+        smoke.y = tireY;
+        smoke.vx = pushDir * (28 + Math.random() * 44);
+        smoke.vy = 45 + Math.random() * 45;
+        smoke.size = 6 + driftIntensity * 6;
+        smoke.grow = 24 + driftIntensity * 18;
+        smoke.life = 0;
+        smoke.maxLife = 0.28 + Math.random() * 0.16;
+        smoke.color = "#cbd5e1";
+        smoke.alpha = 0.22 + driftIntensity * 0.22;
+        smoke.rotation = 0;
+        smoke.spin = 0;
+
+        if (driftIntensity > 0.45 && Math.random() > 0.35) {
+          const spark = this.allocate();
+          spark.kind = "spark";
+          spark.x = carX + side * tireOffset;
+          spark.y = tireY;
+          spark.vx = pushDir * (65 + Math.random() * 120);
+          spark.vy = -18 + Math.random() * 90;
+          spark.size = 2.1 + Math.random() * 1.4;
+          spark.grow = -2.2;
+          spark.life = 0;
+          spark.maxLife = 0.18 + Math.random() * 0.12;
+          spark.color = Math.random() > 0.4 ? "#fde047" : "#fb923c";
+          spark.alpha = 0.92;
+          spark.rotation = 0;
+          spark.spin = 0;
+        }
+      }
+    }
+  }
+
+  spawnCoinBurst(x: number, y: number, kind: "correct" | "wrong", streak = 0): void {
+    const ring = this.allocate();
+    ring.kind = "ring";
+    ring.x = x;
+    ring.y = y;
+    ring.vx = 0;
+    ring.vy = 0;
+    ring.size = 22;
+    ring.grow = kind === "correct" ? 210 : 145;
+    ring.life = 0;
+    ring.maxLife = 0.38;
+    ring.color = kind === "correct" ? "#4ade80" : "#fb7185";
+    ring.alpha = 0.95;
+    ring.rotation = 0;
+    ring.spin = 0;
+
+    const count = kind === "correct" ? (streak >= 3 ? 22 : 16) : 12;
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+      const speed = kind === "correct" ? (90 + Math.random() * 190) : (75 + Math.random() * 150);
+      const p = this.allocate();
+      p.kind = kind === "correct" && streak >= 2 && i % 3 === 0 ? "confetti" : "spark";
+      p.x = x;
+      p.y = y;
+      p.vx = Math.cos(angle) * speed;
+      p.vy = Math.sin(angle) * speed - 35;
+      p.size = p.kind === "confetti" ? 6.5 : 2.8 + Math.random() * 2.2;
+      p.grow = p.kind === "confetti" ? -2 : -3;
+      p.life = 0;
+      p.maxLife = p.kind === "confetti" ? 0.56 + Math.random() * 0.16 : 0.34 + Math.random() * 0.18;
+      p.alpha = 1;
+      p.rotation = Math.random() * Math.PI * 2;
+      p.spin = (Math.random() - 0.5) * 14;
+      if (kind === "correct") {
+        p.color = i % 3 === 0 ? "#ffe566" : i % 3 === 1 ? "#34d399" : "#e0faff";
+      } else {
+        p.color = i % 2 === 0 ? "#fb7185" : "#fca5a5";
+      }
+    }
+  }
+
+  spawnSpeedStreaks(
+    viewW: number,
+    viewH: number,
+    vanishingX: number,
+    horizonY: number,
+    speedMultiplier: number,
+    boosting: boolean,
+    deltaMs: number,
+  ): void {
+    const intensity = Math.max(0, (speedMultiplier - 1.08) / 2.17);
+    if (intensity <= 0.02 && !boosting) {
+      this.streakAccum = 0;
+      return;
+    }
+    const rate = 12 + intensity * 38 + (boosting ? 16 : 0);
+    this.streakAccum += (deltaMs / 1000) * rate;
+    while (this.streakAccum >= 1) {
+      this.streakAccum -= 1;
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const angle = side > 0
+        ? (Math.random() * 0.72 - 0.25)
+        : (Math.PI - (Math.random() * 0.72 - 0.25));
+      const startRadius = 60 + Math.random() * (Math.min(viewW, viewH) * 0.28);
+      const speed = 420 + intensity * 720;
+      const p = this.allocate();
+      p.kind = "streak";
+      p.x = vanishingX + Math.cos(angle) * startRadius;
+      p.y = horizonY + Math.sin(angle) * startRadius * 0.75 + 24;
+      p.vx = Math.cos(angle) * speed;
+      p.vy = Math.sin(angle) * speed;
+      p.size = 18 + intensity * 34;
+      p.grow = 64;
+      p.life = 0;
+      p.maxLife = 0.24 + Math.random() * 0.14;
+      p.color = boosting ? "#bae6fd" : "#7dd3fc";
+      p.alpha = 0.18 + intensity * 0.34;
+      p.rotation = angle;
+      p.spin = 0;
+    }
+  }
+
+  stepAndDraw(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    deltaMs: number,
+    reducedMotion: boolean,
+  ): void {
+    ctx.clearRect(0, 0, width, height);
+    if (reducedMotion) {
+      this.clear();
+      return;
+    }
+    const dt = Math.min(0.08, Math.max(0, deltaMs / 1000));
+    for (let i = 0; i < this.pool.length; i += 1) {
+      const p = this.pool[i]!;
+      if (!p.active) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        continue;
+      }
+      const progress = p.life / p.maxLife;
+      const fade = (1 - progress) * p.alpha;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.size = Math.max(0.5, p.size + p.grow * dt);
+      if (p.kind === "spark" || p.kind === "confetti") {
+        p.vy += 260 * dt;
+        p.rotation += p.spin * dt;
+      }
+
+      ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+      if (p.kind === "ring") {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.5, 6 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === "streak") {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(p.rotation) * p.size, p.y + Math.sin(p.rotation) * p.size);
+        ctx.stroke();
+      } else if (p.kind === "confetti") {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
+        ctx.restore();
+      } else if (p.kind === "ember") {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.size * 0.62, p.size * 1.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}

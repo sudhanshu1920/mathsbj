@@ -316,6 +316,8 @@ export const playCarStart = () => {
     { f: 330, d: 0.14, t: 'triangle', v: 0.45 },
   ], 0.04);
 };
+let lastDriftScreechAt = 0;
+
 export const playCarBoost = () => {
   if (!enabled()) return;
   playTones([
@@ -324,11 +326,63 @@ export const playCarBoost = () => {
     { f: 720, d: 0.08, t: 'sine', v: 0.32 },
   ], 0.036);
 };
-export const playCoinCollect = () => {
+export const playGearShift = () => {
   if (!enabled()) return;
   playTones([
-    { f: 988, d: 0.055, t: 'sine', v: 0.55 },
-    { f: 1319, d: 0.09, t: 'triangle', v: 0.5 },
+    { f: 240, d: 0.032, t: 'triangle', v: 0.24 },
+    { f: 340, d: 0.045, t: 'sine', v: 0.22 },
+  ], 0.026);
+};
+export const playNitroSurge = () => {
+  if (!enabled()) return;
+  playTones([
+    { f: 210, d: 0.08, t: 'sawtooth', v: 0.22 },
+    { f: 420, d: 0.09, t: 'triangle', v: 0.30 },
+    { f: 680, d: 0.11, t: 'sine', v: 0.24 },
+  ], 0.030);
+};
+export const playDriftScreech = () => {
+  if (!enabled()) return;
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (now - lastDriftScreechAt < 460) return;
+  lastDriftScreechAt = now;
+  try {
+    const context = getCtx();
+    if (!context || context.state === "suspended") return;
+    const durationSec = 0.14;
+    const sampleCount = Math.max(1, Math.floor(context.sampleRate * durationSec));
+    const buffer = context.createBuffer(1, sampleCount, context.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i += 1) {
+      channel[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1850;
+    filter.Q.value = 5.5;
+    const gain = context.createGain();
+    const start = context.currentTime;
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.032, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0008, start + durationSec);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    source.start(start);
+    source.stop(start + durationSec);
+  } catch {
+    // Restricted WebViews may block short noise buffers silently.
+  }
+};
+export const playCoinCollect = (streak = 0) => {
+  if (!enabled()) return;
+  const semitoneLift = Math.min(7, Math.max(0, Math.trunc(streak)));
+  const pitchRatio = Math.pow(2, semitoneLift / 12);
+  playTones([
+    { f: 988 * pitchRatio, d: 0.055, t: 'sine', v: 0.55 },
+    { f: 1319 * pitchRatio, d: 0.09, t: 'triangle', v: 0.5 },
   ], 0.042);
 };
 export const playSlice = () => { if (!enabled()) return; playTones([{ f: 1040, d: 0.035, t: 'sawtooth', v: 0.55 }, { f: 690, d: 0.07, t: 'triangle', v: 0.62 }], 0.045); };

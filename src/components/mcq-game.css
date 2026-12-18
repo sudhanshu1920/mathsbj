@@ -99,6 +99,33 @@
   will-change: transform;
 }
 
+.mcq-game-theme-wash {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.6s ease, background 2.6s ease;
+}
+
+.mcq-game-theme-wash--0 { opacity: 0; }
+.mcq-game-theme-wash--1 {
+  opacity: 0.42;
+  background: linear-gradient(180deg, rgb(120 22 48 / 0.85) 0%, rgb(255 110 42 / 0.42) 48%, transparent 72%);
+}
+.mcq-game-theme-wash--2 {
+  opacity: 0.34;
+  background: linear-gradient(180deg, rgb(6 78 148 / 0.72) 0%, rgb(125 228 255 / 0.36) 48%, transparent 72%);
+}
+.mcq-game-theme-wash--3 {
+  opacity: 0.36;
+  background: linear-gradient(180deg, rgb(6 78 58 / 0.76) 0%, rgb(52 211 153 / 0.32) 48%, transparent 72%);
+}
+.mcq-game-theme-wash--4 {
+  opacity: 0.42;
+  background: linear-gradient(180deg, rgb(48 16 102 / 0.84) 0%, rgb(168 85 247 / 0.38) 48%, transparent 72%);
+}
+
 .mcq-game-canvas {
   position: absolute;
   z-index: 1;
@@ -108,6 +135,16 @@
   height: 100%;
   background: transparent;
   outline: none;
+}
+
+.mcq-game-fx-canvas {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .mcq-game-vignette {
@@ -425,6 +462,70 @@
   font-size: 0.68em;
   font-weight: 850;
   letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+
+.mcq-game-nitro-bar {
+  position: absolute;
+  right: 12%;
+  bottom: 4px;
+  left: 12%;
+  height: 3.5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  pointer-events: none;
+}
+
+.mcq-game-nitro-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38dbff 0%, #2dd4bf 55%, #ffe566 100%);
+  transform: scaleX(0.06);
+  transform-origin: 0% 50%;
+  will-change: transform;
+}
+
+.mcq-game-callout {
+  position: absolute;
+  z-index: 11;
+  top: 38%;
+  left: 50%;
+  padding: 0.24rem 0.85rem;
+  border: 2px solid #38dbff;
+  border-radius: 999px;
+  color: #f8fcff;
+  background: linear-gradient(120deg, rgb(6 22 54 / 0.92), rgb(18 46 98 / 0.92));
+  font-size: clamp(0.88rem, 2.8vw, 1.35rem);
+  font-weight: 950;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+  animation: mcq-game-callout-pop 820ms cubic-bezier(0.2, 0.9, 0.28, 1) forwards;
+}
+
+.mcq-game-callout--drift {
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.mcq-game-callout--nitro {
+  border-color: #38dbff;
+  color: #bae6fd;
+}
+
+.mcq-game-callout--combo {
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+@keyframes mcq-game-callout-pop {
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.76); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  72% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -84%) scale(0.95); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -717,8 +818,54 @@
 .mcq-game-topbar-stat--wrong { color: var(--race-coral); }
 .mcq-game-topbar-stat--progress { letter-spacing: 0.025em; }
 .mcq-game-topbar-stat--timer { color: #f7faff; }
-.mcq-game-topbar-stat--speed { color: #75e8ff; letter-spacing: 0.01em; }
-.mcq-game-topbar-stat--speed span:first-child { color: #9eb5cf; font-size: 0.7em; font-weight: 900; }
+.mcq-game-topbar-stat--speed {
+  gap: 0.24rem;
+  color: #75e8ff;
+  letter-spacing: 0.01em;
+}
+
+.mcq-game-speed-arc {
+  width: 24px;
+  height: 20px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.mcq-game-speed-arc-bg {
+  fill: none;
+  stroke: rgb(148 214 255 / 0.22);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 62.8;
+  transform: rotate(180deg);
+  transform-origin: 14px 14px;
+}
+
+.mcq-game-speed-arc-fill {
+  fill: none;
+  stroke: #38dbff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform: rotate(180deg);
+  transform-origin: 14px 14px;
+  transition: stroke 160ms ease;
+}
+
+.mcq-game-stage--boost .mcq-game-speed-arc-fill {
+  stroke: #ffe566;
+}
+
+.mcq-game-speed-kmh {
+  color: #e0f7ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcq-game-speed-unit {
+  color: #9eb5cf;
+  font-size: 0.62em;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
 .mcq-game-topbar-stat--timer.is-low-time { color: #ff8aa0; }
 
 .mcq-game-topbar-divider {
@@ -1281,7 +1428,7 @@
     letter-spacing: 0;
   }
 
-  .mcq-game-topbar-stat--speed span:first-child { display: none; }
+  .mcq-game-speed-unit { display: none; }
 
   .mcq-game-select-to-picker span { display: none; }
 
@@ -1349,6 +1496,7 @@
   .mcq-game-ready-banner,
   .mcq-game-coin::after,
   .mcq-game-coin-burst,
+  .mcq-game-callout,
   .mcq-game-score-pop,
   .mcq-game-stage--wrong .mcq-game-vignette,
   .mcq-game-feedback {
