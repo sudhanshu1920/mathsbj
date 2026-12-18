@@ -495,6 +495,22 @@
   to { transform: translateX(260%); }
 }
 
+/* Car Racing results screen: dark Neon Nitro backdrop eliminates white flash between race & results. */
+.quiz-screen--car-results {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(37 99 235 / 0.28), transparent 56%),
+    linear-gradient(180deg, #071329 0%, #050b18 100%);
+  color: #f4f8ff;
+}
+
+.quiz-screen--car-results .app-topbar-page {
+  color: #f4f8ff;
+  border-color: rgb(56 219 255 / 0.2);
+  background: rgb(7 16 34 / 0.82);
+}
+
 /* Car Racing results card: checkered flag meets neon race telemetry. */
 .quiz-results-card.quiz-results-card--car,
 .quiz-results-card.car-results-card {

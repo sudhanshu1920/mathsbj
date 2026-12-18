@@ -22,6 +22,7 @@ export interface CarDynamicsState {
   speedKmh: number;
   gear: number;
   gearShifted: boolean;
+  rpmProgress: number;
   roadCurve: number;
   hitstopMs: number;
 }
@@ -65,6 +66,28 @@ export function speedKmhToGear(speedKmh: number): number {
   return 6;
 }
 
+const SPEED_BANDS: ReadonlyArray<{ min: number; max: number; gear: number }> = [
+  { min: 128, max: 165, gear: 2 },
+  { min: 165, max: 208, gear: 3 },
+  { min: 208, max: 252, gear: 4 },
+  { min: 252, max: 306, gear: 5 },
+  { min: 306, max: 368, gear: 6 },
+];
+
+export function speedKmhToRpmProgress(speedKmh: number): number {
+  const clamped = Number.isFinite(speedKmh) ? Math.max(MIN_SPEED_KMH, Math.min(MAX_SPEED_KMH, speedKmh)) : MIN_SPEED_KMH;
+  for (let i = 0; i < SPEED_BANDS.length; i += 1) {
+    const band = SPEED_BANDS[i]!;
+    if (clamped < band.max || i === SPEED_BANDS.length - 1) {
+      const span = Math.max(1, band.max - band.min);
+      const t = Math.min(1, Math.max(0, (clamped - band.min) / span));
+      // Base idle RPM sits cleanly above zero so the bar always feels alive at cruise.
+      return Math.min(1, (i === 0 ? 0.34 : 0.42) + t * (i === 0 ? 0.62 : 0.56));
+    }
+  }
+  return 0.95;
+}
+
 /** Shared perspective curvature offset matching WebGL vertex shader & coin projection exactly. */
 export function computeRoadCurveOffsetX(curveAmount: number, worldZ: number): number {
   if (!Number.isFinite(curveAmount) || Math.abs(curveAmount) < 1e-5) return 0;
@@ -91,6 +114,7 @@ export function createCarDynamicsState(initialX = 0): CarDynamicsState {
     speedKmh: MIN_SPEED_KMH,
     gear: 2,
     gearShifted: false,
+    rpmProgress: 0.34,
     roadCurve: 0,
     hitstopMs: 0,
   };
@@ -132,8 +156,14 @@ export function stepCarDynamics(state: CarDynamicsState, input: CarDynamicsInput
   const speedKmh = speedMultiplierToKmh(safeSpeed);
   const nextGear = speedKmhToGear(speedKmh);
   state.gearShifted = nextGear > state.gear;
+  if (state.gearShifted && !input.reducedMotion && input.boosting) {
+    // Brief mechanical upshift jolt makes DCT gear changes feel tactile.
+    state.pitch = Math.max(-0.08, state.pitch - 0.022);
+    state.suspensionVel = Math.min(2.2, state.suspensionVel + 0.32);
+  }
   state.gear = nextGear;
   state.speedKmh = speedKmh;
+  state.rpmProgress = speedKmhToRpmProgress(speedKmh);
 
   const speedDelta = safeSpeed - state.lastSpeed;
   state.lastSpeed = safeSpeed;

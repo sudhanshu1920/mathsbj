@@ -19,6 +19,22 @@ describe("mcqCarDynamics", () => {
     expect(max).toBeGreaterThan(mid);
     expect(speedKmhToGear(cruise)).toBeLessThan(speedKmhToGear(max));
     expect(speedMultiplierToKmh(Number.NaN)).toBe(cruise);
+
+    const state = createCarDynamicsState(0);
+    expect(state.rpmProgress).toBeGreaterThanOrEqual(0.3);
+    expect(state.rpmProgress).toBeLessThanOrEqual(1);
+    stepCarDynamics(state, {
+      targetX: 0,
+      deltaMs: 16,
+      speedMultiplier: 3.25,
+      boosting: true,
+      steeringDirection: null,
+      feedback: null,
+      activeElapsedMs: 16,
+      reducedMotion: false,
+    });
+    expect(state.gear).toBe(6);
+    expect(state.rpmProgress).toBeGreaterThan(0.8);
   });
 
   it("moves toward target lane using damped suspension without breaching road edges", () => {

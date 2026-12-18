@@ -2092,7 +2092,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
     const totalQuestionsResult = isFiniteResult ? Math.max(originalQuestionCount, questions.length, totalAttempts) : totalAttempts;
     return (
       <SwipeBack onBack={handleBackToPractice}>
-        <div className="quiz-screen quiz-screen--results">
+        <div className={"quiz-screen quiz-screen--results" + (isCarGameResult ? " quiz-screen--car-results" : "")}>
           <div className="app-topbar-page flex items-center justify-between gap-2" data-app-topbar>
             <button onClick={handleBackToPractice} className="h-7 w-7 inline-flex items-center justify-center rounded-full text-primary" aria-label="Back">
               <ArrowLeft size={16} />
@@ -2104,7 +2104,12 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
             </div>
           </div>
           <div className="quiz-results-layout flex flex-col items-center justify-center min-h-[60vh] px-1 py-3">
-          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={"quiz-results-card text-center w-full max-w-md p-4 sm:p-6" + (isCarGameResult ? " quiz-results-card--car car-results-card" : "")}>
+          <motion.div
+            initial={isCarGameResult ? { scale: 0.94, opacity: 0.85 } : { scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={isCarGameResult ? { duration: 0.22, ease: [0.2, 0.9, 0.25, 1] } : undefined}
+            className={"quiz-results-card text-center w-full max-w-md p-4 sm:p-6" + (isCarGameResult ? " quiz-results-card--car car-results-card" : "")}
+          >
             {isCarGameResult && (
               <div className="car-results-kicker" aria-hidden="true">
                 <span>NEON NITRO</span>

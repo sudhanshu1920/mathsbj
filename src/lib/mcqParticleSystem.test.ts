@@ -82,4 +82,23 @@ describe("MCQParticleSystem", () => {
     fx.stepAndDraw(reducedCtx, 400, 800, 16, true);
     expect(reducedCtx.fillRect).not.toHaveBeenCalled();
   });
+
+  it("draws coin lock-on reticles and metallic sheen in a single Canvas2D pass", () => {
+    const fx = new MCQParticleSystem(16);
+    const ctx = createMockCtx();
+    fx.drawTargetReticlesAndSheen(
+      ctx,
+      [
+        { x: 100, y: 300, width: 64, height: 64, visible: true },
+        { x: 200, y: 300, width: 64, height: 64, visible: true },
+      ],
+      1,
+      0.8,
+      null,
+      null,
+      false,
+    );
+    expect(ctx.arc).toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalled();
+  });
 });
