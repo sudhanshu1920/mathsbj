@@ -60,7 +60,7 @@
 .mcq-game-score-pop {
   position: absolute;
   z-index: 11;
-  top: calc(var(--mcq-game-callout-top, 32%) + 2.35rem);
+  top: calc(var(--mcq-game-callout-top, 30%) + 68px);
   left: 50%;
   padding: 0.22rem 0.85rem;
   border: 2px solid #fff3a1;
@@ -320,11 +320,11 @@
   to { transform: skewX(var(--mcq-game-streak-skew)) translate3d(0, 0, 0); }
 }
 
-/* Non-blocking branded intro stamp positioned cleanly above all 4 coins so options stay 100% readable. */
+/* Non-blocking branded intro stamp positioned cleanly below the card tip and above all 4 coins. */
 .mcq-game-ready-banner {
   position: absolute;
   z-index: 9;
-  top: calc(var(--mcq-game-callout-top, 30%) + 6px);
+  top: calc(var(--mcq-game-callout-top, 30%) + 12px);
   left: 50%;
   display: inline-flex;
   align-items: center;
@@ -544,11 +544,11 @@
   will-change: transform;
 }
 
-/* Action callouts sit inside the coin-free upper tunnel/sky gap — never covering answer coins. */
+/* Action callouts sit inside the coin-free upper tunnel/sky gap, below the feedback chip. */
 .mcq-game-callout {
   position: absolute;
   z-index: 11;
-  top: var(--mcq-game-callout-top, 30%);
+  top: calc(var(--mcq-game-callout-top, 30%) + 32px);
   left: 50%;
   padding: 0.20rem 0.78rem;
   border: 1.8px solid #38dbff;
@@ -1586,6 +1586,18 @@
 
   .mcq-game-question-content {
     font-size: calc(clamp(1.08rem, 3.3vw, 1.7rem) * 1.04);
+  }
+
+  .mcq-game-callout {
+    top: calc(var(--mcq-game-callout-top, 32%) + 24px);
+    font-size: 0.72rem;
+    padding: 0.14rem 0.62rem;
+  }
+
+  .mcq-game-score-pop {
+    top: calc(var(--mcq-game-callout-top, 32%) + 52px);
+    font-size: 0.96rem;
+    padding: 0.14rem 0.64rem;
   }
 
   .mcq-game-controls {
