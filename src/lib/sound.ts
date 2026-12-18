@@ -124,29 +124,29 @@ export const createRacingAudioController = (baseSpeedMultiplier: number, maximum
 
       const engineFilter = context.createBiquadFilter();
       engineFilter.type = "lowpass";
-      engineFilter.frequency.setValueAtTime(620, context.currentTime);
-      engineFilter.Q.setValueAtTime(0.8, context.currentTime);
+      engineFilter.frequency.setValueAtTime(310, context.currentTime);
+      engineFilter.Q.setValueAtTime(1.15, context.currentTime);
       const engineGain = context.createGain();
-      engineGain.gain.setValueAtTime(0.032, context.currentTime);
+      engineGain.gain.setValueAtTime(0.016, context.currentTime);
       engineFilter.connect(engineGain).connect(master);
       allNodes.push(engineFilter, engineGain);
 
       const engine = context.createOscillator();
       engine.type = "sawtooth";
-      engine.frequency.setValueAtTime(44, context.currentTime);
+      engine.frequency.setValueAtTime(46, context.currentTime);
       engine.connect(engineFilter);
       oscillators.push(engine);
       sources.push(engine);
       allNodes.push(engine);
 
       const harmonicGain = context.createGain();
-      harmonicGain.gain.setValueAtTime(0.20, context.currentTime);
+      harmonicGain.gain.setValueAtTime(0.14, context.currentTime);
       harmonicGain.connect(engineFilter);
       allNodes.push(harmonicGain);
 
       const harmonic = context.createOscillator();
       harmonic.type = "triangle";
-      harmonic.frequency.setValueAtTime(88, context.currentTime);
+      harmonic.frequency.setValueAtTime(69, context.currentTime);
       harmonic.connect(harmonicGain);
       oscillators.push(harmonic);
       sources.push(harmonic);
@@ -229,16 +229,18 @@ export const createRacingAudioController = (baseSpeedMultiplier: number, maximum
       Math.abs(safeSpeed - lastSpeed) >= 0.08;
     if (!shouldUpdate) return;
 
-    // Pitch, engine brightness and wind all follow the same speed used by road motion/collision.
-    // Keep cruise hum warm and subdued so coin chimes and nitro whoosh lead the mix.
-    const pitch = 46 + normalizedSpeed * 74 + (accelerating ? 6 : 0);
-    setSmoothTarget(currentNodes.engine.frequency, pitch, context, accelerating ? 0.065 : 0.16);
-    setSmoothTarget(currentNodes.harmonic.frequency, pitch * 1.98, context, accelerating ? 0.065 : 0.16);
-    setSmoothTarget(currentNodes.engineFilter.frequency, 360 + normalizedSpeed * 620 + (accelerating ? 160 : 0), context, 0.12);
-    setSmoothTarget(currentNodes.engineGain.gain, 0.014 + normalizedSpeed * 0.022 + (accelerating ? 0.008 : 0), context, 0.12);
-    setSmoothTarget(currentNodes.harmonicGain.gain, 0.008 + normalizedSpeed * 0.012, context, 0.12);
-    setSmoothTarget(currentNodes.windFilter.frequency, 680 + normalizedSpeed * 740, context, 0.14);
-    setSmoothTarget(currentNodes.windGain.gain, 0.0015 + normalizedSpeed * 0.014, context, 0.18);
+    // 5-gear DCT RPM curve: revs climb steeply inside each band, drop ~9 Hz on upshift,
+    // and step higher overall across G2→G6 so holding SPEED sounds like a real sports car.
+    const gearBand = Math.min(4, Math.floor(normalizedSpeed * 5));
+    const gearProgress = Math.min(1, Math.max(0, normalizedSpeed * 5 - gearBand));
+    const pitch = 46 + gearBand * 13 + gearProgress * 22 + (accelerating ? 6 : 0);
+    setSmoothTarget(currentNodes.engine.frequency, pitch, context, accelerating ? 0.052 : 0.14);
+    setSmoothTarget(currentNodes.harmonic.frequency, pitch * 1.498, context, accelerating ? 0.052 : 0.14);
+    setSmoothTarget(currentNodes.engineFilter.frequency, 280 + gearProgress * 260 + normalizedSpeed * 220 + (accelerating ? 150 : 0), context, 0.10);
+    setSmoothTarget(currentNodes.engineGain.gain, 0.011 + normalizedSpeed * 0.016 + (accelerating ? 0.008 : 0), context, 0.10);
+    setSmoothTarget(currentNodes.harmonicGain.gain, 0.010 + normalizedSpeed * 0.012 + gearProgress * 0.006, context, 0.10);
+    setSmoothTarget(currentNodes.windFilter.frequency, 720 + normalizedSpeed * 860 + (accelerating ? 140 : 0), context, 0.14);
+    setSmoothTarget(currentNodes.windGain.gain, 0.0014 + normalizedSpeed * 0.018, context, 0.16);
 
     lastUpdateAt = now;
     lastSpeed = safeSpeed;
@@ -331,8 +333,8 @@ export const playCarBoost = () => {
 export const playGearShift = () => {
   if (!enabled()) return;
   playTones([
-    { f: 240, d: 0.032, t: 'triangle', v: 0.24 },
-    { f: 340, d: 0.045, t: 'sine', v: 0.22 },
+    { f: 165, d: 0.028, t: 'triangle', v: 0.30 },
+    { f: 280, d: 0.042, t: 'sawtooth', v: 0.18 },
   ], 0.026);
 };
 export const playNitroSurge = () => {

@@ -1790,7 +1790,7 @@ const PracticePage = ({ initialTopic, initialContext, initialMode, initialExtras
         }
         answerLockRef.current = false;
       }, config.mode === 'game' && selectedGameVariant === 'car'
-        ? (isCorrect ? 240 : 320)
+        ? (isCorrect ? 450 : 580)
         : config.mode === 'game' ? 260 : isCorrect ? 350 : 700);
       return !lateCarCollision;
     },

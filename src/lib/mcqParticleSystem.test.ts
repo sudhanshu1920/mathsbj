@@ -66,4 +66,20 @@ describe("MCQParticleSystem", () => {
     expect(ctx.ellipse).toHaveBeenCalledTimes(1);
     expect(ctx.fill).toHaveBeenCalledTimes(1);
   });
+
+  it("draws pooled rear-tire skid marks during hard drifts and clears them on reduced motion", () => {
+    const fx = new MCQParticleSystem(16);
+    const ctx = createMockCtx();
+    fx.spawnSkidMarks(200, 600, 160, 2.2, 0.1, 100);
+    fx.stepAndDraw(ctx, 400, 800, 16, false);
+    expect(ctx.fillRect).not.toHaveBeenCalled();
+
+    fx.spawnSkidMarks(200, 600, 160, 2.2, 0.85, 100);
+    fx.stepAndDraw(ctx, 400, 800, 16, false);
+    expect(ctx.fillRect).toHaveBeenCalled();
+
+    const reducedCtx = createMockCtx();
+    fx.stepAndDraw(reducedCtx, 400, 800, 16, true);
+    expect(reducedCtx.fillRect).not.toHaveBeenCalled();
+  });
 });
