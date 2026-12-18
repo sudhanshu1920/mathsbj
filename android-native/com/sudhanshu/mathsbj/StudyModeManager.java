@@ -6,11 +6,16 @@ import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
 import android.telecom.TelecomManager;
 import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.nfc.NfcAdapter;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Process;
@@ -29,9 +34,12 @@ import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 public final class StudyModeManager {
     private static final String PREFS = "math_master_study_mode";
@@ -65,14 +73,40 @@ public final class StudyModeManager {
     private static final String ACTION_BOUNDARY = "com.sudhanshu.mathsbj.STUDY_MODE_BOUNDARY";
     private static final String ACTION_SESSION_BOUNDARY = "com.sudhanshu.mathsbj.STUDY_MODE_SESSION_BOUNDARY";
     private static final String ACTION_FOCUS_SERVICE_RECOVERY = "com.sudhanshu.mathsbj.STUDY_MODE_FOCUS_SERVICE_RECOVERY";
+    private static final String ACTION_LIMIT_BOUNDARY = "com.sudhanshu.mathsbj.STUDY_MODE_LIMIT_BOUNDARY";
     private static final String KEY_FOCUS_RECOVERY_ALARM_AT_WALL_MS = "focusRecoveryAlarmAtWallMs";
+    private static final String KEY_USAGE_LIMIT_ENABLED = "usageLimitEnabled";
+    private static final String KEY_USAGE_LIMIT_DAILY_MINUTES = "usageLimitDailyMinutes";
+    private static final String KEY_PAUSE_BEFORE_OPEN_ENABLED = "pauseBeforeOpenEnabled";
+    private static final String KEY_USAGE_LIMIT_UNLOCK_WINDOW_MINUTES = "usageLimitUnlockWindowMinutes";
+    private static final String KEY_USAGE_LIMIT_LOCK_UNTIL_MS = "usageLimitLockUntilMs";
+    private static final String KEY_USAGE_LIMIT_LOCK_DAY_KEY = "usageLimitLockDayKey";
+    private static final String KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS = "usageLimitUnlockUntilMs";
+    private static final String KEY_USAGE_LIMIT_HEADS_UP_10_DAY_KEY = "usageLimitHeadsUp10DayKey";
+    private static final String KEY_USAGE_LIMIT_HEADS_UP_2_DAY_KEY = "usageLimitHeadsUp2DayKey";
+    private static final String KEY_USAGE_LIMIT_ONBOARDING_DONE = "usageLimitOnboardingDone";
+    private static final String KEY_USAGE_LIMIT_BASELINE_MINUTES = "usageLimitBaselineMinutes";
+    private static final String KEY_USAGE_LIMIT_SNAPSHOT_USAGE_MS = "usageLimitSnapshotUsageMs";
+    private static final String KEY_USAGE_LIMIT_SNAPSHOT_DAY_KEY = "usageLimitSnapshotDayKey";
+    private static final String KEY_USAGE_LIMIT_SNAPSHOT_AT_MS = "usageLimitSnapshotAtMs";
+    private static final String KEY_NFC_UNLOCK_ENABLED = "nfcUnlockEnabled";
+    private static final String KEY_NFC_TAG_MODE = "nfcTagMode";
+    private static final String KEY_NFC_TAG_SALT = "nfcTagSalt";
+    private static final String KEY_NFC_TAG_ID_HASH = "nfcTagIdHash";
+    private static final String KEY_NFC_REGISTERED_AT_MS = "nfcRegisteredAtMs";
     private static final long FOCUS_RECOVERY_ALARM_DELAY_MS = 1200L;
     private static final long FOCUS_RECOVERY_PENDING_WINDOW_MS = 15_000L;
     private static final int ALARM_REQUEST_CODE = 9527;
     private static final int ALARM_BACKUP_REQUEST_CODE = 9528;
     private static final int SESSION_ALARM_REQUEST_CODE = 9529;
     private static final int FOCUS_RECOVERY_ALARM_REQUEST_CODE = 9530;
+    private static final int LIMIT_BOUNDARY_ALARM_REQUEST_CODE = 9531;
     private static final int FOCUS_NOTIFICATION_ID = 9528;
+
+    public static final String REASON_NONE = StudyModeLimitPolicy.REASON_NONE;
+    public static final String REASON_SCHEDULE = StudyModeLimitPolicy.REASON_SCHEDULE;
+    public static final String REASON_SESSION = StudyModeLimitPolicy.REASON_SESSION;
+    public static final String REASON_USAGE_LIMIT = StudyModeLimitPolicy.REASON_USAGE_LIMIT;
 
     private StudyModeManager() {}
 
@@ -117,7 +151,8 @@ public final class StudyModeManager {
 
     /** The strict allowlist is enforced only during an active Study Mode schedule/session. */
     public static boolean isProStrictModeActive(Context context) {
-        return context != null && isProEnabled(context) && shouldEnforceNow(context);
+        return context != null && isProEnabled(context)
+            && (isScheduleActive(context) || isSessionActive(context));
     }
 
     public static synchronized void setProEnabled(Context context, boolean enabled) {
@@ -929,7 +964,9 @@ public final class StudyModeManager {
 
     public static List<String> getEnforcedPackages(Context context) {
         Set<String> combined = new HashSet<>();
-        if (isScheduleActive(context)) combined.addAll(getSelectedPackages(context));
+        if (isScheduleActive(context) || isUsageLimitBlockingNow(context)) {
+            combined.addAll(getSelectedPackages(context));
+        }
         StudyModeSessionStore.Session session = sessionStore(context).getActiveSession(context);
         if (session != null && session.selectedPackages != null) {
             for (String packageName : session.selectedPackages) {
@@ -998,7 +1035,37 @@ public final class StudyModeManager {
     }
 
     public static boolean shouldEnforceNow(Context context) {
-        return isScheduleActive(context) || isSessionActive(context);
+        return isScheduleActive(context) || isSessionActive(context) || isUsageLimitEnforced(context);
+    }
+
+    public static String getRestrictionReason(Context context, String packageName) {
+        if (context == null || packageName == null || packageName.isEmpty()
+            || !isVisibleApplication(context, packageName)) return REASON_NONE;
+        StudyModeSessionStore.Session session = sessionStore(context).getActiveSession(context);
+        if (session != null) {
+            if (isProStrictModeActive(context)) {
+                if (!getStrictExemptPackages(context).contains(packageName)
+                    && !getStrictStudyAllowlist(context).contains(packageName)) {
+                    return REASON_SESSION;
+                }
+            } else if (session.selectedPackages != null && session.selectedPackages.contains(packageName)) {
+                return REASON_SESSION;
+            }
+        }
+        if (isScheduleActive(context)) {
+            if (isProStrictModeActive(context)) {
+                if (!getStrictExemptPackages(context).contains(packageName)
+                    && !getStrictStudyAllowlist(context).contains(packageName)) {
+                    return REASON_SCHEDULE;
+                }
+            } else if (getSelectedPackages(context).contains(packageName)) {
+                return REASON_SCHEDULE;
+            }
+        }
+        if (isUsageLimitBlockingNow(context) && getSelectedPackages(context).contains(packageName)) {
+            return REASON_USAGE_LIMIT;
+        }
+        return REASON_NONE;
     }
 
     public static boolean isPackageSelected(Context context, String packageName) {
@@ -1095,18 +1162,43 @@ public final class StudyModeManager {
             return "App blocking paused · required permission is off";
         }
         StudyModeSessionStore.Session session = sessionStore(context).getActiveSession(context);
-        if (session == null) return "Scheduled focus is active";
-        long elapsed = Math.max(0L, session.elapsedSeconds);
-        if (session.durationSeconds > 0) {
-            long remaining = Math.max(0L, session.durationSeconds - elapsed);
-            return "Focus session · " + formatDuration(remaining) + " remaining";
+        if (session != null) {
+            long elapsed = Math.max(0L, session.elapsedSeconds);
+            if (session.durationSeconds > 0) {
+                long remaining = Math.max(0L, session.durationSeconds - elapsed);
+                return "Focus session · " + formatDuration(remaining) + " remaining";
+            }
+            return "Focus session · " + formatDuration(elapsed) + " elapsed";
         }
-        return "Focus session · " + formatDuration(elapsed) + " elapsed";
+        if (isScheduleActive(context)) return "Scheduled focus is active";
+        if (isUsageLimitBlockingNow(context)) {
+            long lockUntil = getUsageLimitLockUntilMs(context);
+            return lockUntil > 0L
+                ? "Daily limit reached · locked until "
+                    + android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(lockUntil))
+                : "Daily limit reached";
+        }
+        if (isUsageLimitUnlockActive(context)) {
+            long remSeconds = Math.max(0L, (getUsageLimitUnlockUntilMs(context) - System.currentTimeMillis()) / 1000L);
+            return "Daily limit unlocked · " + formatDuration(remSeconds) + " left";
+        }
+        if (isUsageLimitEnforced(context)) {
+            long limitMs = StudyModeLimitPolicy.dailyLimitMillis(getUsageLimitDailyMinutes(context));
+            long usedMs = getUsageLimitTodayUsageMs(context);
+            long remMin = Math.max(0L, Math.round(Math.max(0L, limitMs - usedMs) / 60_000d));
+            return "Daily limit monitoring · " + remMin + "m left today";
+        }
+        return "Scheduled focus is active";
     }
 
     public static String getSessionNotificationTitle(Context context) {
         StudyModeSessionStore.Session session = sessionStore(context).getActiveSession(context);
-        if (session == null) return "Study Mode is active";
+        if (session == null) {
+            if (!isScheduleActive(context) && isUsageLimitEnforced(context)) {
+                return "Daily Limit active";
+            }
+            return "Study Mode is active";
+        }
         String label = session.type == null ? "Study" : session.type;
         return "Study Mode · " + label.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
             + label.substring(1);
@@ -1220,7 +1312,7 @@ public final class StudyModeManager {
         String recoveryReason = reason == null || reason.trim().isEmpty() ? "unspecified" : reason;
 
         if (!hasAccessibilityDisclosureConsent(app) || !shouldEnforceNow(app)
-            || getEnforcedPackages(app).isEmpty()) {
+            || (!isUsageLimitEnforced(app) && getEnforcedPackages(app).isEmpty())) {
             cancelFocusServiceRecoveryAlarm(app);
             return false;
         }
@@ -1313,7 +1405,7 @@ public final class StudyModeManager {
         Context app = context.getApplicationContext();
         cancelFocusServiceRecoveryAlarm(app);
         logStudyModeDiagnostic(app, "PROCESS_RECOVERY_STARTED", "exact_alarm_callback");
-        if (!shouldEnforceNow(app) || getEnforcedPackages(app).isEmpty()) {
+        if (!shouldEnforceNow(app) || (!isUsageLimitEnforced(app) && getEnforcedPackages(app).isEmpty())) {
             logStudyModeDiagnostic(app, "PROCESS_RECOVERY_FAILED", "exact_alarm_session_no_longer_active");
             return;
         }
@@ -1329,6 +1421,7 @@ public final class StudyModeManager {
     public static synchronized void reconcile(Context context) {
         Context app = context.getApplicationContext();
         expireSessionIfNeeded(app);
+        expireUsageLimitStateIfNeeded(app);
 
         boolean scheduleEnabled = isEnabled(app);
         boolean scheduleValid = scheduleEnabled && isScheduleValid(app) && !getSelectedPackages(app).isEmpty();
@@ -1340,6 +1433,10 @@ public final class StudyModeManager {
         if (activeSession != null) scheduleSessionExpiry(app);
         else cancelSessionExpiry(app);
 
+        boolean usageLimitEnforced = isUsageLimitEnforced(app);
+        if (usageLimitEnforced) scheduleLimitBoundaryAlarm(app);
+        else cancelLimitBoundaryAlarm(app);
+
         List<String> packages;
         try {
             packages = isPolicyOwner(app) ? getPolicyEnforcedPackages(app) : getEnforcedPackages(app);
@@ -1349,28 +1446,29 @@ public final class StudyModeManager {
                 strictInventoryFailure.getClass().getSimpleName());
             return;
         }
-        boolean active = shouldEnforceNow(app)
+        boolean suspendActive = shouldEnforceNow(app)
             && (isProStrictModeActive(app) || !packages.isEmpty());
+        boolean active = suspendActive || usageLimitEnforced;
 
         if (!active || StudyModeFocusService.isRunning() || StudyModeFocusService.isStarting()) {
             cancelFocusServiceRecoveryAlarm(app);
         }
 
         if (isPolicyOwner(app)) {
-            if (!hasExactAlarmPermission(app) && active) {
+            if (!hasExactAlarmPermission(app) && suspendActive) {
                 boolean released = releaseSuspendedPackages(app);
                 stopFocusShield(app);
                 setLastState(app, released ? "exact_alarm_required" : "policy_failed");
                 return;
             }
-            boolean success = applyPackageSuspension(app, packages, active);
+            boolean success = applyPackageSuspension(app, packages, suspendActive);
             if (!active && success) {
                 stopFocusShield(app);
                 setLastState(app, scheduleEnabled ? "waiting_for_schedule" : "disabled");
             } else if (active && success) {
                 // DevicePolicyManager keeps the selected packages suspended independently
                 // of the foreground notification/service process.
-                if (activeSession != null) {
+                if (activeSession != null || usageLimitEnforced) {
                     if ((!StudyModeFocusService.isRunning() || StudyModeFocusService.isStopping())
                         && !StudyModeFocusService.isStarting()) {
                         StudyModeFocusService.markStarting();
@@ -1379,7 +1477,7 @@ public final class StudyModeManager {
                 } else {
                     stopFocusShield(app);
                 }
-                setLastState(app, "system_suspension");
+                setLastState(app, suspendActive ? "system_suspension" : "usage_limit_monitoring");
             }
             return;
         }
@@ -1734,14 +1832,16 @@ public final class StudyModeManager {
         boolean sessionActive = activeSession != null;
         boolean proEnabled = isProEnabled(context);
         boolean proActive = isProStrictModeActive(context);
-        boolean active = shouldEnforceNow(context) && (proActive || !enforcedPackages.isEmpty());
+        boolean usageLimitEnforced = isUsageLimitEnforced(context);
+        boolean suspendActive = shouldEnforceNow(context) && (proActive || !enforcedPackages.isEmpty());
+        boolean active = suspendActive || usageLimitEnforced;
         boolean policyOwner = isPolicyOwner(context);
         boolean usageGranted = hasUsageAccess(context);
         boolean overlayGranted = hasOverlayPermission(context);
         boolean accessibilityMonitoringReady = accessibilityEnabled && accessibilityConsent
             && accessibilitySnapshotReady;
         boolean usageLookupFailed = StudyModeFocusService.hasForegroundLookupFailure();
-        if (!enabled && !sessionActive) {
+        if (!enabled && !sessionActive && !usageLimitEnforced) {
             if (!"policy_failed".equals(state) && !"policy_unavailable".equals(state)) state = "disabled";
         } else if (!active) {
             state = enabled ? "waiting_for_schedule" : "session_inactive";
@@ -1749,6 +1849,7 @@ public final class StudyModeManager {
             state = "exact_alarm_required";
         } else if (policyOwner) {
             if (!strictInventoryAvailable) state = "policy_failed";
+            else if (!suspendActive && usageLimitEnforced) state = "usage_limit_monitoring";
             else if ((policyPackages.isEmpty() && proActive) || (!policyPackages.isEmpty() && suspended.containsAll(policyPackages))) state = "system_suspension";
             else if (!suspended.isEmpty()) state = "partial_suspension";
             else if (!"policy_unavailable".equals(state)) state = "policy_failed";
@@ -1802,7 +1903,630 @@ public final class StudyModeManager {
         result.put("appliedPackages", appliedArray);
         result.put("suspendedPackages", suspendedArray);
         result.put("exactAlarmFallback", exactFallback);
+        result.put("usageLimit", getUsageLimitStatusJson(context));
+        result.put("nfc", getNfcStatus(context));
+        result.put("usageLimitActive", isUsageLimitBlockingNow(context));
         return result;
+    }
+
+    // ===================== Daily Usage Limit & NFC Key =====================
+
+    public static boolean isUsageLimitEnabled(Context context) {
+        return context != null && prefs(context).getBoolean(KEY_USAGE_LIMIT_ENABLED, false);
+    }
+
+    public static int getUsageLimitDailyMinutes(Context context) {
+        int raw = prefs(context).getInt(KEY_USAGE_LIMIT_DAILY_MINUTES, StudyModeLimitPolicy.DEFAULT_DAILY_LIMIT_MINUTES);
+        return StudyModeLimitPolicy.sanitizeDailyLimitMinutes(raw);
+    }
+
+    public static boolean isPauseBeforeOpenEnabled(Context context) {
+        return context == null || prefs(context).getBoolean(KEY_PAUSE_BEFORE_OPEN_ENABLED, true);
+    }
+
+    public static int getUsageLimitUnlockWindowMinutes(Context context) {
+        int raw = prefs(context).getInt(
+            KEY_USAGE_LIMIT_UNLOCK_WINDOW_MINUTES, StudyModeLimitPolicy.DEFAULT_UNLOCK_WINDOW_MINUTES);
+        return StudyModeLimitPolicy.sanitizeUnlockWindowMinutes(raw);
+    }
+
+    public static boolean isUsageLimitOnboardingDone(Context context) {
+        return context != null && prefs(context).getBoolean(KEY_USAGE_LIMIT_ONBOARDING_DONE, false);
+    }
+
+    public static int getUsageLimitBaselineMinutes(Context context) {
+        return context == null ? 0 : Math.max(0, prefs(context).getInt(KEY_USAGE_LIMIT_BASELINE_MINUTES, 0));
+    }
+
+    public static long getUsageLimitLockUntilMs(Context context) {
+        if (context == null) return 0L;
+        SharedPreferences p = prefs(context);
+        long until = p.getLong(KEY_USAGE_LIMIT_LOCK_UNTIL_MS, 0L);
+        String dayKey = p.getString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, "");
+        return StudyModeLimitPolicy.isLockActive(until, dayKey, System.currentTimeMillis(), TimeZone.getDefault())
+            ? until : 0L;
+    }
+
+    public static long getUsageLimitUnlockUntilMs(Context context) {
+        if (context == null) return 0L;
+        SharedPreferences p = prefs(context);
+        long lockUntil = p.getLong(KEY_USAGE_LIMIT_LOCK_UNTIL_MS, 0L);
+        long unlockUntil = p.getLong(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS, 0L);
+        String dayKey = p.getString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, "");
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        if (!StudyModeLimitPolicy.isLockActive(lockUntil, dayKey, now, zone)) return 0L;
+        return StudyModeLimitPolicy.isUnlockActive(unlockUntil, dayKey, now, zone) ? unlockUntil : 0L;
+    }
+
+    public static boolean isUsageLimitLocked(Context context) {
+        return isUsageLimitEnabled(context) && getUsageLimitLockUntilMs(context) > 0L;
+    }
+
+    public static boolean isUsageLimitUnlockActive(Context context) {
+        return isUsageLimitLocked(context) && getUsageLimitUnlockUntilMs(context) > 0L;
+    }
+
+    public static boolean isUsageLimitEnforced(Context context) {
+        return context != null && isUsageLimitEnabled(context) && !getSelectedPackages(context).isEmpty();
+    }
+
+    public static boolean isUsageLimitBlockingNow(Context context) {
+        return isUsageLimitEnforced(context) && isUsageLimitLocked(context) && !isUsageLimitUnlockActive(context);
+    }
+
+    public static long getUsageLimitTodayUsageMs(Context context) {
+        if (context == null) return 0L;
+        SharedPreferences p = prefs(context);
+        String todayKey = StudyModeLimitPolicy.localDayKey(System.currentTimeMillis(), TimeZone.getDefault());
+        String snapDay = p.getString(KEY_USAGE_LIMIT_SNAPSHOT_DAY_KEY, "");
+        if (!todayKey.equals(snapDay)) return 0L;
+        return Math.max(0L, p.getLong(KEY_USAGE_LIMIT_SNAPSHOT_USAGE_MS, 0L));
+    }
+
+    public static synchronized void setUsageLimitConfig(
+        Context context,
+        boolean enabled,
+        int dailyMinutes,
+        boolean pauseBeforeOpenEnabled,
+        int unlockWindowMinutes
+    ) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        if (!StudyModeLimitPolicy.isValidDailyLimitMinutes(dailyMinutes)) {
+            throw new IllegalArgumentException("Daily limit must be between 15 and 720 minutes in 5-minute steps.");
+        }
+        if (!StudyModeLimitPolicy.isValidUnlockWindowMinutes(unlockWindowMinutes)) {
+            throw new IllegalArgumentException("Choose a valid unlock window.");
+        }
+        if (enabled && getSelectedPackages(context).isEmpty()) {
+            throw new IllegalArgumentException("Select at least one Blocked App before enabling Daily Limit.");
+        }
+        SharedPreferences p = prefs(context);
+        SharedPreferences.Editor editor = p.edit()
+            .putBoolean(KEY_USAGE_LIMIT_ENABLED, enabled)
+            .putInt(KEY_USAGE_LIMIT_DAILY_MINUTES, dailyMinutes)
+            .putBoolean(KEY_PAUSE_BEFORE_OPEN_ENABLED, pauseBeforeOpenEnabled)
+            .putInt(KEY_USAGE_LIMIT_UNLOCK_WINDOW_MINUTES, unlockWindowMinutes);
+        if (!enabled) {
+            editor.remove(KEY_USAGE_LIMIT_LOCK_UNTIL_MS)
+                .remove(KEY_USAGE_LIMIT_LOCK_DAY_KEY)
+                .remove(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS);
+            StudyModeNotificationCenter.cancelLimitNotifications(context);
+        }
+        if (!editor.commit()) {
+            throw new IllegalStateException("Daily Limit settings could not be saved locally.");
+        }
+        if (enabled && hasUsageAccess(context)) {
+            evaluateAndApplyUsageLimit(context, queryTodayUsageLimitMs(context, System.currentTimeMillis(), null, 0L),
+                System.currentTimeMillis());
+        }
+        StudyModeFocusService.onUsageLimitSettingsChanged(context);
+        reconcile(context);
+    }
+
+    public static synchronized void completeLimitOnboarding(
+        Context context,
+        int dailyMinutes,
+        boolean pauseBeforeOpenEnabled,
+        int baselineMinutes
+    ) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        if (!StudyModeLimitPolicy.isValidDailyLimitMinutes(dailyMinutes)) {
+            throw new IllegalArgumentException("Daily limit must be between 15 and 720 minutes in 5-minute steps.");
+        }
+        SharedPreferences.Editor editor = prefs(context).edit()
+            .putBoolean(KEY_USAGE_LIMIT_ONBOARDING_DONE, true)
+            .putInt(KEY_USAGE_LIMIT_DAILY_MINUTES, dailyMinutes)
+            .putBoolean(KEY_PAUSE_BEFORE_OPEN_ENABLED, pauseBeforeOpenEnabled)
+            .putInt(KEY_USAGE_LIMIT_BASELINE_MINUTES, Math.max(0, baselineMinutes));
+        if (!editor.commit()) {
+            throw new IllegalStateException("Daily Limit onboarding state could not be saved.");
+        }
+        StudyModeFocusService.onUsageLimitSettingsChanged(context);
+        reconcile(context);
+    }
+
+    public static synchronized boolean expireUsageLimitStateIfNeeded(Context context) {
+        if (context == null) return false;
+        SharedPreferences p = prefs(context);
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        String todayKey = StudyModeLimitPolicy.localDayKey(now, zone);
+        long lockUntil = p.getLong(KEY_USAGE_LIMIT_LOCK_UNTIL_MS, 0L);
+        String lockDayKey = p.getString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, "");
+        long unlockUntil = p.getLong(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS, 0L);
+        boolean changed = false;
+        SharedPreferences.Editor editor = p.edit();
+
+        if (lockUntil > 0L && !StudyModeLimitPolicy.isLockActive(lockUntil, lockDayKey, now, zone)) {
+            editor.remove(KEY_USAGE_LIMIT_LOCK_UNTIL_MS)
+                .remove(KEY_USAGE_LIMIT_LOCK_DAY_KEY)
+                .remove(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS);
+            StudyModeNotificationCenter.cancelLimitNotifications(context);
+            changed = true;
+        } else if (unlockUntil > 0L && !StudyModeLimitPolicy.isUnlockActive(unlockUntil, lockDayKey, now, zone)) {
+            editor.remove(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS);
+            changed = true;
+        }
+        String snapDay = p.getString(KEY_USAGE_LIMIT_SNAPSHOT_DAY_KEY, "");
+        if (!snapDay.isEmpty() && !todayKey.equals(snapDay)) {
+            editor.putLong(KEY_USAGE_LIMIT_SNAPSHOT_USAGE_MS, 0L)
+                .putString(KEY_USAGE_LIMIT_SNAPSHOT_DAY_KEY, todayKey)
+                .putLong(KEY_USAGE_LIMIT_SNAPSHOT_AT_MS, now);
+            changed = true;
+        }
+        if (changed) editor.commit();
+        return changed;
+    }
+
+    public static synchronized void startUsageLimitLock(Context context, long lockUntilMs, String dayKey) {
+        if (context == null || lockUntilMs <= 0L) return;
+        prefs(context).edit()
+            .putLong(KEY_USAGE_LIMIT_LOCK_UNTIL_MS, lockUntilMs)
+            .putString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, dayKey)
+            .remove(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS)
+            .commit();
+        scheduleLimitBoundaryAlarm(context);
+        StudyModeNotificationCenter.showLimitLocked(context, getUsageLimitDailyMinutes(context), lockUntilMs);
+    }
+
+    public static synchronized void grantUsageLimitUnlock(Context context, String source) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        if (!"nfc".equals(source) && !"challenge".equals(source)) {
+            throw new IllegalArgumentException("Unsupported unlock source.");
+        }
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        long lockUntil = getUsageLimitLockUntilMs(context);
+        String lockDayKey = prefs(context).getString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, "");
+        if (lockUntil <= now) return;
+        int windowMinutes = getUsageLimitUnlockWindowMinutes(context);
+        long unlockUntil = StudyModeLimitPolicy.computeUnlockUntilMs(windowMinutes, lockUntil, now, zone);
+        prefs(context).edit()
+            .putLong(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS, unlockUntil)
+            .putString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, lockDayKey.isEmpty() ? StudyModeLimitPolicy.localDayKey(now, zone) : lockDayKey)
+            .commit();
+        StudyModeNotificationCenter.showUnlocked(context, windowMinutes);
+        StudyModeFocusService.onUsageLimitSettingsChanged(context);
+        reconcile(context);
+    }
+
+    public static synchronized StudyModeLimitPolicy.Evaluation evaluateAndApplyUsageLimit(
+        Context context,
+        long todayUsageMs,
+        long nowMs
+    ) {
+        SharedPreferences p = prefs(context);
+        TimeZone zone = TimeZone.getDefault();
+        String todayKey = StudyModeLimitPolicy.localDayKey(nowMs, zone);
+        boolean sent10 = todayKey.equals(p.getString(KEY_USAGE_LIMIT_HEADS_UP_10_DAY_KEY, ""));
+        boolean sent2 = todayKey.equals(p.getString(KEY_USAGE_LIMIT_HEADS_UP_2_DAY_KEY, ""));
+
+        p.edit()
+            .putLong(KEY_USAGE_LIMIT_SNAPSHOT_USAGE_MS, Math.max(0L, todayUsageMs))
+            .putString(KEY_USAGE_LIMIT_SNAPSHOT_DAY_KEY, todayKey)
+            .putLong(KEY_USAGE_LIMIT_SNAPSHOT_AT_MS, nowMs)
+            .commit();
+
+        StudyModeLimitPolicy.Evaluation eval = StudyModeLimitPolicy.evaluate(
+            isUsageLimitEnabled(context),
+            getUsageLimitDailyMinutes(context),
+            todayUsageMs,
+            p.getLong(KEY_USAGE_LIMIT_LOCK_UNTIL_MS, 0L),
+            p.getString(KEY_USAGE_LIMIT_LOCK_DAY_KEY, ""),
+            p.getLong(KEY_USAGE_LIMIT_UNLOCK_UNTIL_MS, 0L),
+            sent10,
+            sent2,
+            nowMs,
+            zone
+        );
+
+        if (eval.shouldStartLock) {
+            startUsageLimitLock(context, eval.lockUntilMs, eval.dayKey);
+        } else if (eval.headsUpThresholdMinutes == 2) {
+            p.edit().putString(KEY_USAGE_LIMIT_HEADS_UP_2_DAY_KEY, eval.dayKey).commit();
+            StudyModeNotificationCenter.showLimitHeadsUp(context, 2, eval.todayUsageMs, eval.limitMs);
+        } else if (eval.headsUpThresholdMinutes == 10) {
+            p.edit().putString(KEY_USAGE_LIMIT_HEADS_UP_10_DAY_KEY, eval.dayKey).commit();
+            StudyModeNotificationCenter.showLimitHeadsUp(context, 10, eval.todayUsageMs, eval.limitMs);
+        }
+        return eval;
+    }
+
+    public static Map<String, Long> queryTodayPackageTotals(
+        Context context,
+        long nowWallMs,
+        String livePackage,
+        long liveSinceWallMs
+    ) {
+        Map<String, Long> totals = new HashMap<>();
+        if (context == null || !hasUsageAccess(context)) return totals;
+        TimeZone zone = TimeZone.getDefault();
+        long dayStartMs = StudyModeLimitPolicy.dayStartMillis(nowWallMs, zone);
+        long eventsStartMs = dayStartMs - 24L * 60L * 60L * 1000L;
+        UsageStatsManager usageManager = (UsageStatsManager) context.getSystemService(Context.USAGE_STATS_SERVICE);
+        if (usageManager == null) return totals;
+
+        ArrayList<StudyModeDayUsage.Event> events = new ArrayList<>();
+        int mappedEvents = 0;
+        try {
+            UsageEvents stream = usageManager.queryEvents(eventsStartMs, nowWallMs);
+            if (stream != null) {
+                UsageEvents.Event event = new UsageEvents.Event();
+                while (stream.hasNextEvent()) {
+                    stream.getNextEvent(event);
+                    int rawType = event.getEventType();
+                    int mappedType = -1;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        if (rawType == UsageEvents.Event.ACTIVITY_RESUMED) mappedType = StudyModeDayUsage.ACTIVITY_RESUMED;
+                        else if (rawType == UsageEvents.Event.ACTIVITY_PAUSED) mappedType = StudyModeDayUsage.ACTIVITY_PAUSED;
+                    } else {
+                        if (rawType == UsageEvents.Event.MOVE_TO_FOREGROUND) mappedType = StudyModeDayUsage.MOVE_TO_FOREGROUND;
+                        else if (rawType == UsageEvents.Event.MOVE_TO_BACKGROUND) mappedType = StudyModeDayUsage.MOVE_TO_BACKGROUND;
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        if (rawType == UsageEvents.Event.SCREEN_NON_INTERACTIVE) mappedType = StudyModeDayUsage.SCREEN_NON_INTERACTIVE;
+                        else if (rawType == UsageEvents.Event.KEYGUARD_SHOWN) mappedType = StudyModeDayUsage.KEYGUARD_SHOWN;
+                        else if (rawType == UsageEvents.Event.DEVICE_SHUTDOWN) mappedType = StudyModeDayUsage.DEVICE_SHUTDOWN;
+                    }
+                    if (mappedType >= 0) {
+                        events.add(new StudyModeDayUsage.Event(
+                            event.getTimeStamp(), event.getPackageName(), event.getClassName(), mappedType));
+                        mappedEvents++;
+                    }
+                }
+            }
+        } catch (RuntimeException unavailable) {
+            events.clear();
+            mappedEvents = 0;
+        }
+
+        if (mappedEvents > 0) {
+            StudyModeDayUsage.Result result = StudyModeDayUsage.aggregate(dayStartMs, nowWallMs, zone, events);
+            if (livePackage != null && !livePackage.isEmpty()
+                && !result.isPackageActiveAtEnd(livePackage)
+                && liveSinceWallMs > 0L && liveSinceWallMs <= nowWallMs) {
+                events.add(new StudyModeDayUsage.Event(
+                    Math.max(dayStartMs, liveSinceWallMs),
+                    livePackage,
+                    "__limit_live_session__",
+                    StudyModeDayUsage.ACTIVITY_RESUMED
+                ));
+                result = StudyModeDayUsage.aggregate(dayStartMs, nowWallMs, zone, events);
+            }
+            totals.putAll(result.totals());
+            return totals;
+        }
+
+        try {
+            List<UsageStats> daily = usageManager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY, dayStartMs, nowWallMs);
+            if (daily != null) {
+                for (UsageStats stats : daily) {
+                    if (stats == null || stats.getPackageName() == null) continue;
+                    long fg = Math.max(0L, stats.getTotalTimeInForeground());
+                    if (fg <= 0L) continue;
+                    String pkg = stats.getPackageName();
+                    Long prev = totals.get(pkg);
+                    long base = prev == null ? 0L : prev;
+                    totals.put(pkg, fg > Long.MAX_VALUE - base ? Long.MAX_VALUE : base + fg);
+                }
+            }
+        } catch (RuntimeException ignored) {}
+        return totals;
+    }
+
+    public static long queryTodayUsageLimitMs(
+        Context context,
+        long nowWallMs,
+        String livePackage,
+        long liveSinceWallMs
+    ) {
+        if (context == null || !hasUsageAccess(context)) return getUsageLimitTodayUsageMs(context);
+        List<String> selected = getSelectedPackages(context);
+        if (selected.isEmpty()) return 0L;
+        long dayStartMs = StudyModeLimitPolicy.dayStartMillis(nowWallMs, TimeZone.getDefault());
+        Map<String, Long> totals = queryTodayPackageTotals(context, nowWallMs, livePackage, liveSinceWallMs);
+        return StudyModeUsageQuota.sumSelectedUsageFromTotals(totals, selected, dayStartMs, nowWallMs);
+    }
+
+    public static JSObject refreshUsageLimit(Context context) {
+        long now = System.currentTimeMillis();
+        if (context != null && hasUsageAccess(context)) {
+            long usageMs = queryTodayUsageLimitMs(context, now, null, 0L);
+            StudyModeLimitPolicy.Evaluation eval = evaluateAndApplyUsageLimit(context, usageMs, now);
+            if (eval.shouldStartLock) {
+                reconcile(context);
+            }
+        }
+        return getUsageLimitStatusJson(context);
+    }
+
+    public static JSObject queryUsageBaseline(Context context) {
+        JSObject out = new JSObject();
+        JSArray appsArray = new JSArray();
+        if (context == null || !hasUsageAccess(context)) {
+            out.put("todayTotalMs", 0L);
+            out.put("requiresUsageAccess", true);
+            out.put("apps", appsArray);
+            return out;
+        }
+        long now = System.currentTimeMillis();
+        long dayStartMs = StudyModeLimitPolicy.dayStartMillis(now, TimeZone.getDefault());
+        Map<String, Long> totals = queryTodayPackageTotals(context, now, null, 0L);
+        List<String> selected = getSelectedPackages(context);
+        StudyModeUsageQuota.Baseline baseline = StudyModeUsageQuota.buildBaseline(
+            totals, selected, dayStartMs, now, 12);
+        PackageManager pm = context.getPackageManager();
+        for (StudyModeUsageQuota.AppUsageEntry entry : baseline.apps) {
+            String label = entry.packageName;
+            try {
+                CharSequence resolved = pm.getApplicationLabel(pm.getApplicationInfo(entry.packageName, 0));
+                if (resolved != null && resolved.length() > 0) label = resolved.toString();
+            } catch (Exception ignored) {}
+            JSObject item = new JSObject();
+            item.put("packageName", entry.packageName);
+            item.put("label", label);
+            item.put("usageMs", entry.usageMs);
+            appsArray.put(item);
+        }
+        out.put("todayTotalMs", baseline.totalMs);
+        out.put("requiresUsageAccess", false);
+        out.put("apps", appsArray);
+        return out;
+    }
+
+    public static JSObject getUsageLimitStatusJson(Context context) {
+        JSObject json = new JSObject();
+        long now = System.currentTimeMillis();
+        boolean enabled = isUsageLimitEnabled(context);
+        int dailyMinutes = getUsageLimitDailyMinutes(context);
+        long limitMs = StudyModeLimitPolicy.dailyLimitMillis(dailyMinutes);
+        long todayUsageMs = getUsageLimitTodayUsageMs(context);
+        long remainingMs = Math.max(0L, limitMs - todayUsageMs);
+        long lockUntilMs = getUsageLimitLockUntilMs(context);
+        long unlockUntilMs = getUsageLimitUnlockUntilMs(context);
+        boolean locked = enabled && lockUntilMs > now;
+        boolean unlockActive = locked && unlockUntilMs > now;
+        SharedPreferences p = prefs(context);
+        json.put("enabled", enabled);
+        json.put("dailyMinutes", dailyMinutes);
+        json.put("todayUsageMs", todayUsageMs);
+        json.put("limitMs", limitMs);
+        json.put("remainingMs", remainingMs);
+        json.put("locked", locked);
+        json.put("lockUntilMs", locked ? lockUntilMs : 0L);
+        json.put("unlockActive", unlockActive);
+        json.put("unlockUntilMs", unlockActive ? unlockUntilMs : 0L);
+        json.put("unlockWindowMinutes", getUsageLimitUnlockWindowMinutes(context));
+        json.put("pauseBeforeOpenEnabled", isPauseBeforeOpenEnabled(context));
+        json.put("onboardingDone", isUsageLimitOnboardingDone(context));
+        json.put("baselineMinutes", getUsageLimitBaselineMinutes(context));
+        json.put("snapshotAtMs", p.getLong(KEY_USAGE_LIMIT_SNAPSHOT_AT_MS, 0L));
+        json.put("requiresUsageAccess", !hasUsageAccess(context));
+        return json;
+    }
+
+    private static PendingIntent limitBoundaryPendingIntent(Context context) {
+        Intent intent = new Intent(context, StudyModeAlarmReceiver.class);
+        intent.setAction(ACTION_LIMIT_BOUNDARY);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(context, LIMIT_BOUNDARY_ALARM_REQUEST_CODE, intent, flags);
+    }
+
+    private static void scheduleLimitBoundaryAlarm(Context context) {
+        if (context == null || !isUsageLimitEnforced(context)) {
+            cancelLimitBoundaryAlarm(context);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        long trigger = StudyModeLimitPolicy.nextLocalMidnightMillis(now, zone);
+        long unlockUntil = getUsageLimitUnlockUntilMs(context);
+        long lockUntil = getUsageLimitLockUntilMs(context);
+        if (unlockUntil > now && unlockUntil < trigger) trigger = unlockUntil;
+        else if (lockUntil > now && lockUntil < trigger) trigger = lockUntil;
+
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        PendingIntent pending = limitBoundaryPendingIntent(context);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending);
+            }
+        } catch (Exception denied) {
+            try {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private static void cancelLimitBoundaryAlarm(Context context) {
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        PendingIntent pending = limitBoundaryPendingIntent(context);
+        manager.cancel(pending);
+        pending.cancel();
+    }
+
+    public static synchronized void onLimitBoundaryAlarm(Context context) {
+        if (context == null) return;
+        expireUsageLimitStateIfNeeded(context);
+        reconcile(context);
+        StudyModeFocusService.requestImmediateEvaluation();
+    }
+
+    // ---- NFC key configuration (UID hash only) ----
+
+    public static boolean isNfcHardwareAvailable(Context context) {
+        if (context == null) return false;
+        try {
+            PackageManager pm = context.getPackageManager();
+            return pm.hasSystemFeature(PackageManager.FEATURE_NFC)
+                && NfcAdapter.getDefaultAdapter(context) != null;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public static boolean isNfcSystemEnabled(Context context) {
+        if (context == null) return false;
+        try {
+            NfcAdapter adapter = NfcAdapter.getDefaultAdapter(context);
+            return adapter != null && adapter.isEnabled();
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public static boolean isNfcUnlockEnabled(Context context) {
+        return context != null && prefs(context).getBoolean(KEY_NFC_UNLOCK_ENABLED, false);
+    }
+
+    public static String getNfcTagMode(Context context) {
+        if (context == null) return StudyModeNfcTag.TAG_MODE_REGISTERED;
+        return StudyModeNfcTag.sanitizeTagMode(
+            prefs(context).getString(KEY_NFC_TAG_MODE, StudyModeNfcTag.TAG_MODE_REGISTERED));
+    }
+
+    public static boolean hasRegisteredNfcTag(Context context) {
+        if (context == null) return false;
+        SharedPreferences p = prefs(context);
+        return !p.getString(KEY_NFC_TAG_SALT, "").isEmpty()
+            && !p.getString(KEY_NFC_TAG_ID_HASH, "").isEmpty();
+    }
+
+    public static String getMaskedNfcTagId(Context context) {
+        if (context == null) return "";
+        return StudyModeNfcTag.maskHash(prefs(context).getString(KEY_NFC_TAG_ID_HASH, ""));
+    }
+
+    public static synchronized void setNfcConfig(Context context, boolean enabled, String tagMode) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        if (!StudyModeNfcTag.isValidTagMode(tagMode)) {
+            throw new IllegalArgumentException("NFC tag mode must be 'registered' or 'any'.");
+        }
+        if (!prefs(context).edit()
+            .putBoolean(KEY_NFC_UNLOCK_ENABLED, enabled)
+            .putString(KEY_NFC_TAG_MODE, tagMode)
+            .commit()) {
+            throw new IllegalStateException("NFC settings could not be saved locally.");
+        }
+    }
+
+    public static synchronized String registerNfcTag(Context context, String uidHex) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        String normalized = StudyModeNfcTag.normalizeUidHex(uidHex);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Invalid NFC tag ID.");
+        }
+        String salt = StudyModeNfcTag.generateSaltHex();
+        String hash = StudyModeNfcTag.hashUid(salt, normalized);
+        prefs(context).edit()
+            .putBoolean(KEY_NFC_UNLOCK_ENABLED, true)
+            .putString(KEY_NFC_TAG_SALT, salt)
+            .putString(KEY_NFC_TAG_ID_HASH, hash)
+            .putLong(KEY_NFC_REGISTERED_AT_MS, System.currentTimeMillis())
+            .commit();
+        return StudyModeNfcTag.maskHash(hash);
+    }
+
+    public static boolean matchesNfcTag(Context context, String uidHex) {
+        if (context == null) return false;
+        SharedPreferences p = prefs(context);
+        return StudyModeNfcTag.matches(
+            getNfcTagMode(context),
+            p.getString(KEY_NFC_TAG_SALT, ""),
+            p.getString(KEY_NFC_TAG_ID_HASH, ""),
+            uidHex
+        );
+    }
+
+    public static synchronized void clearNfcTag(Context context) {
+        if (context == null) return;
+        prefs(context).edit()
+            .remove(KEY_NFC_TAG_SALT)
+            .remove(KEY_NFC_TAG_ID_HASH)
+            .remove(KEY_NFC_REGISTERED_AT_MS)
+            .commit();
+    }
+
+    public static JSObject getNfcStatus(Context context) {
+        JSObject json = new JSObject();
+        SharedPreferences p = prefs(context);
+        json.put("hardwareAvailable", isNfcHardwareAvailable(context));
+        json.put("systemEnabled", isNfcSystemEnabled(context));
+        json.put("enabled", isNfcUnlockEnabled(context));
+        json.put("tagMode", getNfcTagMode(context));
+        json.put("hasRegisteredTag", hasRegisteredNfcTag(context));
+        json.put("maskedTagId", getMaskedNfcTagId(context));
+        json.put("registeredAtMs", p.getLong(KEY_NFC_REGISTERED_AT_MS, 0L));
+        return json;
+    }
+
+    /** Shared settings Intent resolver used by StudyModePlugin and permission-health notifications. */
+    public static Intent buildPermissionSettingsIntent(Context context, String permission) {
+        if (context == null || permission == null) return null;
+        String pkg = context.getPackageName();
+        switch (permission) {
+            case "usage":
+                return new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            case "overlay":
+                return new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg));
+            case "oemBackground":
+                return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+            case "battery":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    return new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                }
+                return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+            case "notifications":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+                    return intent;
+                }
+                return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+            case "exactAlarm":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    return new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + pkg));
+                }
+                return null;
+            case "dnd":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    return new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                }
+                return null;
+            case "nfc":
+                return new Intent(Settings.ACTION_NFC_SETTINGS);
+            default:
+                return null;
+        }
     }
 
     private static ComponentName getAdminComponent(Context context) {

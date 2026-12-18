@@ -46,12 +46,14 @@ import java.util.Calendar;
 import java.util.TimeZone;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class StudyModeFocusService extends Service {
-    private static final String CHANNEL_ID = "study_mode_focus";
-    private static final int NOTIFICATION_ID = 9528;
+    private static final String CHANNEL_ID = StudyModeNotificationCenter.CHANNEL_FOCUS;
+    private static final int NOTIFICATION_ID = StudyModeNotificationCenter.ID_FOCUS;
     private static final long POLL_INTERVAL_MS = 1000L;
     private static final long INITIAL_EVENT_LOOKBACK_MS = 24L * 60L * 60L * 1000L;
     private static final long EVENT_QUERY_OVERLAP_MS = 5000L;
@@ -149,6 +151,17 @@ public final class StudyModeFocusService extends Service {
     private volatile String activeDiagnosticSessionId = "none";
     private long lastDiagnosticSessionRefreshElapsedMs = 0L;
     private final AtomicLong foregroundDecisionSequence = new AtomicLong(0L);
+    private final ExecutorService quotaExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean quotaQueryInFlight = new AtomicBoolean(false);
+    private volatile long lastQuotaEvalElapsedMs = 0L;
+    private String lastQuotaForegroundPackage = "";
+    private long lastQuotaForegroundSinceWallMs = 0L;
+    private android.view.View pauseView;
+    private TextView pauseCountdownView;
+    private String pausePackage = "";
+    private long pauseShownForDecisionSequence = -1L;
+    private int pauseSecondsRemaining = 0;
+    private Runnable pauseTickRunnable;
 
     public static boolean isRunning() {
         return running;
@@ -396,6 +409,18 @@ public final class StudyModeFocusService extends Service {
         });
     }
 
+    public static void onUsageLimitSettingsChanged(Context context) {
+        StudyModeFocusService service = activeService;
+        if (service == null || !running) return;
+        service.lastQuotaEvalElapsedMs = 0L;
+        service.mainHandler.post(() -> {
+            if (!running || service != activeService) return;
+            service.cancelPause("usage_limit_settings_changed");
+            service.updateOngoingNotification();
+            service.enqueueImmediateEvaluation();
+        });
+    }
+
     public static void requestImmediateEvaluation() {
         StudyModeFocusService service = activeService;
         if (service != null) service.enqueueImmediateEvaluation();
@@ -611,15 +636,7 @@ public final class StudyModeFocusService extends Service {
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-        NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID, "Study Mode Focus Shield", NotificationManager.IMPORTANCE_LOW
-        );
-        channel.setDescription("Ongoing notification while best-effort Focus Shield monitoring is active.");
-        channel.setShowBadge(false);
-        manager.createNotificationChannel(channel);
+        StudyModeNotificationCenter.ensureChannels(this);
     }
 
     private final Runnable monitorRunnable = new Runnable() {
@@ -630,6 +647,10 @@ public final class StudyModeFocusService extends Service {
             lastMonitorHeartbeatElapsedMs = SystemClock.elapsedRealtime();
 
             if (StudyModeManager.completeExpiredSession(StudyModeFocusService.this)) {
+                StudyModeManager.reconcile(StudyModeFocusService.this);
+            }
+            if (StudyModeManager.expireUsageLimitStateIfNeeded(StudyModeFocusService.this)) {
+                lastQuotaEvalElapsedMs = 0L;
                 StudyModeManager.reconcile(StudyModeFocusService.this);
             }
             if (!StudyModeManager.shouldEnforceNow(StudyModeFocusService.this)) {
@@ -682,10 +703,12 @@ public final class StudyModeFocusService extends Service {
                     logStage("PERMISSION_MISSING", "", "", "unavailable", "usage_access_or_overlay_permission");
                 }
                 StudyModeManager.setServiceState(StudyModeFocusService.this, "permission_required");
+                StudyModePermissionHealth.checkAndNotifyIfNeeded(StudyModeFocusService.this, false);
                 mainHandler.post(() -> {
                     if (monitorGenerationAtStart == monitorGeneration
                         && running && invalidation == foregroundDecisionSequence.get()) {
                         dismissScreenTimeIslandImmediately("overlay_permission_missing");
+                        cancelPause("permission_missing");
                         removeShield("permission_missing");
                     }
                 });
@@ -716,6 +739,7 @@ public final class StudyModeFocusService extends Service {
                     if (monitorGenerationAtStart == monitorGeneration
                         && running && invalidation == foregroundDecisionSequence.get()) {
                         dismissScreenTimeIslandImmediately("screen_not_interactive");
+                        cancelPause("screen_not_interactive");
                         removeShield("screen_not_interactive");
                     }
                 });
@@ -771,6 +795,7 @@ public final class StudyModeFocusService extends Service {
 
             boolean shouldShield = StudyModeManager.isPackageRestricted(
                 StudyModeFocusService.this, foreground);
+            maybeEvaluateUsageLimit(foreground, monitorGenerationAtStart);
 
             // If the user enabled Advanced detection, an incomplete window list
             // cannot prove that no blocked split-screen pane exists. Keep any
@@ -800,7 +825,10 @@ public final class StudyModeFocusService extends Service {
             // pause until the current focused package is positively identified.
             boolean selectedStudyApp = activePackage != null
                 && StudyModeManager.isSelectedStudyAppPackage(StudyModeFocusService.this, activePackage);
-            boolean reminderEligible = !StudyModeManager.isProStrictModeActive(StudyModeFocusService.this)
+            boolean scheduleOrSessionActive = StudyModeManager.isScheduleActive(StudyModeFocusService.this)
+                || StudyModeManager.isSessionActive(StudyModeFocusService.this);
+            boolean reminderEligible = scheduleOrSessionActive
+                && !StudyModeManager.isProStrictModeActive(StudyModeFocusService.this)
                 && !shouldShield && activePackage != null
                 && !activePackage.equals(getPackageName())
                 && !selectedStudyApp
@@ -835,7 +863,7 @@ public final class StudyModeFocusService extends Service {
 
             boolean islandEnabled = StudyModeManager.isScreenTimeIslandEnabled(StudyModeFocusService.this);
             boolean phoneCallActive = isPhoneCallActive();
-            boolean islandEligible = islandEnabled && usageAccessAvailable
+            boolean islandEligible = scheduleOrSessionActive && islandEnabled && usageAccessAvailable
                 && StudyModeManager.hasOverlayPermission(StudyModeFocusService.this)
                 && !StudyModeManager.isProStrictModeActive(StudyModeFocusService.this)
                 && !shouldShield && islandPackage != null
@@ -943,8 +971,24 @@ public final class StudyModeFocusService extends Service {
                 if (shouldShield) {
                     dismissScreenTimeIslandImmediately("shield_appeared");
                     if (periodicReminderVisible.get()) suspendPeriodicReminderForBlockedApp();
-                    showShield(decisionPackage, requestId, decisionSequence);
+                    boolean pauseEnabled = StudyModeManager.isPauseBeforeOpenEnabled(StudyModeFocusService.this);
+                    boolean alreadyPausedForDecision = pauseShownForDecisionSequence == decisionSequence;
+                    if (pauseEnabled && !alreadyPausedForDecision
+                        && shieldView == null && popupState == PopupState.IDLE) {
+                        logStage("PAUSE_BEFORE_OPEN_SHOWN", decisionPackage, requestId, "shown", "5s_delay");
+                        showPause(decisionPackage, requestId, decisionSequence);
+                    } else if (pauseView != null && decisionPackage.equals(pausePackage)
+                        && pauseShownForDecisionSequence == decisionSequence) {
+                        // Keep the active 5-second pause countdown visible until it finishes or user taps Stay/Go Back.
+                    } else {
+                        if (!pauseEnabled) {
+                            logStage("PAUSE_BEFORE_OPEN_SKIPPED", decisionPackage, requestId, "skipped", "disabled");
+                        }
+                        cancelPause("showing_shield");
+                        showShield(decisionPackage, requestId, decisionSequence);
+                    }
                 } else {
+                    cancelPause("foreground_not_blocked");
                     removeShield("foreground_not_blocked");
                     if (requestPeriodicReminder || periodicReminderUsage.isReminderPending()) {
                         showPeriodicReminder(reminderTargetPackage, decisionSequence);
@@ -961,6 +1005,210 @@ public final class StudyModeFocusService extends Service {
             if (monitorHandler != null)  scheduleMonitorCycle(POLL_INTERVAL_MS, monitorGenerationAtStart);
         }
     };
+
+    private void maybeEvaluateUsageLimit(String foregroundPackage, long expectedGeneration) {
+        if (!StudyModeManager.isUsageLimitEnabled(this) || !StudyModeManager.hasUsageAccess(this)) {
+            lastQuotaForegroundPackage = "";
+            lastQuotaForegroundSinceWallMs = 0L;
+            return;
+        }
+        long nowWallMs = System.currentTimeMillis();
+        long nowElapsedMs = SystemClock.elapsedRealtime();
+        boolean isTargetForeground = foregroundPackage != null
+            && StudyModeManager.getSelectedPackages(this).contains(foregroundPackage);
+        if (!foregroundPackage.equals(lastQuotaForegroundPackage)) {
+            lastQuotaForegroundPackage = foregroundPackage;
+            lastQuotaForegroundSinceWallMs = isTargetForeground ? nowWallMs : 0L;
+        }
+        if (!StudyModeUsageQuota.shouldEvaluateNow(isTargetForeground, lastQuotaEvalElapsedMs, nowElapsedMs)) {
+            return;
+        }
+        if (!quotaQueryInFlight.compareAndSet(false, true)) return;
+        lastQuotaEvalElapsedMs = nowElapsedMs;
+        final String livePackage = isTargetForeground ? foregroundPackage : null;
+        final long liveSinceWallMs = isTargetForeground ? lastQuotaForegroundSinceWallMs : 0L;
+        try {
+            quotaExecutor.execute(() -> {
+                try {
+                    long usageMs = StudyModeManager.queryTodayUsageLimitMs(
+                        StudyModeFocusService.this, System.currentTimeMillis(), livePackage, liveSinceWallMs);
+                    mainHandler.post(() -> {
+                        if (!running || expectedGeneration != monitorGeneration) return;
+                        StudyModeLimitPolicy.Evaluation eval = StudyModeManager.evaluateAndApplyUsageLimit(
+                            StudyModeFocusService.this, usageMs, System.currentTimeMillis());
+                        if (eval.shouldStartLock) {
+                            StudyModeManager.reconcile(StudyModeFocusService.this);
+                            enqueueImmediateEvaluation();
+                        }
+                    });
+                } catch (RuntimeException ignored) {
+                    // Transient UsageStats errors must not break foreground blocking.
+                } finally {
+                    quotaQueryInFlight.set(false);
+                }
+            });
+        } catch (RuntimeException rejected) {
+            quotaQueryInFlight.set(false);
+        }
+    }
+
+    private void showPause(String packageName, String requestId, long decisionSequence) {
+        cancelPause("replacing_pause");
+        pauseShownForDecisionSequence = decisionSequence;
+        pausePackage = packageName;
+        pauseSecondsRemaining = StudyModeLimitPolicy.PAUSE_BEFORE_OPEN_SECONDS;
+
+        PopupPalette palette = getPopupPalette();
+        LinearLayout stage = new LinearLayout(this);
+        stage.setOrientation(LinearLayout.VERTICAL);
+        stage.setGravity(Gravity.CENTER);
+        stage.setBackgroundColor(palette.scrim);
+        stage.setPadding(dp(20), dp(16), dp(20), dp(16));
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(22), dp(24), dp(22), dp(22));
+        panel.setBackground(roundedGradient(palette.panelTop, palette.panelBottom, palette.border, dp(26)));
+        panel.setElevation(dp(18));
+        int width = Math.min(Math.max(dp(240), getResources().getDisplayMetrics().widthPixels - dp(48)), dp(420));
+        stage.addView(panel, new LinearLayout.LayoutParams(width, -2));
+
+        TextView badge = popupText("PAUSE BEFORE OPEN", 10, palette.accent, Typeface.BOLD, Gravity.CENTER);
+        badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        badge.setBackground(rounded(palette.pill, palette.border, dp(20)));
+        panel.addView(badge, wrapWrap());
+        addGap(panel, 12);
+
+        TextView title = popupText("Opening " + getStudyAppLabel(packageName) + "…",
+            19, palette.text, Typeface.BOLD, Gravity.CENTER);
+        panel.addView(title, matchWrap());
+        addGap(panel, 6);
+
+        TextView hint = popupText("Take a brief breath before continuing.",
+            12, palette.secondaryText, Typeface.NORMAL, Gravity.CENTER);
+        panel.addView(hint, matchWrap());
+        addGap(panel, 14);
+
+        pauseCountdownView = popupText(String.valueOf(pauseSecondsRemaining),
+            44, palette.accent, Typeface.BOLD, Gravity.CENTER);
+        panel.addView(pauseCountdownView, matchWrap());
+        addGap(panel, 16);
+
+        TextView goBackBtn = popupText("Go Back", 13, Color.WHITE, Typeface.BOLD, Gravity.CENTER);
+        goBackBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        goBackBtn.setBackground(rounded(palette.accent, 0, dp(14)));
+        goBackBtn.setClickable(true);
+        goBackBtn.setFocusable(true);
+        goBackBtn.setOnClickListener(view -> {
+            cancelPause("go_back");
+            try {
+                Intent home = new Intent(Intent.ACTION_MAIN);
+                home.addCategory(Intent.CATEGORY_HOME);
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(home);
+            } catch (RuntimeException ignored) {}
+        });
+        panel.addView(goBackBtn, matchWrap());
+        addGap(panel, 8);
+
+        TextView stayBtn = popupText("Stay", 13, palette.text, Typeface.BOLD, Gravity.CENTER);
+        stayBtn.setPadding(dp(16), dp(11), dp(16), dp(11));
+        stayBtn.setBackground(rounded(Color.TRANSPARENT, palette.border, dp(14)));
+        stayBtn.setClickable(true);
+        stayBtn.setFocusable(true);
+        stayBtn.setOnClickListener(view -> {
+            cancelPause("stay_pressed");
+            showShield(packageName, requestId, decisionSequence);
+        });
+        panel.addView(stayBtn, matchWrap());
+
+        try {
+            if (windowManager == null) windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+            if (windowManager == null) throw new IllegalStateException("WindowManager unavailable");
+            int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+            WindowManager.LayoutParams layout = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            );
+            layout.gravity = Gravity.CENTER;
+            layout.setTitle("Math Master Pause Before Open");
+            windowManager.addView(stage, layout);
+            pauseView = stage;
+            pauseTickRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (pauseView != stage || !running) return;
+                    if (decisionSequence != foregroundDecisionSequence.get()) {
+                        cancelPause("stale_decision");
+                        return;
+                    }
+                    pauseSecondsRemaining -= 1;
+                    if (pauseSecondsRemaining <= 0) {
+                        cancelPause("pause_elapsed");
+                        showShield(packageName, requestId, decisionSequence);
+                        return;
+                    }
+                    if (pauseCountdownView != null) {
+                        pauseCountdownView.setText(String.valueOf(pauseSecondsRemaining));
+                    }
+                    mainHandler.postDelayed(this, 1000L);
+                }
+            };
+            mainHandler.postDelayed(pauseTickRunnable, 1000L);
+        } catch (Exception fallback) {
+            cancelPause("pause_add_failed");
+            showShield(packageName, requestId, decisionSequence);
+        }
+    }
+
+    private void cancelPause(String reason) {
+        if (pauseTickRunnable != null) {
+            mainHandler.removeCallbacks(pauseTickRunnable);
+            pauseTickRunnable = null;
+        }
+        android.view.View existing = pauseView;
+        pauseView = null;
+        pauseCountdownView = null;
+        pausePackage = "";
+        if (existing != null) {
+            try {
+                if (windowManager == null) windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+                if (windowManager != null) windowManager.removeViewImmediate(existing);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void launchNfcUnlockFromShield() {
+        try {
+            Intent intent = new Intent(this, StudyModeNfcUnlockActivity.class);
+            intent.putExtra(StudyModeNfcUnlockActivity.EXTRA_MODE, StudyModeNfcUnlockActivity.MODE_UNLOCK);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            removeShield("nfc_unlock_launched");
+        } catch (RuntimeException blocked) {
+            StudyModeNotificationCenter.showNfcUnlockFallbackNotification(this);
+            Toast.makeText(this, "Tap the NFC unlock notification to scan your tag.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void launchMathChallengeFromShield() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("mathmaster://study-mode?unlock=1"));
+            intent.setPackage(getPackageName());
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            removeShield("math_challenge_launched");
+        } catch (RuntimeException unavailable) {
+            Toast.makeText(this, "Open Math Master Study Mode to solve the challenge.", Toast.LENGTH_LONG).show();
+        }
+    }
 
     private static String buildStudyModeLearningDeepLink() {
         return new android.net.Uri.Builder()
@@ -1964,6 +2212,8 @@ public final class StudyModeFocusService extends Service {
 
     private android.view.View buildShieldView(String packageName) {
         PopupPalette palette = getPopupPalette();
+        boolean isUsageLimitReason = StudyModeManager.REASON_USAGE_LIMIT.equals(
+            StudyModeManager.getRestrictionReason(this, packageName));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -2004,7 +2254,9 @@ public final class StudyModeFocusService extends Service {
         activePill.setBackground(rounded(palette.pill, palette.border, dp(30)));
         TextView dot = popupText("●", 9, palette.accent, Typeface.BOLD, Gravity.CENTER);
         activePill.addView(dot, wrapWrap());
-        TextView activeLabel = popupText("STUDY MODE ACTIVE", 10, palette.secondaryText,
+        TextView activeLabel = popupText(
+            isUsageLimitReason ? "DAILY LIMIT REACHED" : "STUDY MODE ACTIVE",
+            10, palette.secondaryText,
             Typeface.BOLD, Gravity.CENTER);
         LinearLayout.LayoutParams activeLabelParams = wrapWrap();
         activeLabelParams.leftMargin = dp(7);
@@ -2021,13 +2273,20 @@ public final class StudyModeFocusService extends Service {
         focusIcon.addView(lock, new LinearLayout.LayoutParams(dp(25), dp(25)));
         panel.addView(focusIcon, new LinearLayout.LayoutParams(dp(46), dp(46)));
 
-        TextView heading = popupText("Stay Focused", 21, palette.text, Typeface.BOLD, Gravity.CENTER);
+        TextView heading = popupText(
+            isUsageLimitReason ? "Daily Limit Reached" : "Stay Focused",
+            21, palette.text, Typeface.BOLD, Gravity.CENTER);
         LinearLayout.LayoutParams headingParams = matchWrap();
         headingParams.topMargin = dp(7);
         panel.addView(heading, headingParams);
 
+        long usedMinutes = Math.round(StudyModeManager.getUsageLimitTodayUsageMs(this) / 60_000d);
+        int limitMinutes = StudyModeManager.getUsageLimitDailyMinutes(this);
+        String bodyCopy = isUsageLimitReason
+            ? "You've used " + usedMinutes + " of " + limitMinutes + " min today. Blocked Apps are locked until 12:00 AM."
+            : "This app is restricted during your study session.";
         TextView description = popupText(
-            "This app is restricted during your study session.",
+            bodyCopy,
             12, palette.secondaryText, Typeface.NORMAL, Gravity.CENTER);
         description.setLineSpacing(dp(2), 1.0f);
         LinearLayout.LayoutParams descriptionParams = matchWrap();
@@ -2062,7 +2321,9 @@ public final class StudyModeFocusService extends Service {
         countdownCard.setPadding(dp(13), dp(9), dp(13), dp(10));
         countdownCard.setBackground(roundedGradient(palette.cardTop, palette.cardBottom,
             palette.cardBorder, dp(16)));
-        TextView timerLabel = popupText("◷  TIME REMAINING", 9, palette.secondaryText,
+        TextView timerLabel = popupText(
+            isUsageLimitReason ? "◷  RESETS IN" : "◷  TIME REMAINING",
+            9, palette.secondaryText,
             Typeface.BOLD, Gravity.CENTER);
         countdownCard.addView(timerLabel, matchWrap());
         remainingTimeView = popupText("—", 25, palette.text, Typeface.BOLD, Gravity.CENTER);
@@ -2076,6 +2337,29 @@ public final class StudyModeFocusService extends Service {
         LinearLayout.LayoutParams untilParams = matchWrap();
         untilParams.topMargin = dp(6);
         panel.addView(sessionEndView, untilParams);
+
+        if (isUsageLimitReason) {
+            addGap(panel, 10);
+            if (StudyModeManager.isNfcHardwareAvailable(this) && StudyModeManager.isNfcUnlockEnabled(this)) {
+                TextView nfcAction = popupText("Unlock with NFC", 12, Color.WHITE, Typeface.BOLD, Gravity.CENTER);
+                nfcAction.setPadding(dp(14), dp(11), dp(14), dp(11));
+                nfcAction.setBackground(rounded(palette.accent, 0, dp(13)));
+                nfcAction.setClickable(true);
+                nfcAction.setFocusable(true);
+                nfcAction.setOnClickListener(view -> launchNfcUnlockFromShield());
+                LinearLayout.LayoutParams actionParams = matchWrap();
+                panel.addView(nfcAction, actionParams);
+                addGap(panel, 7);
+            }
+            TextView challengeAction = popupText("Solve Math Challenge", 12, palette.text, Typeface.BOLD, Gravity.CENTER);
+            challengeAction.setPadding(dp(14), dp(10), dp(14), dp(10));
+            challengeAction.setBackground(rounded(palette.shortcutSurface, palette.border, dp(13)));
+            challengeAction.setClickable(true);
+            challengeAction.setFocusable(true);
+            challengeAction.setOnClickListener(view -> launchMathChallengeFromShield());
+            LinearLayout.LayoutParams challengeParams = matchWrap();
+            panel.addView(challengeAction, challengeParams);
+        }
 
 
         List<String> studyPackages = StudyModeManager.getSelectedStudyAppPackages(this);
@@ -2286,6 +2570,22 @@ public final class StudyModeFocusService extends Service {
 
     private void updateRemainingTime() {
         if (remainingTimeView == null) return;
+        boolean usageLimitOnly = StudyModeManager.REASON_USAGE_LIMIT.equals(
+            StudyModeManager.getRestrictionReason(this, shieldedPackage));
+        if (usageLimitOnly) {
+            long lockUntil = StudyModeManager.getUsageLimitLockUntilMs(this);
+            long remainingSeconds = lockUntil > 0L ? Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L) : 0L;
+            long hours = remainingSeconds / 3600L;
+            long minutes = (remainingSeconds % 3600L) / 60L;
+            long seconds = remainingSeconds % 60L;
+            remainingTimeView.setText(String.format(java.util.Locale.ROOT, "%02dh %02dm %02ds", hours, minutes, seconds));
+            if (sessionEndView != null) {
+                sessionEndView.setText(lockUntil > 0L
+                    ? "Resets at " + DateFormat.getTimeFormat(this).format(new Date(lockUntil))
+                    : "Resets at 12:00 AM");
+            }
+            return;
+        }
         long remainingSeconds = StudyModeManager.getCurrentSessionRemainingSeconds(this);
         if (remainingSeconds < 0L) {
             remainingTimeView.setText("Unlimited");
@@ -2419,6 +2719,8 @@ public final class StudyModeFocusService extends Service {
         if (monitorHandler != null) monitorHandler.removeCallbacksAndMessages(null);
         if (monitorThread != null) monitorThread.quitSafely();
         mainHandler.removeCallbacksAndMessages(null);
+        quotaExecutor.shutdownNow();
+        cancelPause("service_destroyed");
         dismissScreenTimeIslandImmediately("service_destroyed");
         ScreenTimeIslandOverlay preview = previewIslandOverlay;
         previewIslandOverlay = null;

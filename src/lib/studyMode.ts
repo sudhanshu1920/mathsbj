@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { createAsyncCache } from "@/lib/studyModeAppCatalogCache";
+import type { StudyModeDeepLinkAction } from "@/lib/studyModeDeepLink";
 import { getTheme, getMode } from "@/lib/theme";
 import {
   DEFAULT_STUDY_MODE_CONFIG,
@@ -37,6 +38,69 @@ export interface StudyModeSessionOptions {
   shouldEnableDnd: boolean;
 }
 
+export type StudyModeNfcTagMode = "registered" | "any";
+
+export const STUDY_MODE_DAILY_LIMIT_MIN = 15;
+export const STUDY_MODE_DAILY_LIMIT_MAX = 720;
+export const STUDY_MODE_DAILY_LIMIT_STEP = 5;
+export const STUDY_MODE_UNLOCK_WINDOWS = [0, 5, 10, 15, 30] as const;
+
+export interface StudyModeUsageLimitStatus {
+  enabled: boolean;
+  dailyMinutes: number;
+  todayUsageMs: number;
+  limitMs: number;
+  remainingMs: number;
+  locked: boolean;
+  lockUntilMs: number;
+  unlockActive: boolean;
+  unlockUntilMs: number;
+  unlockWindowMinutes: number;
+  pauseBeforeOpenEnabled: boolean;
+  onboardingDone: boolean;
+  baselineMinutes: number;
+  snapshotAtMs: number;
+  requiresUsageAccess: boolean;
+}
+
+export interface StudyModeNfcStatus {
+  hardwareAvailable: boolean;
+  systemEnabled: boolean;
+  enabled: boolean;
+  tagMode: StudyModeNfcTagMode;
+  hasRegisteredTag: boolean;
+  maskedTagId: string;
+  registeredAtMs: number;
+}
+
+export interface StudyModeUsageBaselineApp {
+  packageName: string;
+  label: string;
+  usageMs: number;
+}
+
+export interface StudyModeUsageBaseline {
+  todayTotalMs: number;
+  requiresUsageAccess: boolean;
+  apps: StudyModeUsageBaselineApp[];
+}
+
+export interface StudyModePermissionHealth {
+  healthy: boolean;
+  requiredIssues: string[];
+  recommendedIssues: string[];
+  allIssues: string[];
+  checkedAtMs: number;
+  activeMonitoring: boolean;
+}
+
+export interface StudyModeNfcUnlockResult {
+  action: "unlocked" | "registered" | "cancelled" | "math_challenge";
+  maskedTagId?: string;
+  nfc: StudyModeNfcStatus;
+  usageLimit: StudyModeUsageLimitStatus;
+}
+
 export interface StudyModeStatus {
   config: StudyModeConfig;
   permissions: {
@@ -65,7 +129,20 @@ export interface StudyModeStatus {
   reminderIntervalMinutes?: number;
   screenTimeIslandEnabled?: boolean;
   screenTimeIslandIntervalMinutes?: number;
+  usageLimit?: StudyModeUsageLimitStatus;
+  nfc?: StudyModeNfcStatus;
+  usageLimitActive?: boolean;
 }
+
+export type StudyModePermissionSettingKey =
+  | "usage"
+  | "overlay"
+  | "exactAlarm"
+  | "dnd"
+  | "battery"
+  | "notifications"
+  | "oemBackground"
+  | "nfc";
 
 interface NativeStudyModePlugin {
   getStatus(): Promise<StudyModeStatus>;
@@ -84,14 +161,31 @@ interface NativeStudyModePlugin {
   endSession(options: { sessionId?: string }): Promise<StudyModeStatus>;
   getSessionHistory(): Promise<{ sessions: StudyModeSession[] }>;
   requestNotificationPermission(): Promise<{ enabled: boolean }>;
-  openPermissionSettings(options: {
-    permission: "usage" | "overlay" | "exactAlarm" | "dnd" | "battery" | "notifications" | "oemBackground";
-  }): Promise<void>;
+  openPermissionSettings(options: { permission: StudyModePermissionSettingKey }): Promise<void>;
   showTimePicker(options: {
     title: string;
     hour: number;
     minute: number;
   }): Promise<{ confirmed: boolean; hour?: number; minute?: number }>;
+  setUsageLimit(options: {
+    enabled: boolean;
+    dailyMinutes: number;
+    pauseBeforeOpenEnabled: boolean;
+    unlockWindowMinutes: number;
+  }): Promise<StudyModeStatus>;
+  refreshUsageLimit(): Promise<StudyModeUsageLimitStatus>;
+  getUsageBaseline(): Promise<StudyModeUsageBaseline>;
+  completeLimitOnboarding(options: {
+    dailyMinutes: number;
+    pauseBeforeOpenEnabled: boolean;
+    baselineMinutes: number;
+  }): Promise<StudyModeStatus>;
+  grantLimitUnlock(options: { source: "challenge" }): Promise<StudyModeStatus>;
+  getPermissionHealth(): Promise<StudyModePermissionHealth>;
+  getNfcStatus(): Promise<StudyModeNfcStatus>;
+  setNfcConfig(options: { enabled: boolean; tagMode: StudyModeNfcTagMode }): Promise<StudyModeNfcStatus>;
+  startNfcUnlock(options: { mode: "unlock" | "register" }): Promise<StudyModeNfcUnlockResult>;
+  clearNfcTag(): Promise<StudyModeNfcStatus>;
 }
 
 const NativeStudyMode = registerPlugin<NativeStudyModePlugin>("StudyMode");
@@ -182,6 +276,34 @@ export function initializeStudyMode(): void {
   });
 }
 
+export const DEFAULT_STUDY_MODE_USAGE_LIMIT: StudyModeUsageLimitStatus = {
+  enabled: false,
+  dailyMinutes: 60,
+  todayUsageMs: 0,
+  limitMs: 60 * 60_000,
+  remainingMs: 60 * 60_000,
+  locked: false,
+  lockUntilMs: 0,
+  unlockActive: false,
+  unlockUntilMs: 0,
+  unlockWindowMinutes: 10,
+  pauseBeforeOpenEnabled: true,
+  onboardingDone: false,
+  baselineMinutes: 0,
+  snapshotAtMs: 0,
+  requiresUsageAccess: true,
+};
+
+export const DEFAULT_STUDY_MODE_NFC_STATUS: StudyModeNfcStatus = {
+  hardwareAvailable: false,
+  systemEnabled: false,
+  enabled: false,
+  tagMode: "registered",
+  hasRegisteredTag: false,
+  maskedTagId: "",
+  registeredAtMs: 0,
+};
+
 export async function getStudyModeStatus(): Promise<StudyModeStatus> {
   if (!isStudyModeNative()) {
     return {
@@ -205,6 +327,9 @@ export async function getStudyModeStatus(): Promise<StudyModeStatus> {
       reminderIntervalMinutes: 2,
       screenTimeIslandEnabled: true,
       screenTimeIslandIntervalMinutes: 5,
+      usageLimit: { ...DEFAULT_STUDY_MODE_USAGE_LIMIT },
+      nfc: { ...DEFAULT_STUDY_MODE_NFC_STATUS },
+      usageLimitActive: false,
     };
   }
   return rememberStudyModeSettings(await NativeStudyMode.getStatus());
@@ -313,10 +438,133 @@ export async function requestStudyModeNotificationPermission(): Promise<boolean>
 }
 
 export async function openStudyModePermission(
-  permission: "usage" | "overlay" | "exactAlarm" | "dnd" | "battery" | "notifications" | "oemBackground",
+  permission: StudyModePermissionSettingKey,
 ): Promise<void> {
   if (!isStudyModeNative()) return;
   await NativeStudyMode.openPermissionSettings({ permission });
+}
+
+export async function setStudyModeUsageLimit(options: {
+  enabled: boolean;
+  dailyMinutes: number;
+  pauseBeforeOpenEnabled: boolean;
+  unlockWindowMinutes: number;
+}): Promise<StudyModeStatus> {
+  if (typeof options.enabled !== "boolean" || typeof options.pauseBeforeOpenEnabled !== "boolean") {
+    throw new Error("Daily Limit toggles must be booleans.");
+  }
+  if (
+    !Number.isInteger(options.dailyMinutes)
+    || options.dailyMinutes < STUDY_MODE_DAILY_LIMIT_MIN
+    || options.dailyMinutes > STUDY_MODE_DAILY_LIMIT_MAX
+    || options.dailyMinutes % STUDY_MODE_DAILY_LIMIT_STEP !== 0
+  ) {
+    throw new Error("Daily limit must be between 15 and 720 minutes in 5-minute steps.");
+  }
+  if (!(STUDY_MODE_UNLOCK_WINDOWS as readonly number[]).includes(options.unlockWindowMinutes)) {
+    throw new Error("Choose a valid unlock window.");
+  }
+  if (!isStudyModeNative()) throw new Error("Daily Limit requires the Android app.");
+  return rememberStudyModeSettings(await NativeStudyMode.setUsageLimit(options));
+}
+
+export async function refreshStudyModeUsageLimit(): Promise<StudyModeUsageLimitStatus> {
+  if (!isStudyModeNative()) return { ...DEFAULT_STUDY_MODE_USAGE_LIMIT };
+  return NativeStudyMode.refreshUsageLimit();
+}
+
+export async function getStudyModeUsageBaseline(): Promise<StudyModeUsageBaseline> {
+  if (!isStudyModeNative()) {
+    return { todayTotalMs: 0, requiresUsageAccess: true, apps: [] };
+  }
+  return NativeStudyMode.getUsageBaseline();
+}
+
+export async function completeStudyModeLimitOnboarding(options: {
+  dailyMinutes: number;
+  pauseBeforeOpenEnabled: boolean;
+  baselineMinutes: number;
+}): Promise<StudyModeStatus> {
+  if (
+    !Number.isInteger(options.dailyMinutes)
+    || options.dailyMinutes < STUDY_MODE_DAILY_LIMIT_MIN
+    || options.dailyMinutes > STUDY_MODE_DAILY_LIMIT_MAX
+    || options.dailyMinutes % STUDY_MODE_DAILY_LIMIT_STEP !== 0
+  ) {
+    throw new Error("Daily limit must be between 15 and 720 minutes in 5-minute steps.");
+  }
+  if (!isStudyModeNative()) throw new Error("Daily Limit onboarding requires the Android app.");
+  return rememberStudyModeSettings(await NativeStudyMode.completeLimitOnboarding(options));
+}
+
+export async function grantStudyModeLimitUnlock(): Promise<StudyModeStatus> {
+  if (!isStudyModeNative()) throw new Error("Daily Limit unlock requires the Android app.");
+  return rememberStudyModeSettings(await NativeStudyMode.grantLimitUnlock({ source: "challenge" }));
+}
+
+export async function getStudyModePermissionHealth(): Promise<StudyModePermissionHealth> {
+  if (!isStudyModeNative()) {
+    return {
+      healthy: false,
+      requiredIssues: ["usage", "overlay"],
+      recommendedIssues: [],
+      allIssues: ["usage", "overlay"],
+      checkedAtMs: 0,
+      activeMonitoring: false,
+    };
+  }
+  return NativeStudyMode.getPermissionHealth();
+}
+
+export async function getStudyModeNfcStatus(): Promise<StudyModeNfcStatus> {
+  if (!isStudyModeNative()) return { ...DEFAULT_STUDY_MODE_NFC_STATUS };
+  return NativeStudyMode.getNfcStatus();
+}
+
+export async function setStudyModeNfcConfig(options: {
+  enabled: boolean;
+  tagMode: StudyModeNfcTagMode;
+}): Promise<StudyModeNfcStatus> {
+  if (typeof options.enabled !== "boolean") {
+    throw new Error("NFC enabled state must be a boolean.");
+  }
+  if (options.tagMode !== "registered" && options.tagMode !== "any") {
+    throw new Error("NFC tag mode must be 'registered' or 'any'.");
+  }
+  if (!isStudyModeNative()) throw new Error("NFC unlock requires the Android app.");
+  return NativeStudyMode.setNfcConfig(options);
+}
+
+export async function startStudyModeNfcUnlock(
+  mode: "unlock" | "register" = "unlock",
+): Promise<StudyModeNfcUnlockResult> {
+  if (!isStudyModeNative()) throw new Error("NFC unlock requires the Android app.");
+  return NativeStudyMode.startNfcUnlock({ mode });
+}
+
+export async function clearStudyModeNfcTag(): Promise<StudyModeNfcStatus> {
+  if (!isStudyModeNative()) return { ...DEFAULT_STUDY_MODE_NFC_STATUS };
+  return NativeStudyMode.clearNfcTag();
+}
+
+export const STUDY_MODE_ACTION_EVENT = "mathmaster-study-mode-action";
+let pendingStudyModeAction: StudyModeDeepLinkAction | null = null;
+
+export function dispatchStudyModeDeepLinkAction(action: StudyModeDeepLinkAction): void {
+  pendingStudyModeAction = action;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(STUDY_MODE_ACTION_EVENT, { detail: action }));
+  }
+}
+
+export function peekPendingStudyModeAction(): StudyModeDeepLinkAction | null {
+  return pendingStudyModeAction;
+}
+
+export function consumePendingStudyModeAction(): StudyModeDeepLinkAction | null {
+  const current = pendingStudyModeAction;
+  pendingStudyModeAction = null;
+  return current;
 }
 
 export async function chooseStudyModeTime(

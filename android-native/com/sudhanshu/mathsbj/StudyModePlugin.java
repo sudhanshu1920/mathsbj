@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
@@ -21,6 +22,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -482,63 +484,178 @@ public final class StudyModePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setUsageLimit(PluginCall call) {
+        Object rawEnabled = call.getData().opt("enabled");
+        Object rawMinutes = call.getData().opt("dailyMinutes");
+        Object rawPause = call.getData().opt("pauseBeforeOpenEnabled");
+        Object rawWindow = call.getData().opt("unlockWindowMinutes");
+        if (!(rawEnabled instanceof Boolean) || !(rawMinutes instanceof Number)
+            || !(rawPause instanceof Boolean) || !(rawWindow instanceof Number)) {
+            call.reject("Invalid Daily Limit parameters.");
+            return;
+        }
+        double minutes = ((Number) rawMinutes).doubleValue();
+        double window = ((Number) rawWindow).doubleValue();
+        if (Double.isNaN(minutes) || Double.isInfinite(minutes) || minutes != Math.rint(minutes)
+            || Double.isNaN(window) || Double.isInfinite(window) || window != Math.rint(window)) {
+            call.reject("Daily Limit values must be whole numbers.");
+            return;
+        }
+        try {
+            StudyModeManager.setUsageLimitConfig(
+                getContext(),
+                (Boolean) rawEnabled,
+                (int) minutes,
+                (Boolean) rawPause,
+                (int) window
+            );
+            call.resolve(StudyModeManager.getStatus(getContext()));
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage(), error);
+        } catch (Exception error) {
+            call.reject("Could not save Daily Limit settings.", error);
+        }
+    }
+
+    @PluginMethod
+    public void refreshUsageLimit(PluginCall call) {
+        try {
+            call.resolve(StudyModeManager.refreshUsageLimit(getContext()));
+        } catch (Exception error) {
+            call.reject("Could not refresh Daily Limit usage.", error);
+        }
+    }
+
+    @PluginMethod
+    public void getUsageBaseline(PluginCall call) {
+        try {
+            call.resolve(StudyModeManager.queryUsageBaseline(getContext()));
+        } catch (Exception error) {
+            call.reject("Could not read today's app usage baseline.", error);
+        }
+    }
+
+    @PluginMethod
+    public void completeLimitOnboarding(PluginCall call) {
+        Object rawMinutes = call.getData().opt("dailyMinutes");
+        Object rawPause = call.getData().opt("pauseBeforeOpenEnabled");
+        Object rawBaseline = call.getData().opt("baselineMinutes");
+        if (!(rawMinutes instanceof Number) || !(rawPause instanceof Boolean)) {
+            call.reject("Invalid onboarding parameters.");
+            return;
+        }
+        int baselineMinutes = rawBaseline instanceof Number ? Math.max(0, ((Number) rawBaseline).intValue()) : 0;
+        try {
+            StudyModeManager.completeLimitOnboarding(
+                getContext(),
+                ((Number) rawMinutes).intValue(),
+                (Boolean) rawPause,
+                baselineMinutes
+            );
+            call.resolve(StudyModeManager.getStatus(getContext()));
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage(), error);
+        } catch (Exception error) {
+            call.reject("Could not complete Daily Limit setup.", error);
+        }
+    }
+
+    @PluginMethod
+    public void grantLimitUnlock(PluginCall call) {
+        String source = call.getString("source", "");
+        if (!"challenge".equals(source)) {
+            call.reject("Only Math Challenge unlocks may be granted from the app UI.");
+            return;
+        }
+        try {
+            StudyModeManager.grantUsageLimitUnlock(getContext(), "challenge");
+            call.resolve(StudyModeManager.getStatus(getContext()));
+        } catch (Exception error) {
+            call.reject("Could not unlock Daily Limit.", error);
+        }
+    }
+
+    @PluginMethod
+    public void getPermissionHealth(PluginCall call) {
+        call.resolve(StudyModePermissionHealth.getHealthJson(getContext()));
+    }
+
+    @PluginMethod
+    public void getNfcStatus(PluginCall call) {
+        call.resolve(StudyModeManager.getNfcStatus(getContext()));
+    }
+
+    @PluginMethod
+    public void setNfcConfig(PluginCall call) {
+        Object rawEnabled = call.getData().opt("enabled");
+        String tagMode = call.getString("tagMode", StudyModeNfcTag.TAG_MODE_REGISTERED);
+        if (!(rawEnabled instanceof Boolean)) {
+            call.reject("NFC enabled state must be a boolean.");
+            return;
+        }
+        try {
+            StudyModeManager.setNfcConfig(getContext(), (Boolean) rawEnabled, tagMode);
+            call.resolve(StudyModeManager.getNfcStatus(getContext()));
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage(), error);
+        } catch (Exception error) {
+            call.reject("Could not save NFC settings.", error);
+        }
+    }
+
+    @PluginMethod
+    public void startNfcUnlock(PluginCall call) {
+        String requested = call.getString("mode", StudyModeNfcUnlockActivity.MODE_UNLOCK);
+        String mode = StudyModeNfcUnlockActivity.MODE_REGISTER.equals(requested)
+            ? StudyModeNfcUnlockActivity.MODE_REGISTER
+            : StudyModeNfcUnlockActivity.MODE_UNLOCK;
+        try {
+            Intent intent = new Intent(getContext(), StudyModeNfcUnlockActivity.class);
+            intent.putExtra(StudyModeNfcUnlockActivity.EXTRA_MODE, mode);
+            startActivityForResult(call, intent, "nfcUnlockResult");
+        } catch (Exception error) {
+            call.reject("Unable to launch the NFC scanner.", error);
+        }
+    }
+
+    @ActivityCallback
+    private void nfcUnlockResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject out = new JSObject();
+        Intent data = result == null ? null : result.getData();
+        String action = data == null ? null : data.getStringExtra(StudyModeNfcUnlockActivity.RESULT_ACTION);
+        if (action == null || action.isEmpty()) {
+            action = result != null && result.getResultCode() == android.app.Activity.RESULT_OK
+                ? "unlocked"
+                : "cancelled";
+        }
+        out.put("action", action);
+        if (data != null && data.hasExtra(StudyModeNfcUnlockActivity.RESULT_MASKED_TAG)) {
+            out.put("maskedTagId", data.getStringExtra(StudyModeNfcUnlockActivity.RESULT_MASKED_TAG));
+        }
+        out.put("nfc", StudyModeManager.getNfcStatus(getContext()));
+        out.put("usageLimit", StudyModeManager.getUsageLimitStatusJson(getContext()));
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void clearNfcTag(PluginCall call) {
+        StudyModeManager.clearNfcTag(getContext());
+        call.resolve(StudyModeManager.getNfcStatus(getContext()));
+    }
+
+    @PluginMethod
     public void openPermissionSettings(PluginCall call) {
         String permission = call.getString("permission", "");
-        Intent intent;
-        switch (permission) {
-            case "usage":
-                intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
-                break;
-            case "overlay":
-                intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    android.net.Uri.parse("package:" + getContext().getPackageName()));
-                break;
-            case "oemBackground":
-                // HyperOS exposes Autostart/background controls through OEM
-                // settings that vary by version. Open standard App info and
-                // explain the remaining manual switches in the Study Mode UI.
-                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:" + getContext().getPackageName()));
-                break;
-            case "battery":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    // General settings are user-controlled; do not request the
-                    // policy-restricted REQUEST_IGNORE_BATTERY_OPTIMIZATIONS exemption.
-                    intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
-                } else {
-                    intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:" + getContext().getPackageName()));
-                }
-                break;
-            case "notifications":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
-                } else {
-                    intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:" + getContext().getPackageName()));
-                }
-                break;
-            case "exactAlarm":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        android.net.Uri.parse("package:" + getContext().getPackageName()));
-                } else {
-                    call.resolve();
-                    return;
-                }
-                break;
-            case "dnd":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-                } else {
-                    call.resolve();
-                    return;
-                }
-                break;
-            default:
-                call.reject("Unknown Study Mode permission.");
-                return;
+        if (("exactAlarm".equals(permission) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+            || ("dnd".equals(permission) && Build.VERSION.SDK_INT < Build.VERSION_CODES.M)) {
+            call.resolve();
+            return;
+        }
+        Intent intent = StudyModeManager.buildPermissionSettingsIntent(getContext(), permission);
+        if (intent == null) {
+            call.reject("Unknown Study Mode permission.");
+            return;
         }
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

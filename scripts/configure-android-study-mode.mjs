@@ -21,6 +21,12 @@ const NATIVE_FILES = [
   'StudyModeWindowRegistry.java',
   'StudyModeUsageAccumulator.java',
   'StudyModeDayUsage.java',
+  'StudyModeLimitPolicy.java',
+  'StudyModeUsageQuota.java',
+  'StudyModeNotificationCenter.java',
+  'StudyModePermissionHealth.java',
+  'StudyModeNfcTag.java',
+  'StudyModeNfcUnlockActivity.java',
   'ScreenTimeIslandSpring.java',
   'ScreenTimeIslandMotion.java',
   'ScreenTimeIslandPainter.java',
@@ -47,6 +53,7 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.VIBRATE',
   'android.permission.WAKE_LOCK',
+  'android.permission.NFC',
 ];
 
 function ensureManifestQueries(manifest) {
@@ -95,6 +102,9 @@ function ensurePermissions(manifest) {
   const missing = REQUIRED_PERMISSIONS
     .filter((permission) => !manifest.includes(`android:name="${permission}"`))
     .map((permission) => `    <uses-permission android:name="${permission}" />`);
+  if (!manifest.includes('android:name="android.hardware.nfc"')) {
+    missing.push('    <uses-feature android:name="android.hardware.nfc" android:required="false" />');
+  }
   if (missing.length === 0) return manifest;
   const applicationStart = manifest.indexOf('<application');
   if (applicationStart < 0) throw new Error('AndroidManifest.xml has no <application> element.');
@@ -214,6 +224,16 @@ function ensureStudyModeComponents(manifest) {
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled scheduled focus monitoring and a user-approved app blocking overlay" />
         </service>`,
+    },
+    {
+      marker: 'android:name=".StudyModeNfcUnlockActivity"',
+      xml: `        <activity
+            android:name=".StudyModeNfcUnlockActivity"
+            android:enabled="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />`,
     },
   ];
   const missing = components.filter((component) => !manifest.includes(component.marker));
@@ -360,13 +380,23 @@ function ensureFloatingClockComponents(manifest) {
   const updatedIndex = manifest.indexOf('android:name=".MainActivity"');
   const updatedEnd = manifest.indexOf('</activity>', updatedIndex);
   const activity = manifest.slice(updatedIndex, updatedEnd);
-  if (activity.includes('android:scheme="mathmaster"')) return manifest;
+  if (activity.includes('android:scheme="mathmaster"')) {
+    if (activity.includes('android:host="study-mode"')) return manifest;
+    const learnData = '<data android:scheme="mathmaster" android:host="learn" />';
+    if (!activity.includes(learnData)) return manifest;
+    const patchedActivity = activity.replace(
+      learnData,
+      learnData + '\n                <data android:scheme="mathmaster" android:host="study-mode" />',
+    );
+    return manifest.slice(0, updatedIndex) + patchedActivity + manifest.slice(updatedEnd);
+  }
   const deepLink = `
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mathmaster" android:host="learn" />
+                <data android:scheme="mathmaster" android:host="study-mode" />
             </intent-filter>
         `;
   return manifest.slice(0, updatedEnd) + deepLink + manifest.slice(updatedEnd);

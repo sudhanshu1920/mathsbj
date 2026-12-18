@@ -27,6 +27,7 @@ public class DailyTargetReminderBootReceiver extends BroadcastReceiver {
             MathMasterHomeWidgetProvider.refreshScreenTimeWidgets(context);
             DailyTargetReminderReceiver.scheduleNext(context);
             StudyModeManager.reconcile(context);
+            StudyModePermissionHealth.checkAndNotifyIfNeeded(context, true);
         }
     }
 

@@ -58,7 +58,7 @@ test('configures complete installed-app visibility, native services and Capacito
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const result = await configureAndroidStudyMode(root);
-  assert.equal(result.javaFiles, 23);
+  assert.equal(result.javaFiles, 29);
   assert.equal(result.foregroundMonitoring, 'usage-access-only');
   assert.deepEqual(result.variants, ['universal']);
   assert.equal(result.packageVisibility, 'all-installed-packages');
@@ -79,8 +79,10 @@ test('configures complete installed-app visibility, native services and Capacito
   for (const permission of [
     'QUERY_ALL_PACKAGES', 'PACKAGE_USAGE_STATS', 'SYSTEM_ALERT_WINDOW', 'SCHEDULE_EXACT_ALARM',
     'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'RECEIVE_BOOT_COMPLETED',
-    'ACCESS_NOTIFICATION_POLICY', 'POST_NOTIFICATIONS', 'VIBRATE', 'WAKE_LOCK',
+    'ACCESS_NOTIFICATION_POLICY', 'POST_NOTIFICATIONS', 'VIBRATE', 'WAKE_LOCK', 'NFC',
   ]) assert.match(manifest, new RegExp(`android.permission.${permission}`));
+  assert.match(manifest, /<uses-feature android:name="android\.hardware\.nfc" android:required="false" \/>/);
+  assert.match(manifest, /android:name="\.StudyModeNfcUnlockActivity"[\s\S]*android:exported="false"[\s\S]*android:excludeFromRecents="true"/);
 
   assert.match(manifest, /<queries>[\s\S]*android.intent.action.MAIN[\s\S]*android.intent.category.LAUNCHER[\s\S]*<\/queries>/);
   assert.ok(manifest.includes('android.intent.action.DIAL'));
@@ -91,7 +93,8 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.match(manifest, /FloatingClockService[\s\S]*android:exported="false"[\s\S]*foregroundServiceType="specialUse"[\s\S]*PROPERTY_SPECIAL_USE_FGS_SUBTYPE[\s\S]*floating clock overlay with timer and countdown/);
   assert.match(manifest, /android:name=".FloatingClockAlarmReceiver"[\s\S]*android:exported="false"/);
   assert.match(manifest, /android:name="android.intent.action.VIEW"[\s\S]*android:scheme="mathmaster" android:host="learn"/);
-  assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 12, 'Floating Clock must add only VIBRATE and WAKE_LOCK permissions for countdown alerts.');
+  assert.match(manifest, /android:scheme="mathmaster" android:host="study-mode"/);
+  assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 13, 'Floating Clock adds VIBRATE/WAKE_LOCK and Study Mode NFC adds NFC.');
   assert.doesNotMatch(manifest, /StudyModeAccessibilityService|BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice/);
   await assert.rejects(readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/StudyModeAccessibilityService.java'), 'utf8'), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(root, 'app/src/main/res/xml/study_mode_accessibility.xml'), 'utf8'), { code: 'ENOENT' });

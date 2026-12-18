@@ -9,8 +9,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { StudyModeStatus } from "@/lib/studyMode";
-import { getStudyModePermissionReadiness } from "@/lib/studyModePermissions";
+import type { StudyModePermissionHealth, StudyModeStatus } from "@/lib/studyMode";
+import { getStudyModePermissionIssueLabels, getStudyModePermissionReadiness } from "@/lib/studyModePermissions";
 
 export type StudyModePermissionKey =
   | "usage"
@@ -19,10 +19,12 @@ export type StudyModePermissionKey =
   | "exactAlarm"
   | "notifications"
   | "oemBackground"
-  | "dnd";
+  | "dnd"
+  | "nfc";
 
 interface StudyModePermissionSetupProps {
   status: StudyModeStatus;
+  health?: StudyModePermissionHealth | null;
   onClose: () => void;
   onComplete: () => void;
   onOpenPermission: (permission: StudyModePermissionKey) => void;
@@ -41,6 +43,7 @@ interface PermissionCardItem {
 
 const StudyModePermissionSetup = ({
   status,
+  health,
   onClose,
   onComplete,
   onOpenPermission,
@@ -140,7 +143,14 @@ const StudyModePermissionSetup = ({
       </header>
 
       <div className="flex items-center justify-between gap-3 rounded-[1.15rem] border border-primary/15 bg-gradient-to-r from-card to-primary/5 px-3 py-3 shadow-sm">
-        <span className="text-[10px] font-semibold text-foreground">Required permissions</span>
+        <div className="min-w-0">
+          <span className="block text-[10px] font-semibold text-foreground">Required permissions</span>
+          {health && health.requiredIssues.length > 0 && (
+            <span className="mt-0.5 block truncate text-[9px] text-warning">
+              Missing: {getStudyModePermissionIssueLabels(health.requiredIssues).join(" · ")}
+            </span>
+          )}
+        </div>
         <span className={readiness.coreReady
           ? "inline-flex items-center gap-1 text-[10px] font-bold text-success"
           : "inline-flex items-center gap-1 text-[10px] font-bold text-warning"}>

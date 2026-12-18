@@ -20,6 +20,7 @@ import StudyModePage from '@/components/StudyModePage';
 import AppUsageAnalyticsPage from '@/components/AppUsageAnalyticsPage';
 import ThemeOptionsGrid from '@/components/ThemeOptionsGrid';
 import WidgetStudioPage from '@/pages/WidgetStudioPage';
+import { STUDY_MODE_ACTION_EVENT, peekPendingStudyModeAction } from '@/lib/studyMode';
 
 type UpdateState = 'idle' | 'checking' | 'available' | 'updating' | 'done' | 'offline' | 'error';
 
@@ -45,8 +46,16 @@ const SettingsPanel = () => {
 
   useEffect(() => {
     mountedRef.current = true;
+    const openStudyMode = () => {
+      setStudyModeOpen(true);
+    };
+    if (peekPendingStudyModeAction()) {
+      setStudyModeOpen(true);
+    }
+    window.addEventListener(STUDY_MODE_ACTION_EVENT, openStudyMode);
     return () => {
       mountedRef.current = false;
+      window.removeEventListener(STUDY_MODE_ACTION_EVENT, openStudyMode);
       if (updateResetTimerRef.current) {
         clearTimeout(updateResetTimerRef.current);
         updateResetTimerRef.current = null;

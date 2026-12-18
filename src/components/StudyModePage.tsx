@@ -23,15 +23,33 @@ import {
   previewStudyModeScreenTimeIsland,
   setStudyModeEnabled,
   setStudyModeProEnabled,
+  setStudyModeUsageLimit,
+  refreshStudyModeUsageLimit,
+  completeStudyModeLimitOnboarding,
+  grantStudyModeLimitUnlock,
+  getStudyModePermissionHealth,
+  setStudyModeNfcConfig,
+  startStudyModeNfcUnlock,
+  clearStudyModeNfcTag,
+  consumePendingStudyModeAction,
+  STUDY_MODE_ACTION_EVENT,
+  DEFAULT_STUDY_MODE_NFC_STATUS,
   startStudyModeSession,
   endStudyModeSession,
   getStudyModeSessionHistory,
   type StudyModeApp,
+  type StudyModeNfcTagMode,
+  type StudyModePermissionHealth,
+  type StudyModePermissionSettingKey,
   type StudyModeSession,
   type StudyModeStatus,
 } from "@/lib/studyMode";
+import type { StudyModeDeepLinkAction } from "@/lib/studyModeDeepLink";
 import { getStudyModePermissionReadiness } from "@/lib/studyModePermissions";
 import StudyModePermissionSetup, { type StudyModePermissionKey } from "@/components/StudyModePermissionSetup";
+import StudyModeDailyLimitCard from "@/components/StudyModeDailyLimitCard";
+import StudyModeLimitOnboarding from "@/components/StudyModeLimitOnboarding";
+import StudyModeMathChallengeModal from "@/components/StudyModeMathChallengeModal";
 import {
   DEFAULT_STUDY_MODE_CONFIG,
   validateStudyModeSchedule,
@@ -63,7 +81,7 @@ const DAY_LABELS = [
   { label: "S", name: "Sunday", value: 7 },
 ] as const;
 
-type StudyModeSectionId = "focusProtection" | "focusSession" | "studySchedule" | "permissions" | "advancedSettings";
+type StudyModeSectionId = "focusProtection" | "focusSession" | "dailyLimit" | "studySchedule" | "permissions" | "advancedSettings";
 type StudyModeSectionExpansion = Record<StudyModeSectionId, boolean>;
 
 const STUDY_MODE_SECTION_UI_STORAGE_KEY = "math-master.study-mode-section-ui.v1";
@@ -72,6 +90,7 @@ const readStudyModeSectionExpansion = (): StudyModeSectionExpansion => {
   const collapsed: StudyModeSectionExpansion = {
     focusProtection: false,
     focusSession: false,
+    dailyLimit: false,
     studySchedule: false,
     permissions: false,
     advancedSettings: false,
@@ -85,6 +104,7 @@ const readStudyModeSectionExpansion = (): StudyModeSectionExpansion => {
     return {
       focusProtection: saved.focusProtection === true,
       focusSession: saved.focusSession === true,
+      dailyLimit: saved.dailyLimit === true,
       studySchedule: saved.studySchedule === true,
       permissions: saved.permissions === true,
       advancedSettings: saved.advancedSettings === true,
@@ -333,6 +353,10 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
   const [screenTimeIslandIntervalMinutes, setScreenTimeIslandIntervalMinutes] = useState(cachedSettings?.screenTimeIslandIntervalMinutes ?? 5);
   const [screenTimeIslandSaving, setScreenTimeIslandSaving] = useState(false);
   const [screenTimeIslandPreviewing, setScreenTimeIslandPreviewing] = useState(false);
+  const [dailyLimitSaving, setDailyLimitSaving] = useState(false);
+  const [limitOnboardingOpen, setLimitOnboardingOpen] = useState(false);
+  const [mathChallengeOpen, setMathChallengeOpen] = useState(false);
+  const [permissionHealth, setPermissionHealth] = useState<StudyModePermissionHealth | null>(null);
   const [studyPickerOpen, setStudyPickerOpen] = useState(false);
   const [studySearch, setStudySearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -607,6 +631,11 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
         if (!isMountedRef.current) return;
         statusRef.current = nextStatus;
         setStatus(nextStatus);
+        void getStudyModePermissionHealth()
+          .then((health) => {
+            if (isMountedRef.current) setPermissionHealth(health);
+          })
+          .catch(() => undefined);
         setReminderIntervalMinutesState(nextStatus.reminderIntervalMinutes ?? 2);
         setScreenTimeIslandEnabled(nextStatus.screenTimeIslandEnabled !== false);
         setScreenTimeIslandIntervalMinutes(nextStatus.screenTimeIslandIntervalMinutes ?? 5);
@@ -1229,6 +1258,140 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
   };
 
 
+  const handleSaveDailyLimit = useCallback(async (next: {
+    enabled: boolean;
+    dailyMinutes: number;
+    pauseBeforeOpenEnabled: boolean;
+    unlockWindowMinutes: number;
+  }) => {
+    setDailyLimitSaving(true);
+    try {
+      const updated = await setStudyModeUsageLimit(next);
+      if (isMountedRef.current) {
+        statusRef.current = updated;
+        setStatus(updated);
+        setMessage(next.enabled ? "Daily Limit updated." : "Daily Limit turned off.");
+      }
+    } catch (error) {
+      if (isMountedRef.current) {
+        setMessage(error instanceof Error ? error.message : "Could not save Daily Limit settings.");
+      }
+    } finally {
+      if (isMountedRef.current) setDailyLimitSaving(false);
+    }
+  }, []);
+
+  const handleRefreshUsageLimit = useCallback(async () => {
+    try {
+      const usageLimit = await refreshStudyModeUsageLimit();
+      if (!isMountedRef.current) return;
+      setStatus((current) => (current ? { ...current, usageLimit } : current));
+    } catch {
+      // Keep the last snapshot when background refresh fails.
+    }
+  }, []);
+
+  const handleFinishLimitOnboarding = useCallback(async (options: {
+    dailyMinutes: number;
+    pauseBeforeOpenEnabled: boolean;
+    baselineMinutes: number;
+  }) => {
+    const updated = await completeStudyModeLimitOnboarding(options);
+    if (isMountedRef.current) {
+      statusRef.current = updated;
+      setStatus(updated);
+      setMessage("Daily Limit setup saved.");
+    }
+  }, []);
+
+  const handleMathChallengeSolved = useCallback(async () => {
+    const updated = await grantStudyModeLimitUnlock();
+    if (isMountedRef.current) {
+      statusRef.current = updated;
+      setStatus(updated);
+      setMessage("Daily Limit unlocked temporarily.");
+    }
+  }, []);
+
+  const handleStartNfc = useCallback(async (mode: "unlock" | "register") => {
+    try {
+      const result = await startStudyModeNfcUnlock(mode);
+      if (!isMountedRef.current) return;
+      setStatus((current) => (current ? { ...current, nfc: result.nfc, usageLimit: result.usageLimit } : current));
+      if (result.action === "math_challenge") {
+        setMathChallengeOpen(true);
+      } else if (result.action === "registered") {
+        setMessage(`NFC key registered (${result.maskedTagId ?? "saved"}).`);
+        void load(true);
+      } else if (result.action === "unlocked") {
+        setMessage("Daily Limit unlocked with NFC.");
+        void load(true);
+      }
+    } catch (error) {
+      if (isMountedRef.current) {
+        setMessage(error instanceof Error ? error.message : "Could not open NFC scanner.");
+      }
+    }
+  }, [load]);
+
+  const handleSaveNfcConfig = useCallback(async (options: { enabled: boolean; tagMode: StudyModeNfcTagMode }) => {
+    setDailyLimitSaving(true);
+    try {
+      const nfc = await setStudyModeNfcConfig(options);
+      if (isMountedRef.current) {
+        setStatus((current) => (current ? { ...current, nfc } : current));
+        setMessage("NFC unlock settings updated.");
+      }
+    } catch (error) {
+      if (isMountedRef.current) {
+        setMessage(error instanceof Error ? error.message : "Could not save NFC settings.");
+      }
+    } finally {
+      if (isMountedRef.current) setDailyLimitSaving(false);
+    }
+  }, []);
+
+  const handleClearNfcTag = useCallback(async () => {
+    try {
+      const nfc = await clearStudyModeNfcTag();
+      if (isMountedRef.current) {
+        setStatus((current) => (current ? { ...current, nfc } : current));
+        setMessage("Registered NFC tag removed.");
+      }
+    } catch (error) {
+      if (isMountedRef.current) {
+        setMessage(error instanceof Error ? error.message : "Could not remove NFC tag.");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const applyDeepLinkAction = (action: StudyModeDeepLinkAction | null) => {
+      if (!action) return;
+      if (action.type === "unlock") {
+        setExpandedSections((current) => ({ ...current, dailyLimit: true }));
+        setMathChallengeOpen(true);
+      } else if (action.type === "fix") {
+        if (action.target === "permissions") {
+          setPermissionSetupOpen(true);
+        } else {
+          void openStudyModePermission(action.target as StudyModePermissionSettingKey);
+        }
+      }
+    };
+
+    const initial = consumePendingStudyModeAction();
+    if (initial) applyDeepLinkAction(initial);
+
+    const onAction = (event: Event) => {
+      const custom = event as CustomEvent<StudyModeDeepLinkAction>;
+      const consumed = consumePendingStudyModeAction() ?? custom.detail;
+      applyDeepLinkAction(consumed);
+    };
+    window.addEventListener(STUDY_MODE_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(STUDY_MODE_ACTION_EVENT, onAction);
+  }, []);
+
   const requestNotifications = async (): Promise<boolean> => {
     await openPermission("notifications");
     const latestStatus = await getStudyModeStatus();
@@ -1241,6 +1404,7 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
       {permissionSetupOpen && status && !loading ? (
         <StudyModePermissionSetup
           status={status}
+          health={permissionHealth}
           onClose={() => setPermissionSetupOpen(false)}
           onComplete={() => {
             if (!corePermissionsReady) return;
@@ -1527,6 +1691,21 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
             </section>
           )}
           </div>
+
+          <StudyModeDailyLimitCard
+            status={status}
+            expanded={expandedSections.dailyLimit}
+            saving={dailyLimitSaving}
+            onToggleExpand={() => toggleSection("dailyLimit")}
+            onSaveLimit={handleSaveDailyLimit}
+            onRefreshUsage={handleRefreshUsageLimit}
+            onOpenOnboarding={() => setLimitOnboardingOpen(true)}
+            onOpenPermission={(permission) => { void openPermission(permission); }}
+            onOpenMathChallenge={() => setMathChallengeOpen(true)}
+            onStartNfc={handleStartNfc}
+            onSaveNfcConfig={handleSaveNfcConfig}
+            onClearNfcTag={handleClearNfcTag}
+          />
 
           <section aria-label="Periodic reminder interval" className="study-mode-reminder-card study-mode-card rounded-[1.15rem] border border-accent/15 bg-gradient-to-br from-card via-card to-accent/5 px-3 py-2 shadow-sm">
             <div className="flex min-w-0 items-center justify-between gap-3">
@@ -2063,6 +2242,23 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
         </>
       )}
 
+      {status && (
+        <StudyModeLimitOnboarding
+          open={limitOnboardingOpen}
+          status={status}
+          nfcStatus={status.nfc ?? DEFAULT_STUDY_MODE_NFC_STATUS}
+          onClose={() => setLimitOnboardingOpen(false)}
+          onOpenPermission={(permission) => { void openPermission(permission); }}
+          onRegisterNfcTag={() => handleStartNfc("register")}
+          onFinish={handleFinishLimitOnboarding}
+        />
+      )}
+
+      <StudyModeMathChallengeModal
+        open={mathChallengeOpen}
+        onClose={() => setMathChallengeOpen(false)}
+        onSolved={handleMathChallengeSolved}
+      />
 
     </div>
   );

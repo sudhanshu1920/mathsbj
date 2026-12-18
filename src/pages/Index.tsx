@@ -24,7 +24,8 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { TrigFunction } from '@/lib/trigData';
 import type { PeriodicMassMode, PeriodicQuestionType } from '@/lib/periodicTable';
 import { getFloatingBarVisibility } from '@/lib/floatingBarVisibility';
-import { isStudyModeLearningDeepLink } from '@/lib/studyModeDeepLink';
+import { isStudyModeLearningDeepLink, parseStudyModeDeepLink } from '@/lib/studyModeDeepLink';
+import { dispatchStudyModeDeepLinkAction } from '@/lib/studyMode';
 import { consumeStudyAppsPickerRequest } from '@/lib/studyMode';
 import { getMode, getTheme, THEMES } from '@/lib/theme';
 import FloatingClockWidget from '@/features/floating-clock/FloatingClockWidget';
@@ -861,6 +862,18 @@ const Index = () => {
   }, []);
 
   const openLearningFromStudyShield = useCallback((url: string) => {
+    const studyModeAction = parseStudyModeDeepLink(url);
+    if (studyModeAction) {
+      setSectionTransitionDirection(null);
+      setPeriodicRangeMenuOpen(false);
+      setLearningPracticeSelectorOpen(false);
+      setLearningPracticeReturn(null);
+      clearPracticeState();
+      setTab('progress');
+      dispatchStudyModeDeepLinkAction(studyModeAction);
+      appFrameScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
     if (!isStudyModeLearningDeepLink(url)) return;
     const openFloatingClock = new URL(url).searchParams.get('floatingClock') === '1';
 

@@ -38,3 +38,18 @@ export function getStudyModePermissionReadiness(
     missing,
   };
 }
+
+const PERMISSION_ISSUE_LABELS: Record<string, string> = {
+  usage: "Usage Access",
+  overlay: "Display over other apps",
+  exactAlarm: "Exact Alarms",
+  notifications: "Notifications",
+  battery: "Battery Optimization",
+  dnd: "Do Not Disturb access",
+  oemBackground: "OEM Background setup",
+  nfc: "NFC",
+};
+
+export function getStudyModePermissionIssueLabels(codes: readonly string[]): string[] {
+  return codes.map((code) => PERMISSION_ISSUE_LABELS[code] ?? code);
+}

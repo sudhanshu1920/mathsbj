@@ -10,6 +10,7 @@ import SettingsPanel from '@/components/SettingsPanel';
 import ThemeToggle from '@/components/ThemeToggle';
 import DesktopModeToggle from '@/components/DesktopModeToggle';
 import { TOPIC_ICON_MAP } from '@/lib/topicIcons';
+import { STUDY_MODE_ACTION_EVENT, peekPendingStudyModeAction } from '@/lib/studyMode';
 
 interface ProgressPageProps {
   onSettingsVisibilityChange?: (visible: boolean) => void;
@@ -26,11 +27,19 @@ const ProgressPage = ({ onSettingsVisibilityChange }: ProgressPageProps) => {
       setStreak(getStreak());
     };
     refreshAll();
+    const openSettingsForStudyMode = () => {
+      setShowSettings(true);
+    };
+    if (peekPendingStudyModeAction()) {
+      setShowSettings(true);
+    }
     window.addEventListener('streak-updated', refreshAll);
     window.addEventListener('analytics-updated', refreshAll);
+    window.addEventListener(STUDY_MODE_ACTION_EVENT, openSettingsForStudyMode);
     return () => {
       window.removeEventListener('streak-updated', refreshAll);
       window.removeEventListener('analytics-updated', refreshAll);
+      window.removeEventListener(STUDY_MODE_ACTION_EVENT, openSettingsForStudyMode);
     };
   }, []);
 
