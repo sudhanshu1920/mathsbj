@@ -15,13 +15,16 @@ const nfcActivity = read("android-native/com/sudhanshu/mathsbj/StudyModeNfcUnloc
 const configure = read("scripts/configure-android-study-mode.mjs");
 const studyModePage = read("src/components/StudyModePage.tsx");
 const dailyLimitCard = read("src/components/StudyModeDailyLimitCard.tsx");
+const reelLimitCard = read("src/components/StudyModeReelLimitCard.tsx");
+const studyModeBridge = read("src/lib/studyMode.ts");
 const onboarding = read("src/components/StudyModeLimitOnboarding.tsx");
 const mathModal = read("src/components/StudyModeMathChallengeModal.tsx");
 
 test("Manager isolates PRO strict mode from Daily Limit and wires limit boundary alarm", () => {
   assert.ok(manager.includes('ACTION_LIMIT_BOUNDARY = "com.sudhanshu.mathsbj.STUDY_MODE_LIMIT_BOUNDARY"'));
   assert.ok(manager.includes("LIMIT_BOUNDARY_ALARM_REQUEST_CODE = 9531"));
-  assert.ok(manager.includes("return isScheduleActive(context) || isSessionActive(context) || isUsageLimitEnforced(context);"));
+  assert.ok(manager.includes("return isScheduleActive(context) || isSessionActive(context)"));
+  assert.ok(manager.includes("|| isUsageLimitEnforced(context) || isReelBlockingNow(context);"));
   assert.ok(manager.includes("&& (isScheduleActive(context) || isSessionActive(context));"));
   assert.ok(manager.includes("isScheduleActive(context) || isUsageLimitBlockingNow(context)"));
   assert.ok(manager.includes("buildPermissionSettingsIntent(Context context, String permission)"));
@@ -97,4 +100,32 @@ test("Study Mode UI mounts Daily Limit card, 3-step onboarding, and Math Challen
   assert.ok(dailyLimitCard.includes("salted SHA-256 hash locally"));
   assert.ok(onboarding.includes("getStudyModeUsageBaseline"));
   assert.ok(mathModal.includes("checkMathChallengeAnswers"));
+  assert.ok(studyModePage.includes("<StudyModeReelLimitCard"));
+  assert.ok(studyModePage.includes("requestStudyModeAccessibilityConsent"));
+});
+
+test("Reel Limit counts only blocked reel apps and locks strictly until local midnight", () => {
+  const reelPolicy = read("android-native/com/sudhanshu/mathsbj/StudyModeReelPolicy.java");
+  const reelCounter = read("android-native/com/sudhanshu/mathsbj/StudyModeReelCounter.java");
+  assert.ok(reelPolicy.includes("MIN_DAILY_REEL_LIMIT = 5"));
+  assert.ok(reelPolicy.includes("MAX_DAILY_REEL_LIMIT = 500"));
+  assert.ok(reelPolicy.includes("DAILY_REEL_STEP = 5"));
+  for (const pkg of [
+    "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.google.android.youtube",
+    "com.instagram.android", "com.snapchat.android", "com.facebook.katana",
+  ]) assert.ok(reelPolicy.includes(pkg), `Missing reel-capable package: ${pkg}`);
+  assert.ok(reelCounter.includes("DWELL_THRESHOLD_MS = 750L"));
+  assert.ok(manager.includes('REASON_REEL_LIMIT = "reel_limit"'));
+  assert.ok(manager.includes("isReelBlockingNow"));
+  assert.ok(manager.includes("isReelCountingRequired"));
+  assert.ok(manager.includes("StudyModeReelPolicy.evaluate("));
+  assert.ok(manager.includes('result.put("reelLimit", getReelLimitStatusJson(context));'));
+  assert.ok(!manager.includes("REEL_UNLOCK"), "Reel lock must not expose an unlock override");
+  assert.ok(focus.includes("Reels are locked"));
+  assert.ok(focus.includes("REASON_REEL_LIMIT"));
+  assert.ok(plugin.includes("public void setReelLimit(PluginCall call)"));
+  assert.ok(plugin.includes("public void requestAccessibilityConsent(PluginCall call)"));
+  assert.ok(studyModeBridge.includes("setReelLimit(options: { enabled: boolean; dailyCount: number })"));
+  assert.ok(reelLimitCard.includes("no early unlock"));
+  assert.ok(reelLimitCard.includes("Text, messages, passwords, and screen content are never collected or stored"));
 });

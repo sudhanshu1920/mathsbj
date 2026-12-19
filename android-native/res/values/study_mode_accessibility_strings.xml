@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_mode_accessibility_description">Math Master counts Reels in reel-capable Blocked Apps and blocks them when your Reel Limit is reached. It reads only window and view structure (view IDs, bounds, scroll direction) - never text, messages, passwords, or screen content. Everything stays on this device.</string>
+</resources>

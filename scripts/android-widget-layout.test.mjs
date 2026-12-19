@@ -362,6 +362,7 @@ test('widget resources are one canvas layout, one preview image and the info fil
   assert.deepEqual(list('android-native/res/values'), [
     'floating_clock_strings.xml',
     'math_master_home_widget_strings.xml',
+    'study_mode_accessibility_strings.xml',
   ]);
   // An empty leftover folder is harmless (git does not track it); old drawable files are not.
   assert.deepEqual(exists('android-native/res/drawable') ? list('android-native/res/drawable') : [], [], 'old artwork drawables must be gone');

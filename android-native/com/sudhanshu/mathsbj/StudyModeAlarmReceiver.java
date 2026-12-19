@@ -17,6 +17,10 @@ public final class StudyModeAlarmReceiver extends BroadcastReceiver {
             StudyModeManager.onLimitBoundaryAlarm(context);
             return;
         }
+        if ("com.sudhanshu.mathsbj.STUDY_MODE_REEL_BOUNDARY".equals(action)) {
+            StudyModeManager.onReelBoundaryAlarm(context);
+            return;
+        }
         if (!"com.sudhanshu.mathsbj.STUDY_MODE_BOUNDARY".equals(action)
             && !"com.sudhanshu.mathsbj.STUDY_MODE_SESSION_BOUNDARY".equals(action)) return;
         StudyModeManager.reconcile(context);

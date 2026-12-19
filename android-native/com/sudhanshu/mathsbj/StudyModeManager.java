@@ -94,6 +94,13 @@ public final class StudyModeManager {
     private static final String KEY_NFC_TAG_SALT = "nfcTagSalt";
     private static final String KEY_NFC_TAG_ID_HASH = "nfcTagIdHash";
     private static final String KEY_NFC_REGISTERED_AT_MS = "nfcRegisteredAtMs";
+    private static final String KEY_REEL_LIMIT_ENABLED = "reelLimitEnabled";
+    private static final String KEY_REEL_LIMIT_DAILY_COUNT = "reelLimitDailyCount";
+    private static final String KEY_REEL_COUNT = "reelCount";
+    private static final String KEY_REEL_COUNT_DAY_KEY = "reelCountDayKey";
+    private static final String KEY_REEL_LOCK_UNTIL_MS = "reelLockUntilMs";
+    private static final String KEY_REEL_LOCK_DAY_KEY = "reelLockDayKey";
+    private static final String ACTION_REEL_BOUNDARY = "com.sudhanshu.mathsbj.STUDY_MODE_REEL_BOUNDARY";
     private static final long FOCUS_RECOVERY_ALARM_DELAY_MS = 1200L;
     private static final long FOCUS_RECOVERY_PENDING_WINDOW_MS = 15_000L;
     private static final int ALARM_REQUEST_CODE = 9527;
@@ -101,12 +108,14 @@ public final class StudyModeManager {
     private static final int SESSION_ALARM_REQUEST_CODE = 9529;
     private static final int FOCUS_RECOVERY_ALARM_REQUEST_CODE = 9530;
     private static final int LIMIT_BOUNDARY_ALARM_REQUEST_CODE = 9531;
+    private static final int REEL_BOUNDARY_ALARM_REQUEST_CODE = 9532;
     private static final int FOCUS_NOTIFICATION_ID = 9528;
 
     public static final String REASON_NONE = StudyModeLimitPolicy.REASON_NONE;
     public static final String REASON_SCHEDULE = StudyModeLimitPolicy.REASON_SCHEDULE;
     public static final String REASON_SESSION = StudyModeLimitPolicy.REASON_SESSION;
     public static final String REASON_USAGE_LIMIT = StudyModeLimitPolicy.REASON_USAGE_LIMIT;
+    public static final String REASON_REEL_LIMIT = "reel_limit";
 
     private StudyModeManager() {}
 
@@ -967,6 +976,11 @@ public final class StudyModeManager {
         if (isScheduleActive(context) || isUsageLimitBlockingNow(context)) {
             combined.addAll(getSelectedPackages(context));
         }
+        if (isReelBlockingNow(context)) {
+            for (String packageName : getSelectedPackages(context)) {
+                if (StudyModeReelPolicy.isReelCapablePackage(packageName)) combined.add(packageName);
+            }
+        }
         StudyModeSessionStore.Session session = sessionStore(context).getActiveSession(context);
         if (session != null && session.selectedPackages != null) {
             for (String packageName : session.selectedPackages) {
@@ -1035,7 +1049,8 @@ public final class StudyModeManager {
     }
 
     public static boolean shouldEnforceNow(Context context) {
-        return isScheduleActive(context) || isSessionActive(context) || isUsageLimitEnforced(context);
+        return isScheduleActive(context) || isSessionActive(context)
+            || isUsageLimitEnforced(context) || isReelBlockingNow(context);
     }
 
     public static String getRestrictionReason(Context context, String packageName) {
@@ -1064,6 +1079,11 @@ public final class StudyModeManager {
         }
         if (isUsageLimitBlockingNow(context) && getSelectedPackages(context).contains(packageName)) {
             return REASON_USAGE_LIMIT;
+        }
+        if (isReelBlockingNow(context)
+            && StudyModeReelPolicy.isReelCapablePackage(packageName)
+            && getSelectedPackages(context).contains(packageName)) {
+            return REASON_REEL_LIMIT;
         }
         return REASON_NONE;
     }
@@ -1422,6 +1442,7 @@ public final class StudyModeManager {
         Context app = context.getApplicationContext();
         expireSessionIfNeeded(app);
         expireUsageLimitStateIfNeeded(app);
+        expireReelLimitStateIfNeeded(app);
 
         boolean scheduleEnabled = isEnabled(app);
         boolean scheduleValid = scheduleEnabled && isScheduleValid(app) && !getSelectedPackages(app).isEmpty();
@@ -1437,6 +1458,10 @@ public final class StudyModeManager {
         if (usageLimitEnforced) scheduleLimitBoundaryAlarm(app);
         else cancelLimitBoundaryAlarm(app);
 
+        boolean reelLimitEnforced = isReelLimitEnforced(app);
+        if (reelLimitEnforced) scheduleReelBoundaryAlarm(app);
+        else cancelReelBoundaryAlarm(app);
+
         List<String> packages;
         try {
             packages = isPolicyOwner(app) ? getPolicyEnforcedPackages(app) : getEnforcedPackages(app);
@@ -1448,7 +1473,8 @@ public final class StudyModeManager {
         }
         boolean suspendActive = shouldEnforceNow(app)
             && (isProStrictModeActive(app) || !packages.isEmpty());
-        boolean active = suspendActive || usageLimitEnforced;
+        boolean reelBlocking = isReelBlockingNow(app);
+        boolean active = suspendActive || usageLimitEnforced || reelBlocking;
 
         if (!active || StudyModeFocusService.isRunning() || StudyModeFocusService.isStarting()) {
             cancelFocusServiceRecoveryAlarm(app);
@@ -1468,7 +1494,7 @@ public final class StudyModeManager {
             } else if (active && success) {
                 // DevicePolicyManager keeps the selected packages suspended independently
                 // of the foreground notification/service process.
-                if (activeSession != null || usageLimitEnforced) {
+                if (activeSession != null || usageLimitEnforced || reelBlocking) {
                     if ((!StudyModeFocusService.isRunning() || StudyModeFocusService.isStopping())
                         && !StudyModeFocusService.isStarting()) {
                         StudyModeFocusService.markStarting();
@@ -1477,7 +1503,8 @@ public final class StudyModeManager {
                 } else {
                     stopFocusShield(app);
                 }
-                setLastState(app, suspendActive ? "system_suspension" : "usage_limit_monitoring");
+                setLastState(app, suspendActive ? "system_suspension"
+                    : (usageLimitEnforced ? "usage_limit_monitoring" : "reel_limit_monitoring"));
             }
             return;
         }
@@ -1833,15 +1860,16 @@ public final class StudyModeManager {
         boolean proEnabled = isProEnabled(context);
         boolean proActive = isProStrictModeActive(context);
         boolean usageLimitEnforced = isUsageLimitEnforced(context);
+        boolean reelBlocking = isReelBlockingNow(context);
         boolean suspendActive = shouldEnforceNow(context) && (proActive || !enforcedPackages.isEmpty());
-        boolean active = suspendActive || usageLimitEnforced;
+        boolean active = suspendActive || usageLimitEnforced || reelBlocking;
         boolean policyOwner = isPolicyOwner(context);
         boolean usageGranted = hasUsageAccess(context);
         boolean overlayGranted = hasOverlayPermission(context);
         boolean accessibilityMonitoringReady = accessibilityEnabled && accessibilityConsent
             && accessibilitySnapshotReady;
         boolean usageLookupFailed = StudyModeFocusService.hasForegroundLookupFailure();
-        if (!enabled && !sessionActive && !usageLimitEnforced) {
+        if (!enabled && !sessionActive && !usageLimitEnforced && !reelBlocking) {
             if (!"policy_failed".equals(state) && !"policy_unavailable".equals(state)) state = "disabled";
         } else if (!active) {
             state = enabled ? "waiting_for_schedule" : "session_inactive";
@@ -1850,9 +1878,13 @@ public final class StudyModeManager {
         } else if (policyOwner) {
             if (!strictInventoryAvailable) state = "policy_failed";
             else if (!suspendActive && usageLimitEnforced) state = "usage_limit_monitoring";
+            else if (!suspendActive && reelBlocking) state = "reel_limit_monitoring";
             else if ((policyPackages.isEmpty() && proActive) || (!policyPackages.isEmpty() && suspended.containsAll(policyPackages))) state = "system_suspension";
             else if (!suspended.isEmpty()) state = "partial_suspension";
             else if (!"policy_unavailable".equals(state)) state = "policy_failed";
+        } else if (isReelLimitEnabled(context) && hasReelCapableBlockedApps(context)
+            && (!accessibilityEnabled || !accessibilityConsent)) {
+            state = "permission_required";
         } else if ((!usageGranted && (!accessibilityEnabled || !accessibilityConsent)) || !overlayGranted) {
             state = "permission_required";
         } else if (accessibilityEnabled && accessibilityConsent && !accessibilityMonitoringReady) {
@@ -1904,8 +1936,10 @@ public final class StudyModeManager {
         result.put("suspendedPackages", suspendedArray);
         result.put("exactAlarmFallback", exactFallback);
         result.put("usageLimit", getUsageLimitStatusJson(context));
+        result.put("reelLimit", getReelLimitStatusJson(context));
         result.put("nfc", getNfcStatus(context));
         result.put("usageLimitActive", isUsageLimitBlockingNow(context));
+        result.put("reelLimitActive", isReelBlockingNow(context));
         return result;
     }
 
@@ -2381,6 +2415,257 @@ public final class StudyModeManager {
         StudyModeFocusService.requestImmediateEvaluation();
     }
 
+    // ===================== Reel Limit =====================
+
+    public static boolean isReelLimitEnabled(Context context) {
+        return context != null && prefs(context).getBoolean(KEY_REEL_LIMIT_ENABLED, false);
+    }
+
+    public static int getReelLimitDailyCount(Context context) {
+        int raw = context == null ? StudyModeReelPolicy.DEFAULT_DAILY_REEL_LIMIT
+            : prefs(context).getInt(KEY_REEL_LIMIT_DAILY_COUNT, StudyModeReelPolicy.DEFAULT_DAILY_REEL_LIMIT);
+        return StudyModeReelPolicy.sanitizeDailyReelLimit(raw);
+    }
+
+    public static boolean hasReelCapableBlockedApps(Context context) {
+        if (context == null) return false;
+        for (String packageName : getSelectedPackages(context)) {
+            if (StudyModeReelPolicy.isReelCapablePackage(packageName)) return true;
+        }
+        return false;
+    }
+
+    public static int getReelCountToday(Context context) {
+        if (context == null) return 0;
+        SharedPreferences p = prefs(context);
+        String todayKey = StudyModeLimitPolicy.localDayKey(System.currentTimeMillis(), TimeZone.getDefault());
+        if (!todayKey.equals(p.getString(KEY_REEL_COUNT_DAY_KEY, ""))) return 0;
+        return Math.max(0, p.getInt(KEY_REEL_COUNT, 0));
+    }
+
+    public static long getReelLockUntilMs(Context context) {
+        if (context == null) return 0L;
+        SharedPreferences p = prefs(context);
+        long until = p.getLong(KEY_REEL_LOCK_UNTIL_MS, 0L);
+        String dayKey = p.getString(KEY_REEL_LOCK_DAY_KEY, "");
+        return StudyModeLimitPolicy.isLockActive(until, dayKey, System.currentTimeMillis(), TimeZone.getDefault())
+            ? until : 0L;
+    }
+
+    public static boolean isReelLocked(Context context) {
+        return isReelLimitEnabled(context) && getReelLockUntilMs(context) > 0L;
+    }
+
+    public static boolean isReelLimitEnforced(Context context) {
+        return context != null && isReelLimitEnabled(context) && hasReelCapableBlockedApps(context);
+    }
+
+    /** Strict: a reel lock has no unlock window, NFC, or challenge override. */
+    public static boolean isReelBlockingNow(Context context) {
+        return isReelLimitEnforced(context) && isReelLocked(context);
+    }
+
+    /** Counting runs whenever the limit is armed, consented, and not yet locked. */
+    public static boolean isReelCountingRequired(Context context) {
+        return isReelLimitEnforced(context) && !isReelLocked(context)
+            && hasAccessibilityDisclosureConsent(context);
+    }
+
+    public static synchronized void setReelLimitConfig(Context context, boolean enabled, int dailyCount) {
+        if (context == null) throw new IllegalArgumentException("Study Mode context is unavailable.");
+        if (!StudyModeReelPolicy.isValidDailyReelLimit(dailyCount)) {
+            throw new IllegalArgumentException("Reel limit must be between 5 and 500 reels in 5-reel steps.");
+        }
+        if (enabled && !hasReelCapableBlockedApps(context)) {
+            throw new IllegalArgumentException("Select at least one reel-capable Blocked App before enabling Reel Limit.");
+        }
+        SharedPreferences.Editor editor = prefs(context).edit()
+            .putBoolean(KEY_REEL_LIMIT_ENABLED, enabled)
+            .putInt(KEY_REEL_LIMIT_DAILY_COUNT, dailyCount);
+        if (!enabled) {
+            editor.remove(KEY_REEL_LOCK_UNTIL_MS).remove(KEY_REEL_LOCK_DAY_KEY);
+        }
+        if (!editor.commit()) {
+            throw new IllegalStateException("Reel Limit settings could not be saved locally.");
+        }
+        if (enabled) {
+            // Re-arming with an already exhausted budget locks immediately.
+            long nowMs = System.currentTimeMillis();
+            TimeZone zone = TimeZone.getDefault();
+            StudyModeReelPolicy.Evaluation eval = StudyModeReelPolicy.evaluate(
+                true,
+                dailyCount,
+                getReelCountToday(context),
+                prefs(context).getLong(KEY_REEL_LOCK_UNTIL_MS, 0L),
+                prefs(context).getString(KEY_REEL_LOCK_DAY_KEY, ""),
+                nowMs,
+                zone
+            );
+            if (eval.shouldStartLock) {
+                prefs(context).edit()
+                    .putLong(KEY_REEL_LOCK_UNTIL_MS, eval.lockUntilMs)
+                    .putString(KEY_REEL_LOCK_DAY_KEY, eval.dayKey)
+                    .commit();
+            }
+        }
+        StudyModeFocusService.onReelLimitChanged(context);
+        reconcile(context);
+    }
+
+    /**
+     * Records one dwell-verified reel from the Accessibility counter. Returns
+     * false when the app is not a blocked reel app or no count was stored.
+     */
+    public static synchronized boolean recordReelCounted(Context context, String packageName, long nowMs) {
+        if (context == null || packageName == null) return false;
+        if (!isReelLimitEnabled(context) || !hasAccessibilityDisclosureConsent(context)) return false;
+        if (!StudyModeReelPolicy.isCountableReelPackage(packageName, getSelectedPackages(context))) return false;
+        if (isReelLocked(context)) return false;
+        TimeZone zone = TimeZone.getDefault();
+        String todayKey = StudyModeLimitPolicy.localDayKey(nowMs, zone);
+        SharedPreferences p = prefs(context);
+        int count = todayKey.equals(p.getString(KEY_REEL_COUNT_DAY_KEY, ""))
+            ? Math.max(0, p.getInt(KEY_REEL_COUNT, 0)) : 0;
+        count++;
+        p.edit().putInt(KEY_REEL_COUNT, count)
+            .putString(KEY_REEL_COUNT_DAY_KEY, todayKey).commit();
+        StudyModeReelPolicy.Evaluation eval = StudyModeReelPolicy.evaluate(
+            true,
+            getReelLimitDailyCount(context),
+            count,
+            p.getLong(KEY_REEL_LOCK_UNTIL_MS, 0L),
+            p.getString(KEY_REEL_LOCK_DAY_KEY, ""),
+            nowMs,
+            zone
+        );
+        if (eval.shouldStartLock) {
+            p.edit().putLong(KEY_REEL_LOCK_UNTIL_MS, eval.lockUntilMs)
+                .putString(KEY_REEL_LOCK_DAY_KEY, eval.dayKey).commit();
+            scheduleReelBoundaryAlarm(context);
+            notifyReelLimitReached(context);
+        }
+        return true;
+    }
+
+    private static void notifyReelLimitReached(Context context) {
+        try {
+            if (StudyModeFocusService.isMonitoringHealthy()) {
+                StudyModeFocusService.requestImmediateEvaluation();
+            } else {
+                // Accessibility callbacks run in the background; use the
+                // exact-alarm recovery path instead of starting the FGS directly.
+                requestFocusServiceRecovery(context, "reel_limit_reached");
+            }
+        } catch (RuntimeException ignored) {
+            // Transient recovery failure must not break reel counting.
+        }
+    }
+
+    public static synchronized boolean expireReelLimitStateIfNeeded(Context context) {
+        if (context == null) return false;
+        SharedPreferences p = prefs(context);
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        String todayKey = StudyModeLimitPolicy.localDayKey(now, zone);
+        boolean changed = false;
+        SharedPreferences.Editor editor = p.edit();
+        long lockUntil = p.getLong(KEY_REEL_LOCK_UNTIL_MS, 0L);
+        String lockDayKey = p.getString(KEY_REEL_LOCK_DAY_KEY, "");
+        if (lockUntil > 0L && !StudyModeLimitPolicy.isLockActive(lockUntil, lockDayKey, now, zone)) {
+            editor.remove(KEY_REEL_LOCK_UNTIL_MS).remove(KEY_REEL_LOCK_DAY_KEY);
+            changed = true;
+        }
+        String countDayKey = p.getString(KEY_REEL_COUNT_DAY_KEY, "");
+        if (!countDayKey.isEmpty() && !todayKey.equals(countDayKey)) {
+            editor.putInt(KEY_REEL_COUNT, 0).putString(KEY_REEL_COUNT_DAY_KEY, todayKey);
+            changed = true;
+        }
+        if (changed) editor.commit();
+        return changed;
+    }
+
+    public static JSObject getReelLimitStatusJson(Context context) {
+        JSObject json = new JSObject();
+        boolean enabled = isReelLimitEnabled(context);
+        int dailyCount = getReelLimitDailyCount(context);
+        int todayCount = getReelCountToday(context);
+        long lockUntilMs = getReelLockUntilMs(context);
+        boolean locked = enabled && lockUntilMs > 0L;
+        boolean accessibilityAvailable = StudyModeWindowRegistry.isAccessibilityServiceAvailable(context);
+        boolean accessibilityEnabled = accessibilityAvailable
+            && StudyModeWindowRegistry.isAccessibilityServiceEnabled(context);
+        boolean accessibilityConsent = context != null && hasAccessibilityDisclosureConsent(context);
+        json.put("enabled", enabled);
+        json.put("dailyCount", dailyCount);
+        json.put("todayCount", todayCount);
+        json.put("remaining", Math.max(0, dailyCount - todayCount));
+        json.put("locked", locked);
+        json.put("lockUntilMs", locked ? lockUntilMs : 0L);
+        json.put("accessibilityAvailable", accessibilityAvailable);
+        json.put("accessibilityEnabled", accessibilityEnabled);
+        json.put("accessibilityConsent", accessibilityConsent);
+        json.put("requiresAccessibility", enabled && hasReelCapableBlockedApps(context)
+            && (!accessibilityEnabled || !accessibilityConsent));
+        JSArray supported = new JSArray();
+        for (String packageName : StudyModeReelPolicy.getReelCapablePackages()) supported.put(packageName);
+        json.put("supportedPackages", supported);
+        JSArray blocked = new JSArray();
+        if (context != null) {
+            for (String packageName : getSelectedPackages(context)) {
+                if (StudyModeReelPolicy.isReelCapablePackage(packageName)) blocked.put(packageName);
+            }
+        }
+        json.put("blockedPackages", blocked);
+        return json;
+    }
+
+    private static PendingIntent reelBoundaryPendingIntent(Context context) {
+        Intent intent = new Intent(context, StudyModeAlarmReceiver.class);
+        intent.setAction(ACTION_REEL_BOUNDARY);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(context, REEL_BOUNDARY_ALARM_REQUEST_CODE, intent, flags);
+    }
+
+    private static void scheduleReelBoundaryAlarm(Context context) {
+        if (context == null || !isReelLimitEnforced(context)) {
+            cancelReelBoundaryAlarm(context);
+            return;
+        }
+        long trigger = StudyModeLimitPolicy.nextLocalMidnightMillis(System.currentTimeMillis(), TimeZone.getDefault());
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        PendingIntent pending = reelBoundaryPendingIntent(context);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending);
+            }
+        } catch (Exception denied) {
+            try {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private static void cancelReelBoundaryAlarm(Context context) {
+        if (context == null) return;
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pending = reelBoundaryPendingIntent(context);
+        if (manager != null) manager.cancel(pending);
+        pending.cancel();
+    }
+
+    public static synchronized void onReelBoundaryAlarm(Context context) {
+        if (context == null) return;
+        expireReelLimitStateIfNeeded(context);
+        reconcile(context);
+        StudyModeFocusService.requestImmediateEvaluation();
+    }
+
     // ---- NFC key configuration (UID hash only) ----
 
     public static boolean isNfcHardwareAvailable(Context context) {
@@ -2524,6 +2809,8 @@ public final class StudyModeManager {
                 return null;
             case "nfc":
                 return new Intent(Settings.ACTION_NFC_SETTINGS);
+            case "accessibility":
+                return new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
             default:
                 return null;
         }

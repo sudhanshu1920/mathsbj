@@ -58,8 +58,9 @@ test('configures complete installed-app visibility, native services and Capacito
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const result = await configureAndroidStudyMode(root);
-  assert.equal(result.javaFiles, 29);
-  assert.equal(result.foregroundMonitoring, 'usage-access-only');
+  assert.equal(result.javaFiles, 32);
+  assert.equal(result.foregroundMonitoring, 'usage-access-and-accessibility');
+  assert.equal(result.accessibility, 'enabled');
   assert.deepEqual(result.variants, ['universal']);
   assert.equal(result.packageVisibility, 'all-installed-packages');
   assert.equal(result.localUsageAnalytics, true);
@@ -95,10 +96,14 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.match(manifest, /android:name="android.intent.action.VIEW"[\s\S]*android:scheme="mathmaster" android:host="learn"/);
   assert.match(manifest, /android:scheme="mathmaster" android:host="study-mode"/);
   assert.equal((manifest.match(/<uses-permission\b/g) || []).length, 13, 'Floating Clock adds VIBRATE/WAKE_LOCK and Study Mode NFC adds NFC.');
-  assert.doesNotMatch(manifest, /StudyModeAccessibilityService|BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice/);
-  await assert.rejects(readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/StudyModeAccessibilityService.java'), 'utf8'), { code: 'ENOENT' });
-  await assert.rejects(readFile(path.join(root, 'app/src/main/res/xml/study_mode_accessibility.xml'), 'utf8'), { code: 'ENOENT' });
-  await assert.rejects(readFile(path.join(root, 'app/src/main/res/values/study_mode_accessibility_strings.xml'), 'utf8'), { code: 'ENOENT' });
+  assert.match(manifest, /StudyModeAccessibilityService[\s\S]*BIND_ACCESSIBILITY_SERVICE[\s\S]*android.accessibilityservice/);
+  const accessibilityService = await readFile(path.join(root, 'app/src/main/java/com/sudhanshu/mathsbj/StudyModeAccessibilityService.java'), 'utf8');
+  assert.match(accessibilityService, /getRootInActiveWindow\(\)/);
+  assert.match(accessibilityService, /StudyModeReelCounter/);
+  const accessibilityXml = await readFile(path.join(root, 'app/src/main/res/xml/study_mode_accessibility.xml'), 'utf8');
+  assert.match(accessibilityXml, /canRetrieveWindowContent="true"/);
+  assert.match(accessibilityXml, /flagRetrieveInteractiveWindows\|flagIncludeNotImportantViews\|flagReportViewIds/);
+  assert.match(await readFile(path.join(root, 'app/src/main/res/values/study_mode_accessibility_strings.xml'), 'utf8'), /never text, messages, passwords, or screen content/);
   const buildGradle = await readFile(path.join(root, 'app/build.gradle'), 'utf8');
   assert.doesNotMatch(buildGradle, /flavorDimensions|productFlavors|MATHMASTER_STUDY_MODE_FLAVORS/);
   assert.match(buildGradle, /MATHMASTER_UNIVERSAL_STUDY_MODE/);
@@ -159,8 +164,8 @@ test('configures complete installed-app visibility, native services and Capacito
   assert.equal((secondManifest.match(/android:name="\.StudyModeFocusService"/g) || []).length, 1);
   assert.match(secondManifest, /StudyModeFocusService[\s\S]*android:stopWithTask="false"/);
   assert.doesNotMatch(secondManifest, /StudyModeNotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE/);
-  assert.equal((secondManifest.match(/android:name=".StudyModeAccessibilityService"/g) || []).length, 0);
-  assert.doesNotMatch(secondManifest, /BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice/);
+  assert.equal((secondManifest.match(/android:name=".StudyModeAccessibilityService"/g) || []).length, 1);
+  assert.match(secondManifest, /BIND_ACCESSIBILITY_SERVICE[\s\S]*android.accessibilityservice/);
   assert.doesNotMatch(await readFile(path.join(root, 'app/build.gradle'), 'utf8'), /productFlavors|flavorDimensions/);
   assert.equal((secondManifest.match(/android.intent.category.LAUNCHER/g) || []).length, 1);
   assert.equal((secondActivity.match(/registerPlugin\(StudyModePlugin\.class\)/g) || []).length, 1);

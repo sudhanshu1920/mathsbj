@@ -4,6 +4,7 @@ export interface StudyModePermissionReadiness {
   monitoringReady: boolean;
   overlayReady: boolean;
   exactAlarmRequired: boolean;
+  accessibilityRequired: boolean;
   coreReady: boolean;
   missing: string[];
 }
@@ -21,6 +22,10 @@ export function getStudyModePermissionReadiness(
   const overlayReady = managedEnforcement || permissions.overlay === true;
   const exactAlarmRequired = status.enforcementState === "exact_alarm_required"
     || (managedEnforcement && status.exactAlarmFallback && permissions.exactAlarm !== true);
+  const reelLimitArmed = status.reelLimit?.enabled === true
+    && (status.reelLimit?.blockedPackages.length ?? 0) > 0;
+  const accessibilityRequired = reelLimitArmed
+    && (permissions.accessibilityEnabled !== true || permissions.accessibilityConsent !== true);
 
   const missing: string[] = [];
 
@@ -29,12 +34,14 @@ export function getStudyModePermissionReadiness(
   }
   if (!overlayReady) missing.push("Allow Display over other apps");
   if (exactAlarmRequired) missing.push("Allow Exact Alarms for background recovery and managed scheduling");
+  if (accessibilityRequired) missing.push("Enable Accessibility so Reels can be counted");
 
   return {
     monitoringReady,
     overlayReady,
     exactAlarmRequired,
-    coreReady: monitoringReady && overlayReady && !exactAlarmRequired,
+    accessibilityRequired,
+    coreReady: monitoringReady && overlayReady && !exactAlarmRequired && !accessibilityRequired,
     missing,
   };
 }
@@ -48,6 +55,7 @@ const PERMISSION_ISSUE_LABELS: Record<string, string> = {
   dnd: "Do Not Disturb access",
   oemBackground: "OEM Background setup",
   nfc: "NFC",
+  accessibility: "Accessibility (Reel counting)",
 };
 
 export function getStudyModePermissionIssueLabels(codes: readonly string[]): string[] {

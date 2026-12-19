@@ -1189,12 +1189,12 @@ if (!studyModeSessionStore.includes('math_master_study_sessions.db') ||
     !studyModeFocus.includes('POLL_INTERVAL_MS') ||
     !studyModeManager.includes('hasUsageAccess(context)') ||
     !studyModeManager.includes('hasForegroundMonitoringPermission') ||
-    studyModeSetup.includes('ensureAccessibilityService') ||
-    studyModeSetup.includes('BIND_ACCESSIBILITY_SERVICE') ||
-    studyModeSetup.includes('android.accessibilityservice.AccessibilityService') ||
-    studyModeSetup.includes("copyFile(path.join(NATIVE_DIR, 'StudyModeAccessibilityService.java')") ||
-    studyModeSetup.includes("writeFile(path.join(xmlTarget, 'study_mode_accessibility.xml')") ||
-    studyModePage.includes('openStudyModePermission("accessibility")') ||
+    !studyModeSetup.includes('ensureAccessibilityService') ||
+    !studyModeSetup.includes('BIND_ACCESSIBILITY_SERVICE') ||
+    !studyModeSetup.includes('android.accessibilityservice.AccessibilityService') ||
+    !studyModeSetup.includes('StudyModeAccessibilityService.java') ||
+    !studyModeSetup.includes('study_mode_accessibility.xml') ||
+    !studyModePage.includes('requestStudyModeAccessibilityConsent') ||
     studyModePage.includes('Multi-window detection') ||
     studyModeAppPlugin.includes('ACTION_ACCESSIBILITY_SETTINGS') ||
     !studyModeFocus.includes('StudyModeWindowRegistry.findBlockedPackage') ||
@@ -1510,11 +1510,16 @@ if (studyModeNativeFiles.includes('StudyModeNotificationListenerService') ||
 }
 if (!studyModeSetup.includes('StudyModeSessionStore.java') ||
     !studyModeNativeFiles.includes('StudyModeWindowRegistry.java') ||
+    !studyModeNativeFiles.includes('StudyModeAccessibilityService.java') ||
+    !studyModeNativeFiles.includes('StudyModeReelPolicy.java') ||
+    !studyModeNativeFiles.includes('StudyModeReelCounter.java') ||
     !studyModeSetup.includes('app/src/main/java') ||
-    studyModeSetup.includes('BIND_ACCESSIBILITY_SERVICE') ||
-    studyModeSetup.includes('flagRetrieveInteractiveWindows') ||
-    studyModeSetup.includes("copyFile(path.join(NATIVE_DIR, 'StudyModeAccessibilityService.java')") ||
-    studyModeSetup.includes("writeFile(path.join(xmlTarget, 'study_mode_accessibility.xml')") ||
+    !studyModeSetup.includes('BIND_ACCESSIBILITY_SERVICE') ||
+    !read('android-native/res/xml/study_mode_accessibility.xml').includes('flagRetrieveInteractiveWindows') ||
+    !studyModeSetup.includes('study_mode_accessibility.xml') ||
+    !studyModeManager.includes('isReelBlockingNow') ||
+    !studyModeFocus.includes('REASON_REEL_LIMIT') ||
+    studyModeFocus.includes('if (isUsageLimitReason || isReelLimitReason)') ||
     !studyModeSetup.includes('MATHMASTER_UNIVERSAL_STUDY_MODE') ||
     !studyModeSetup.includes('android.permission.ACCESS_NOTIFICATION_POLICY') ||
     !studyModeSetup.includes('android.intent.category.LAUNCHER') ||

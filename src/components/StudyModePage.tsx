@@ -25,6 +25,9 @@ import {
   setStudyModeProEnabled,
   setStudyModeUsageLimit,
   refreshStudyModeUsageLimit,
+  setStudyModeReelLimit,
+  getStudyModeReelLimitStatus,
+  requestStudyModeAccessibilityConsent,
   completeStudyModeLimitOnboarding,
   grantStudyModeLimitUnlock,
   getStudyModePermissionHealth,
@@ -48,6 +51,7 @@ import type { StudyModeDeepLinkAction } from "@/lib/studyModeDeepLink";
 import { getStudyModePermissionReadiness } from "@/lib/studyModePermissions";
 import StudyModePermissionSetup, { type StudyModePermissionKey } from "@/components/StudyModePermissionSetup";
 import StudyModeDailyLimitCard from "@/components/StudyModeDailyLimitCard";
+import StudyModeReelLimitCard from "@/components/StudyModeReelLimitCard";
 import StudyModeLimitOnboarding from "@/components/StudyModeLimitOnboarding";
 import StudyModeMathChallengeModal from "@/components/StudyModeMathChallengeModal";
 import {
@@ -81,7 +85,7 @@ const DAY_LABELS = [
   { label: "S", name: "Sunday", value: 7 },
 ] as const;
 
-type StudyModeSectionId = "focusProtection" | "focusSession" | "dailyLimit" | "studySchedule" | "permissions" | "advancedSettings";
+type StudyModeSectionId = "focusProtection" | "focusSession" | "dailyLimit" | "reelLimit" | "studySchedule" | "permissions" | "advancedSettings";
 type StudyModeSectionExpansion = Record<StudyModeSectionId, boolean>;
 
 const STUDY_MODE_SECTION_UI_STORAGE_KEY = "math-master.study-mode-section-ui.v1";
@@ -91,6 +95,7 @@ const readStudyModeSectionExpansion = (): StudyModeSectionExpansion => {
     focusProtection: false,
     focusSession: false,
     dailyLimit: false,
+    reelLimit: false,
     studySchedule: false,
     permissions: false,
     advancedSettings: false,
@@ -105,6 +110,7 @@ const readStudyModeSectionExpansion = (): StudyModeSectionExpansion => {
       focusProtection: saved.focusProtection === true,
       focusSession: saved.focusSession === true,
       dailyLimit: saved.dailyLimit === true,
+      reelLimit: saved.reelLimit === true,
       studySchedule: saved.studySchedule === true,
       permissions: saved.permissions === true,
       advancedSettings: saved.advancedSettings === true,
@@ -354,6 +360,7 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
   const [screenTimeIslandSaving, setScreenTimeIslandSaving] = useState(false);
   const [screenTimeIslandPreviewing, setScreenTimeIslandPreviewing] = useState(false);
   const [dailyLimitSaving, setDailyLimitSaving] = useState(false);
+  const [reelLimitSaving, setReelLimitSaving] = useState(false);
   const [limitOnboardingOpen, setLimitOnboardingOpen] = useState(false);
   const [mathChallengeOpen, setMathChallengeOpen] = useState(false);
   const [permissionHealth, setPermissionHealth] = useState<StudyModePermissionHealth | null>(null);
@@ -1206,6 +1213,14 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
       required: permissionReadiness ? !permissionReadiness.overlayReady : true,
       helper: managedDevice ? "Not required for managed-device system suspension." : "Shows the Study Mode blocking screen.",
     },
+    ...(status?.reelLimit?.enabled ? [{
+      key: "accessibility" as const,
+      title: "Accessibility",
+      granted: status?.permissions.accessibilityEnabled === true
+        && status?.permissions.accessibilityConsent === true,
+      required: status?.reelLimit?.requiresAccessibility === true,
+      helper: "Counts Reels in Blocked Apps. Reads view structure only - never text or screen content.",
+    }] : []),
     {
       key: "battery" as const,
       title: "Battery optimization",
@@ -1250,6 +1265,16 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
       }
       return;
     }
+    if (permission === "accessibility") {
+      try {
+        const consent = await requestStudyModeAccessibilityConsent();
+        if (isMountedRef.current) {
+          setStatus((current) => (current ? { ...current, reelLimit: consent.reelLimit } : current));
+        }
+      } catch {
+        // The Reel card keeps the disclosure visible so consent can be retried.
+      }
+    }
     try {
       await openStudyModePermission(permission);
     } catch {
@@ -1286,6 +1311,37 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
       const usageLimit = await refreshStudyModeUsageLimit();
       if (!isMountedRef.current) return;
       setStatus((current) => (current ? { ...current, usageLimit } : current));
+    } catch {
+      // Keep the last snapshot when background refresh fails.
+    }
+  }, []);
+
+  const handleSaveReelLimit = useCallback(async (next: {
+    enabled: boolean;
+    dailyCount: number;
+  }) => {
+    setReelLimitSaving(true);
+    try {
+      const updated = await setStudyModeReelLimit(next);
+      if (isMountedRef.current) {
+        statusRef.current = updated;
+        setStatus(updated);
+        setMessage(next.enabled ? "Reel Limit updated." : "Reel Limit turned off.");
+      }
+    } catch (error) {
+      if (isMountedRef.current) {
+        setMessage(error instanceof Error ? error.message : "Could not save Reel Limit settings.");
+      }
+    } finally {
+      if (isMountedRef.current) setReelLimitSaving(false);
+    }
+  }, []);
+
+  const handleRefreshReelLimit = useCallback(async () => {
+    try {
+      const reelLimit = await getStudyModeReelLimitStatus();
+      if (!isMountedRef.current) return;
+      setStatus((current) => (current ? { ...current, reelLimit } : current));
     } catch {
       // Keep the last snapshot when background refresh fails.
     }
@@ -1705,6 +1761,17 @@ const StudyModePage = ({ onBack, backLabel = "Back to Settings", openStudyAppsPi
             onStartNfc={handleStartNfc}
             onSaveNfcConfig={handleSaveNfcConfig}
             onClearNfcTag={handleClearNfcTag}
+          />
+
+          <StudyModeReelLimitCard
+            status={status}
+            expanded={expandedSections.reelLimit}
+            saving={reelLimitSaving}
+            onToggleExpand={() => toggleSection("reelLimit")}
+            onSaveLimit={handleSaveReelLimit}
+            onRefresh={handleRefreshReelLimit}
+            onOpenAccessibility={() => { void openPermission("accessibility"); }}
+            onOpenPermission={(permission) => { void openPermission(permission); }}
           />
 
           <section aria-label="Periodic reminder interval" className="study-mode-reminder-card study-mode-card rounded-[1.15rem] border border-accent/15 bg-gradient-to-br from-card via-card to-accent/5 px-3 py-2 shadow-sm">

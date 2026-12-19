@@ -20,7 +20,8 @@ export type StudyModePermissionKey =
   | "notifications"
   | "oemBackground"
   | "dnd"
-  | "nfc";
+  | "nfc"
+  | "accessibility";
 
 interface StudyModePermissionSetupProps {
   status: StudyModeStatus;
@@ -110,6 +111,14 @@ const StudyModePermissionSetup = ({
       required: false,
       icon: Bell,
     },
+    ...(status.reelLimit?.enabled === true ? [{
+      key: "accessibility" as const,
+      title: "Accessibility",
+      description: "Count Reels in Blocked Apps. View structure only - never text or screen content.",
+      granted: permissions.accessibilityEnabled === true && permissions.accessibilityConsent === true,
+      required: readiness.accessibilityRequired,
+      icon: ShieldCheck,
+    }] : []),
   ];
 
   const handleCardPress = (key: StudyModePermissionKey) => {

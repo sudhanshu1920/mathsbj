@@ -42,6 +42,12 @@ public final class StudyModePermissionHealth {
             if (!StudyModeManager.hasUsageAccess(context)) required.add("usage");
             if (!StudyModeManager.hasOverlayPermission(context)) required.add("overlay");
         }
+        if (StudyModeManager.isReelLimitEnabled(context)
+            && StudyModeManager.hasReelCapableBlockedApps(context)
+            && (!StudyModeWindowRegistry.isAccessibilityServiceEnabled(context)
+                || !StudyModeManager.hasAccessibilityDisclosureConsent(context))) {
+            required.add("accessibility");
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !StudyModeManager.hasExactAlarmPermission(context)) {
             if (policyOwner) required.add("exactAlarm");
             else recommended.add("exactAlarm");
@@ -76,7 +82,8 @@ public final class StudyModePermissionHealth {
         result.put("checkedAtMs", report.checkedAtMs);
         result.put("activeMonitoring", StudyModeManager.isEnabled(context)
             || StudyModeManager.isSessionActive(context)
-            || StudyModeManager.isUsageLimitEnabled(context));
+            || StudyModeManager.isUsageLimitEnabled(context)
+            || StudyModeManager.isReelLimitEnabled(context));
         return result;
     }
 
@@ -84,7 +91,8 @@ public final class StudyModePermissionHealth {
         if (context == null) return;
         boolean protectionConfigured = StudyModeManager.isEnabled(context)
             || StudyModeManager.isSessionActive(context)
-            || StudyModeManager.isUsageLimitEnabled(context);
+            || StudyModeManager.isUsageLimitEnabled(context)
+            || StudyModeManager.isReelLimitEnabled(context);
         SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!protectionConfigured) {
             prefs.edit().remove(KEY_LAST_ALERT_SIGNATURE).apply();
@@ -117,6 +125,7 @@ public final class StudyModePermissionHealth {
             if ("usage".equals(code)) labels.add("Usage Access");
             else if ("overlay".equals(code)) labels.add("Display over other apps");
             else if ("exactAlarm".equals(code)) labels.add("Exact Alarms");
+            else if ("accessibility".equals(code)) labels.add("Accessibility (Reel counting)");
             else labels.add(code);
         }
         return "Tap to re-enable: " + String.join(", ", labels) + ".";

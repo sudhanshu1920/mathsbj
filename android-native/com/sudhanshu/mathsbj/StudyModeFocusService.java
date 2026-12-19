@@ -128,6 +128,7 @@ public final class StudyModeFocusService extends Service {
     private String shieldedPackage = "";
     private String activeShieldRequestId = "";
     private volatile PopupState popupState = PopupState.IDLE;
+    private boolean shieldBuiltForReelReason = false;
     private boolean foregroundStarted = false;
 
     // UsageEvents is consumed from a moving cursor with a small overlap. This avoids
@@ -417,6 +418,17 @@ public final class StudyModeFocusService extends Service {
             if (!running || service != activeService) return;
             service.cancelPause("usage_limit_settings_changed");
             service.updateOngoingNotification();
+            service.enqueueImmediateEvaluation();
+        });
+    }
+
+    /** Re-evaluate as soon as the Reel Limit is armed, changed, or reached. */
+    public static void onReelLimitChanged(Context context) {
+        StudyModeFocusService service = activeService;
+        if (service == null || !running) return;
+        service.mainHandler.post(() -> {
+            if (!running || service != activeService) return;
+            service.cancelPause("reel_limit_settings_changed");
             service.enqueueImmediateEvaluation();
         });
     }
@@ -1700,7 +1712,12 @@ public final class StudyModeFocusService extends Service {
         if (shouldDeferPopupLaunch(packageName, requestId)) return;
 
         if (packageName.equals(shieldedPackage)) {
-            if (popupState == PopupState.VISIBLE && isShieldViewVisible(shieldView)) return;
+            if (popupState == PopupState.VISIBLE && isShieldViewVisible(shieldView)) {
+                // A strict Reel lock must replace a Daily Limit shield that
+                // still offers NFC or Math Challenge actions.
+                if (!StudyModeManager.isReelBlockingNow(this) || shieldBuiltForReelReason) return;
+                removeShield("reel_strict_lock_requires_rebuild");
+            }
             if (popupState == PopupState.LAUNCH_PENDING) return;
             if (shieldView != null) {
                 logStage("POPUP_VISIBILITY_LOST", packageName, activeShieldRequestId,
@@ -2212,8 +2229,15 @@ public final class StudyModeFocusService extends Service {
 
     private android.view.View buildShieldView(String packageName) {
         PopupPalette palette = getPopupPalette();
-        boolean isUsageLimitReason = StudyModeManager.REASON_USAGE_LIMIT.equals(
+        boolean reelBlocksThisApp = StudyModeManager.isReelBlockingNow(this)
+            && StudyModeReelPolicy.isReelCapablePackage(packageName)
+            && StudyModeManager.getSelectedPackages(this).contains(packageName);
+        boolean isReelLimitReason = reelBlocksThisApp
+            || StudyModeManager.REASON_REEL_LIMIT.equals(
+                StudyModeManager.getRestrictionReason(this, packageName));
+        boolean isUsageLimitReason = !isReelLimitReason && StudyModeManager.REASON_USAGE_LIMIT.equals(
             StudyModeManager.getRestrictionReason(this, packageName));
+        shieldBuiltForReelReason = isReelLimitReason;
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -2255,7 +2279,8 @@ public final class StudyModeFocusService extends Service {
         TextView dot = popupText("●", 9, palette.accent, Typeface.BOLD, Gravity.CENTER);
         activePill.addView(dot, wrapWrap());
         TextView activeLabel = popupText(
-            isUsageLimitReason ? "DAILY LIMIT REACHED" : "STUDY MODE ACTIVE",
+            isReelLimitReason ? "REEL LIMIT REACHED"
+                : (isUsageLimitReason ? "DAILY LIMIT REACHED" : "STUDY MODE ACTIVE"),
             10, palette.secondaryText,
             Typeface.BOLD, Gravity.CENTER);
         LinearLayout.LayoutParams activeLabelParams = wrapWrap();
@@ -2274,7 +2299,8 @@ public final class StudyModeFocusService extends Service {
         panel.addView(focusIcon, new LinearLayout.LayoutParams(dp(46), dp(46)));
 
         TextView heading = popupText(
-            isUsageLimitReason ? "Daily Limit Reached" : "Stay Focused",
+            isReelLimitReason ? "Reels are locked"
+                : (isUsageLimitReason ? "Daily Limit Reached" : "Stay Focused"),
             21, palette.text, Typeface.BOLD, Gravity.CENTER);
         LinearLayout.LayoutParams headingParams = matchWrap();
         headingParams.topMargin = dp(7);
@@ -2282,9 +2308,13 @@ public final class StudyModeFocusService extends Service {
 
         long usedMinutes = Math.round(StudyModeManager.getUsageLimitTodayUsageMs(this) / 60_000d);
         int limitMinutes = StudyModeManager.getUsageLimitDailyMinutes(this);
-        String bodyCopy = isUsageLimitReason
-            ? "You've used " + usedMinutes + " of " + limitMinutes + " min today. Blocked Apps are locked until 12:00 AM."
-            : "This app is restricted during your study session.";
+        String bodyCopy = isReelLimitReason
+            ? "You've watched " + StudyModeManager.getReelCountToday(this) + " of "
+                + StudyModeManager.getReelLimitDailyCount(this)
+                + " reels today. Reel apps stay locked until 12:00 AM."
+            : (isUsageLimitReason
+                ? "You've used " + usedMinutes + " of " + limitMinutes + " min today. Blocked Apps are locked until 12:00 AM."
+                : "This app is restricted during your study session.");
         TextView description = popupText(
             bodyCopy,
             12, palette.secondaryText, Typeface.NORMAL, Gravity.CENTER);
@@ -2322,7 +2352,7 @@ public final class StudyModeFocusService extends Service {
         countdownCard.setBackground(roundedGradient(palette.cardTop, palette.cardBottom,
             palette.cardBorder, dp(16)));
         TextView timerLabel = popupText(
-            isUsageLimitReason ? "◷  RESETS IN" : "◷  TIME REMAINING",
+            isUsageLimitReason || isReelLimitReason ? "◷  RESETS IN" : "◷  TIME REMAINING",
             9, palette.secondaryText,
             Typeface.BOLD, Gravity.CENTER);
         countdownCard.addView(timerLabel, matchWrap());
@@ -2570,10 +2600,15 @@ public final class StudyModeFocusService extends Service {
 
     private void updateRemainingTime() {
         if (remainingTimeView == null) return;
-        boolean usageLimitOnly = StudyModeManager.REASON_USAGE_LIMIT.equals(
+        boolean reelLimitOnly = StudyModeManager.isReelBlockingNow(this)
+            && StudyModeReelPolicy.isReelCapablePackage(shieldedPackage)
+            && StudyModeManager.getSelectedPackages(this).contains(shieldedPackage);
+        boolean usageLimitOnly = !reelLimitOnly && StudyModeManager.REASON_USAGE_LIMIT.equals(
             StudyModeManager.getRestrictionReason(this, shieldedPackage));
-        if (usageLimitOnly) {
-            long lockUntil = StudyModeManager.getUsageLimitLockUntilMs(this);
+        if (usageLimitOnly || reelLimitOnly) {
+            long lockUntil = usageLimitOnly
+                ? StudyModeManager.getUsageLimitLockUntilMs(this)
+                : StudyModeManager.getReelLockUntilMs(this);
             long remainingSeconds = lockUntil > 0L ? Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L) : 0L;
             long hours = remainingSeconds / 3600L;
             long minutes = (remainingSeconds % 3600L) / 60L;
@@ -2656,6 +2691,7 @@ public final class StudyModeFocusService extends Service {
         sessionEndView = null;
         shieldedPackage = "";
         activeShieldRequestId = "";
+        shieldBuiltForReelReason = false;
         popupState = PopupState.IDLE;
     }
 

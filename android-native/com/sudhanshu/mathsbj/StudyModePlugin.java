@@ -536,6 +536,51 @@ public final class StudyModePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setReelLimit(PluginCall call) {
+        Object rawEnabled = call.getData().opt("enabled");
+        Object rawCount = call.getData().opt("dailyCount");
+        if (!(rawEnabled instanceof Boolean) || !(rawCount instanceof Number)) {
+            call.reject("Invalid Reel Limit parameters.");
+            return;
+        }
+        double count = ((Number) rawCount).doubleValue();
+        if (Double.isNaN(count) || Double.isInfinite(count) || count != Math.rint(count)) {
+            call.reject("Reel Limit must be a whole number.");
+            return;
+        }
+        try {
+            StudyModeManager.setReelLimitConfig(getContext(), (Boolean) rawEnabled, (int) count);
+            call.resolve(StudyModeManager.getStatus(getContext()));
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage(), error);
+        } catch (Exception error) {
+            call.reject("Could not save Reel Limit settings.", error);
+        }
+    }
+
+    @PluginMethod
+    public void getReelLimitStatus(PluginCall call) {
+        try {
+            call.resolve(StudyModeManager.getReelLimitStatusJson(getContext()));
+        } catch (Exception error) {
+            call.reject("Could not read Reel Limit status.", error);
+        }
+    }
+
+    @PluginMethod
+    public void requestAccessibilityConsent(PluginCall call) {
+        try {
+            StudyModeManager.recordAccessibilityDisclosureConsent(getContext());
+            JSObject result = new JSObject();
+            result.put("consent", true);
+            result.put("reelLimit", StudyModeManager.getReelLimitStatusJson(getContext()));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not save Accessibility consent.", error);
+        }
+    }
+
+    @PluginMethod
     public void completeLimitOnboarding(PluginCall call) {
         Object rawMinutes = call.getData().opt("dailyMinutes");
         Object rawPause = call.getData().opt("pauseBeforeOpenEnabled");

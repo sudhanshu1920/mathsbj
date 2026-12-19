@@ -45,6 +45,10 @@ export const STUDY_MODE_DAILY_LIMIT_MAX = 720;
 export const STUDY_MODE_DAILY_LIMIT_STEP = 5;
 export const STUDY_MODE_UNLOCK_WINDOWS = [0, 5, 10, 15, 30] as const;
 
+export const STUDY_MODE_REEL_LIMIT_MIN = 5;
+export const STUDY_MODE_REEL_LIMIT_MAX = 500;
+export const STUDY_MODE_REEL_LIMIT_STEP = 5;
+
 export interface StudyModeUsageLimitStatus {
   enabled: boolean;
   dailyMinutes: number;
@@ -63,8 +67,22 @@ export interface StudyModeUsageLimitStatus {
   requiresUsageAccess: boolean;
 }
 
-export interface StudyModeNfcStatus {
-  hardwareAvailable: boolean;
+export interface StudyModeReelLimitStatus {
+  enabled: boolean;
+  dailyCount: number;
+  todayCount: number;
+  remaining: number;
+  locked: boolean;
+  lockUntilMs: number;
+  accessibilityAvailable: boolean;
+  accessibilityEnabled: boolean;
+  accessibilityConsent: boolean;
+  requiresAccessibility: boolean;
+  supportedPackages: string[];
+  blockedPackages: string[];
+}
+
+export interface StudyModeNfcStatus {  hardwareAvailable: boolean;
   systemEnabled: boolean;
   enabled: boolean;
   tagMode: StudyModeNfcTagMode;
@@ -113,6 +131,10 @@ export interface StudyModeStatus {
     batteryOptimizationIgnored?: boolean;
     notificationsEnabled?: boolean;
     xiaomiDevice?: boolean;
+    accessibilityAvailable?: boolean;
+    accessibilityEnabled?: boolean;
+    accessibilityConsent?: boolean;
+    accessibilitySnapshotReady?: boolean;
   };
   scheduleActive: boolean;
   sessionActive: boolean;
@@ -130,8 +152,10 @@ export interface StudyModeStatus {
   screenTimeIslandEnabled?: boolean;
   screenTimeIslandIntervalMinutes?: number;
   usageLimit?: StudyModeUsageLimitStatus;
+  reelLimit?: StudyModeReelLimitStatus;
   nfc?: StudyModeNfcStatus;
   usageLimitActive?: boolean;
+  reelLimitActive?: boolean;
 }
 
 export type StudyModePermissionSettingKey =
@@ -142,7 +166,8 @@ export type StudyModePermissionSettingKey =
   | "battery"
   | "notifications"
   | "oemBackground"
-  | "nfc";
+  | "nfc"
+  | "accessibility";
 
 interface NativeStudyModePlugin {
   getStatus(): Promise<StudyModeStatus>;
@@ -174,6 +199,9 @@ interface NativeStudyModePlugin {
     unlockWindowMinutes: number;
   }): Promise<StudyModeStatus>;
   refreshUsageLimit(): Promise<StudyModeUsageLimitStatus>;
+  getReelLimitStatus(): Promise<StudyModeReelLimitStatus>;
+  setReelLimit(options: { enabled: boolean; dailyCount: number }): Promise<StudyModeStatus>;
+  requestAccessibilityConsent(): Promise<{ consent: boolean; reelLimit: StudyModeReelLimitStatus }>;
   getUsageBaseline(): Promise<StudyModeUsageBaseline>;
   completeLimitOnboarding(options: {
     dailyMinutes: number;
@@ -294,8 +322,22 @@ export const DEFAULT_STUDY_MODE_USAGE_LIMIT: StudyModeUsageLimitStatus = {
   requiresUsageAccess: true,
 };
 
-export const DEFAULT_STUDY_MODE_NFC_STATUS: StudyModeNfcStatus = {
-  hardwareAvailable: false,
+export const DEFAULT_STUDY_MODE_REEL_LIMIT: StudyModeReelLimitStatus = {
+  enabled: false,
+  dailyCount: 30,
+  todayCount: 0,
+  remaining: 30,
+  locked: false,
+  lockUntilMs: 0,
+  accessibilityAvailable: false,
+  accessibilityEnabled: false,
+  accessibilityConsent: false,
+  requiresAccessibility: false,
+  supportedPackages: [],
+  blockedPackages: [],
+};
+
+export const DEFAULT_STUDY_MODE_NFC_STATUS: StudyModeNfcStatus = {  hardwareAvailable: false,
   systemEnabled: false,
   enabled: false,
   tagMode: "registered",
@@ -328,8 +370,10 @@ export async function getStudyModeStatus(): Promise<StudyModeStatus> {
       screenTimeIslandEnabled: true,
       screenTimeIslandIntervalMinutes: 5,
       usageLimit: { ...DEFAULT_STUDY_MODE_USAGE_LIMIT },
+      reelLimit: { ...DEFAULT_STUDY_MODE_REEL_LIMIT },
       nfc: { ...DEFAULT_STUDY_MODE_NFC_STATUS },
       usageLimitActive: false,
+      reelLimitActive: false,
     };
   }
   return rememberStudyModeSettings(await NativeStudyMode.getStatus());
@@ -471,6 +515,38 @@ export async function setStudyModeUsageLimit(options: {
 export async function refreshStudyModeUsageLimit(): Promise<StudyModeUsageLimitStatus> {
   if (!isStudyModeNative()) return { ...DEFAULT_STUDY_MODE_USAGE_LIMIT };
   return NativeStudyMode.refreshUsageLimit();
+}
+
+export async function getStudyModeReelLimitStatus(): Promise<StudyModeReelLimitStatus> {
+  if (!isStudyModeNative()) return { ...DEFAULT_STUDY_MODE_REEL_LIMIT };
+  return NativeStudyMode.getReelLimitStatus();
+}
+
+export async function setStudyModeReelLimit(options: {
+  enabled: boolean;
+  dailyCount: number;
+}): Promise<StudyModeStatus> {
+  if (typeof options.enabled !== "boolean") {
+    throw new Error("Reel Limit enabled state must be a boolean.");
+  }
+  if (
+    !Number.isInteger(options.dailyCount)
+    || options.dailyCount < STUDY_MODE_REEL_LIMIT_MIN
+    || options.dailyCount > STUDY_MODE_REEL_LIMIT_MAX
+    || options.dailyCount % STUDY_MODE_REEL_LIMIT_STEP !== 0
+  ) {
+    throw new Error("Reel limit must be between 5 and 500 reels in 5-reel steps.");
+  }
+  if (!isStudyModeNative()) throw new Error("Reel Limit requires the Android app.");
+  return rememberStudyModeSettings(await NativeStudyMode.setReelLimit(options));
+}
+
+export async function requestStudyModeAccessibilityConsent(): Promise<{
+  consent: boolean;
+  reelLimit: StudyModeReelLimitStatus;
+}> {
+  if (!isStudyModeNative()) throw new Error("Accessibility requires the Android app.");
+  return NativeStudyMode.requestAccessibilityConsent();
 }
 
 export async function getStudyModeUsageBaseline(): Promise<StudyModeUsageBaseline> {

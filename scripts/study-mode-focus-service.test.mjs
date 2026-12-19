@@ -312,9 +312,15 @@ test("advanced accessibility monitoring enumerates interactive app windows witho
   assert.ok(interrupt.includes("scheduleScan(RESCAN_INTERVAL_MS)"));
   assert.ok(!interrupt.includes("StudyModeWindowRegistry.clear()"));
   assert.ok(manager.includes("recordAccessibilityDisclosureConsent"));
-  for (const forbidden of ["getText(", "getChild(", "performAction(", "takeScreenshot("]) {
-    assert.ok(!accessibility.includes(forbidden), "Accessibility scanner must not collect text, traverse nodes, act, or take screenshots");
+  for (const forbidden of ["getText(", "getContentDescription(", "performAction(", "takeScreenshot("]) {
+    assert.ok(!accessibility.includes(forbidden), "Accessibility scanner must not collect text, act, or take screenshots");
   }
+  assert.ok(accessibility.includes("MAX_REEL_TRAVERSAL_NODES"));
+  assert.ok(accessibility.includes("MAX_REEL_TRAVERSAL_DEPTH"));
+  assert.ok(accessibility.includes("getViewIdResourceName()"));
+  assert.ok(accessibility.includes("getBoundsInScreen("));
+  assert.ok(accessibility.includes("getScrollDeltaY()"));
+  assert.ok(accessibility.includes("StudyModeManager.recordReelCounted("));
 });
 
 test("foreground lookup retains a moving event cursor and bounds wide retries", () => {
@@ -506,8 +512,8 @@ test("Accessibility events wake the monitor without cancelling the periodic wind
   assert.ok(!eventScheduler.includes("removeCallbacks(scanRunnable)"));
   assert.ok(accessibility.includes("handler.postDelayed(this, nextDelayMs)"));
   assert.ok(accessibility.includes("handler.removeCallbacks(eventScanRunnable)"));
-  for (const forbidden of ["TYPE_WINDOW_CONTENT_CHANGED", "getText(", "getChild(", "getSource(", "performAction(", "takeScreenshot("]) {
-    assert.ok(!accessibility.includes(forbidden), "Accessibility monitoring must not read or traverse screen content");
+  for (const forbidden of ["TYPE_WINDOW_CONTENT_CHANGED", "getText(", "getContentDescription(", "getSource(", "performAction(", "takeScreenshot("]) {
+    assert.ok(!accessibility.includes(forbidden), "Accessibility monitoring must not read text or act on screen content");
   }
 });
 
